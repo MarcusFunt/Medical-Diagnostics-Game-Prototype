@@ -41,8 +41,8 @@ try{
    await page.keyboard.press("Tab");
    assert.equal(await page.locator(".skip-link").evaluate(e=>e===document.activeElement),true);
    assert.match(await page.locator(".skip-link").innerText(),/skip to main content/i);
-   const focused=await page.locator(".skip-link").evaluate(e=>{const r=e.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,outline:getComputedStyle(e).outlineStyle,outlineWidth:getComputedStyle(e).outlineWidth};});
-   assert(focused.width>0&&focused.height>0&&focused.right>0&&focused.bottom>0&&focused.left<innerWidth&&focused.top<innerHeight&&focused.outline!=="none"&&focused.outlineWidth!=="0px",JSON.stringify(focused));
+   const focused=await page.locator(".skip-link").evaluate(e=>{const r=e.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,viewportWidth:innerWidth,viewportHeight:innerHeight,outline:getComputedStyle(e).outlineStyle,outlineWidth:getComputedStyle(e).outlineWidth};});
+   assert(focused.width>0&&focused.height>0&&focused.right>0&&focused.bottom>0&&focused.left<focused.viewportWidth&&focused.top<focused.viewportHeight&&focused.outline!=="none"&&focused.outlineWidth!=="0px",JSON.stringify(focused));
    await page.keyboard.press("Enter");
    assert.equal(await page.evaluate(()=>document.activeElement.id),"main-content");
    assert.deepEqual(await page.evaluate(()=>({href:location.href,historyLength:history.length})),before,"Skip link activation must not create a same-document history entry.");
