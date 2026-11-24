@@ -1,6 +1,8 @@
+import { createMonitorPanel } from "./monitor.mjs";
 import { resolveSessionSelection, sessionNotice, renderDebriefHtml, inspectionAriaLabel, savedSessionAriaLabel } from "./ui-model.mjs";
 
 const $=id=>document.getElementById(id);
+const monitor=createMonitorPanel({panel:$("physiology-monitor"),screen:$("pme-screen"),values:$("pulse-values"),status:$("monitor-status"),measurements:$("pme-measurements")});
 let csrf="",playId="",projection=null,auth=false,locked=false;
 const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const seconds=v=>(v/1000).toFixed(1)+" s";
@@ -43,6 +45,7 @@ function updateEnabled(){
   $("interpret").disabled=locked||!active;
 }
 function show(){
+  void monitor.update(projection);
   const d=current(),orders=d.orders||{},results=d.released_results||{};
   $("encounter-meta").textContent=projection?d.case_id+" · "+projection.status+" · revision "+projection.revision:"Choose a saved encounter or create a new playthrough.";
   $("clock").textContent="t = "+seconds(projection?.elapsed_ms||0);

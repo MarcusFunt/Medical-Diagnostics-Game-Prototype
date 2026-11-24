@@ -16,7 +16,8 @@ const RESOURCE = "https://api.openai.com/v1";
 const MODEL = "gpt-6-luna";
 const SCOPES = ["openid", "offline_access", "resource.invoke", "chatgpt.tokens.use.direct"];
 const STATE_PATH = join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "MedicalDiagnosticsGame", "playable-slice-auth-client.json");
-const DB_PATH = join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "MedicalDiagnosticsGame", "playable-slice.sqlite3");
+const DB_PATH = process.env.GAME_DB_PATH ? resolve(process.env.GAME_DB_PATH) : join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "MedicalDiagnosticsGame", "playable-slice.sqlite3");
+const PME_SHA = "4899f6454a770362b3db426ab10cfa73e18f5b03a33b315b864d31429af287f4";
 const APP_CSRF = randomBytes(24).toString("base64url");
 const CODE_MAX = 30_000;
 let authorization = null;
@@ -264,7 +265,7 @@ function reply(res,status,data,headers={}) {
 }
 function html(res,body,type) {
   res.writeHead(200,{"Content-Type":type,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
-    "Content-Security-Policy":"default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy":"default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-OGHJDqeDCQjieuaWbFnH70M0a5VyLLauacZ3prTe+mQ='; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     "Referrer-Policy":"no-referrer"});
   res.end(body);
 }
@@ -277,7 +278,16 @@ async function handle(req,res) {
       res.writeHead(302,{Location:"/","Cache-Control":"no-store","Referrer-Policy":"no-referrer"});res.end();return;
     }catch(e) {return html(res,"Sign-in unsuccessful: "+safeError(e),"text/plain; charset=utf-8");}
   }
-  if (req.method==="GET" && ["/","/app.js","/ui-model.mjs","/app.css"].includes(u.pathname)) {
+  if (req.method==="GET" && u.pathname==="/patient-monitor.iife.js") {
+    const dir=process.env.GAME_PME_DIR;
+    if(!dir)return reply(res,404,{error:"pme_unavailable"});
+    let artifact;
+    try {artifact=await readFile(join(resolve(dir),"patient-monitor.iife.js"));}
+    catch {return reply(res,404,{error:"pme_unavailable"});}
+    if(createHash("sha256").update(artifact).digest("hex")!==PME_SHA)return reply(res,503,{error:"pme_integrity_failed"});
+    return html(res,artifact,"text/javascript; charset=utf-8");
+  }
+  if (req.method==="GET" && ["/","/app.js","/ui-model.mjs","/monitor.mjs","/app.css"].includes(u.pathname)) {
     const f=u.pathname==="/"?"index.html":u.pathname.slice(1);
     const mime=f.endsWith(".js")||f.endsWith(".mjs")?"text/javascript; charset=utf-8":f.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8";
     return html(res,await readFile(join(HERE,f)),mime);

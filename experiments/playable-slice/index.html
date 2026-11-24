@@ -11,6 +11,17 @@
 <main class="workspace">
   <header><div><span class="eyebrow">WORKSPACE / ENGINEERING FIXTURE</span><h1>Patient encounter</h1><p id="encounter-meta" class="muted">Choose a fictional patient to begin.</p></div><div id="clock" class="time">t = 0.0 s</div></header>
   <div id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true">Loading local case library…</div>
+  <section class="card monitor-panel" id="physiology-monitor" data-monitor-state="unavailable" aria-labelledby="monitor-heading">
+    <div class="card-head"><h2 id="monitor-heading">Patient monitor</h2><span class="tag">Simulation only</span></div>
+    <div class="card-body">
+      <p id="monitor-status" role="status">No Pulse-backed encounter selected.</p>
+      <dl id="pulse-values" class="pulse-values" aria-label="Committed Pulse model outputs"></dl>
+      <p class="muted">Above: committed Pulse model outputs, not cuff measurements or clinical evidence.</p>
+      <div id="pme-screen" class="pme-screen monitor-pending" aria-hidden="true"></div>
+      <p id="pme-measurements" class="muted"></p>
+      <p class="muted">PME synthetic Lead II and respiration illustration at committed targets; not raw Pulse ECG, not recorded history, not diagnostic. Earlier waveforms unavailable. SpO2, invasive pressures, CO2 and temperature are not mapped.</p>
+    </div>
+  </section>
   <div class="columns">
     <section class="card"><div class="card-head"><h2>Interview</h2><span class="tag">Luna-only</span></div><div class="card-body">
       <p class="muted">Ask this fictional patient about prior episodes. New turns require an authorized Luna session; unsupported medical claims are rejected.</p>

@@ -22,3 +22,14 @@
 .time{color:#146e5c}
 .testitem small{color:#526b76}
 .brand .mark{background:#087c70}
+
+/* The monitor is a disposable engineering illustration, separate from clinical evidence. */
+.monitor-panel{margin-bottom:1rem}
+.pulse-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.6rem;margin:.5rem 0}
+.pulse-values div{padding:.65rem;border:1px solid #566477;border-radius:.5rem}
+.pulse-values dt{font-size:.8rem}
+.pulse-values dd{margin:.25rem 0 0;font-weight:600;font-variant-numeric:tabular-nums}
+.pme-screen{height:300px;min-width:0;background:#080e15;overflow:hidden;border-radius:.5rem}
+.pme-screen.monitor-pending{visibility:hidden}
+.monitor-host{height:100%;width:100%;min-width:0}
+@media(max-width:600px){.pme-screen{height:240px}.pulse-values{grid-template-columns:repeat(2,minmax(0,1fr))}}
