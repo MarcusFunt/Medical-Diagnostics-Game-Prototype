@@ -9,8 +9,9 @@
   <p class="foot">Not medically valid. Do not use for clinical training or decisions. No treatments, external clinical data, or real diagnoses.</p>
 </aside>
 <main class="workspace">
-  <header><div><span class="eyebrow">WORKSPACE / ENGINEERING FIXTURE</span><h1>Patient encounter</h1><p id="encounter-meta" class="muted">Choose a fictional patient to begin.</p></div><div id="clock" class="time">t = 0.0 s</div></header>
+  <header><div><span class="eyebrow">WORKSPACE / ENGINEERING FIXTURE</span><h1>Patient encounter</h1><p id="encounter-meta" class="muted" tabindex="-1">Choose a fictional patient to begin.</p></div><div id="clock" class="time">t = 0.0 s</div></header>
   <div id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true">Loading local case library…</div>
+  <button id="retry-command" class="secondary" hidden>Retry same request</button>
   <section class="card monitor-panel" id="physiology-monitor" data-monitor-state="unavailable" aria-labelledby="monitor-heading">
     <div class="card-head"><h2 id="monitor-heading">Patient monitor</h2><span class="tag">Simulation only</span></div>
     <div class="card-body">
@@ -34,7 +35,7 @@
       <div class="testitem"><div><strong>T — synthetic signal display</strong><small>Generated software fixture · released after 9s</small></div><button id="order-t" class="secondary">Order T</button></div>
       <div class="timectrl"><button id="wait-1" class="ghost">+1 second</button><button id="wait-5" class="ghost">+5 seconds</button><button id="wait-9" class="secondary">Advance to 9s</button></div>
       <div id="orders" class="orders" aria-live="polite"></div>
-      <div id="artifact" class="artifact" hidden><h3>Artifact viewer</h3><div id="plot" class="signal-view" aria-label="Synthetic signal display"></div><h4 id="artifact-data-heading">Text alternative</h4><pre id="artifact-data" aria-labelledby="artifact-data-heading"></pre><button id="interpret" class="ghost">Request reference interpretation</button><div id="interpretation" role="status" aria-live="polite" aria-atomic="true"></div></div>
+      <div id="artifact" class="artifact" hidden><h3>Artifact viewer</h3><div id="plot" tabindex="0" role="region" class="signal-view" aria-label="Synthetic signal display"></div><h4 id="artifact-data-heading">Text alternative</h4><pre id="artifact-data" aria-labelledby="artifact-data-heading"></pre><button id="interpret" class="ghost">Request reference interpretation</button><div id="interpretation" role="status" aria-live="polite" aria-atomic="true"></div></div>
     </div></section>
   </div>
   <section class="card diagnosis"><div class="card-head"><h2>Diagnostic reasoning</h2><span class="tag">Fictional labels</span></div><div class="card-body">
@@ -43,6 +44,6 @@
       <label>Leading diagnosis<select id="leading" required><option value="" selected>Select a fictional label</option><option value="DX-A">DX-A</option><option value="DX-B">DX-B</option></select></label>
       <label>Alternative diagnosis<select id="alternative"><option value="" selected>None</option><option value="DX-A">DX-A</option><option value="DX-B">DX-B</option></select></label>
     </div><label>Reasoning (optional)<textarea id="reasoning" rows="3" maxlength="1200" placeholder="What did the released evidence show?"></textarea></label><button type="submit">Submit diagnosis</button></form>
-    <div id="debrief" hidden role="region" aria-label="Encounter debrief" aria-live="polite"></div>
+    <div id="debrief" tabindex="-1" hidden role="region" aria-label="Encounter debrief" aria-live="polite"></div>
   </div></section>
 </main></div><script type="module" src="/app.js"></script></body></html>

@@ -142,7 +142,15 @@ def handle(request):
     if op == "start":
         if request.get("case_id") != "Fixture-A":
             return {"status": "case_not_found"}
-        play_id = "demo-" + uuid.uuid4().hex
+        # Explicit request identity makes lost start responses replay-safe.
+        request_id = request.get("command_id")
+        if request_id is None:
+            request_id = str(uuid.uuid4())  # backwards-compatible CLI callers
+        try:
+            request_id = uuid.UUID(request_id)
+        except (ValueError, TypeError, AttributeError):
+            return {"status": "invalid_command"}
+        play_id = "demo-" + request_id.hex
         result = authority.execute(LEARNER, Command(
             "start-" + play_id, "case:Fixture-A", None,
             "start_playthrough", {"playthrough_id": play_id},

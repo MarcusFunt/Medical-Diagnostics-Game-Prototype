@@ -146,7 +146,7 @@ def monitor_packet(play, valid):
             "clinical_time_ms":play["elapsed_ms"],"source_time_ms":meta["source_time_ms"] if valid else None,
             "status":"engineering_only" if valid else "restore_blocked","clinical_artifact":False,
             "waveform_kind":"PME_synthetic_from_targets","clock_mode":"event_driven",
-            "signals":[{"id":name,"value":meta["values"][i] if valid else None,"unit":unit,
+            "signals":[{"id":name,"value":round(meta["values"][i], 2) if valid else None,"unit":unit,
                         "source_time_ms":meta["source_time_ms"] if valid else None,
                         "status":"available" if valid else "unavailable","display_permission":"engineering_demo"}
                        for i,(name,_,_,unit) in enumerate(FIELDS)]}

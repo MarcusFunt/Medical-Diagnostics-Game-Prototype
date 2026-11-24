@@ -33,3 +33,7 @@
 .pme-screen.monitor-pending{visibility:hidden}
 .monitor-host{height:100%;width:100%;min-width:0}
 @media(max-width:600px){.pme-screen{height:240px}.pulse-values{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+[hidden]{display:none!important}
+#retry-command{margin-bottom:1rem}
+@media(max-width:380px){header{flex-wrap:wrap;gap:6px}.workspace{padding:10px}.card-body{padding:12px}.card-head{padding:12px}.pulse-values{grid-template-columns:1fr}.testitem{flex-wrap:wrap}.order{flex-wrap:wrap}.pme-screen{height:220px}}

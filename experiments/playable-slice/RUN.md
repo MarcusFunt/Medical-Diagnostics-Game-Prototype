@@ -68,3 +68,36 @@ node test-pme-browser.mjs
 ```
 
 Browser tests use locally installed Chrome and the pinned PME Playwright dependency. They create test sessions; do not point them at an existing encounter database. Bundle and upstream notices remain in the external pinned checkout.
+
+## Stage 4 reliability/accessibility checkpoint (2026-11-24)
+
+The keyboard-review bug is corrected. Native/backend/Node and Stage 4 browser tests passed, including actual 200% Chrome zoom, lost-response retry, and 320px layout. Actual screen-reader speech/navigation walkthrough is **not yet passed**: portable NVDA initialized on an isolated private desktop but could not obtain foreground focus. The Chrome accessibility tree and live-region tests passed; they are not a replacement for NVDA/Narrator. See research/ui-convergence/12-stage4-reliability-accessibility-2026-11-24.md.
+
+Developer-only inspection from this directory (trusted local terminal, not an HTTP route):
+```powershell
+& D:\pulse-stage1-20261124\venv-isolated\Scripts\python.exe inspect_pulse.py --db D:\path\to\isolated-demo.sqlite3 --play <saved-encounter-id>
+```
+Replace both example arguments with the actual database path and encounter ID. Inspector opens SQLite read-only and reports full precision for the four allowed variables, source time, provenance, integrity and status; no snapshot bytes. Keep the output local.
+
+Stage 4 reproduction from the repository root, with the previously verified Pulse and PME installs:
+```powershell
+$env:GAME_PULSE_INSTALL='D:\pulse-stage1-20261124\build-cv-fix\install'
+$env:PYTHONDONTWRITEBYTECODE='1'
+$py='D:\pulse-stage1-20261124\venv-isolated\Scripts\python.exe'
+& $py -m unittest discover -s experiments/gate-a -v
+& $py -m unittest discover -s experiments/playable-slice -p 'test_stage4.py' -v
+Remove-Item Env:GAME_PULSE_INSTALL
+& $py -m unittest discover -s experiments/playable-slice -p 'test_backend.py' -v
+cd experiments/playable-slice
+node --test siwc-smoke.test.mjs server.test.mjs monitor.test.mjs
+```
+Start a separate launcher instance in another terminal on an unused port (example 8800) with a fresh database. Never use the existing game server/database for QA. Then:
+```powershell
+$env:PME_PACKAGE_JSON='D:\pulse-stage1-20261124\pme-pinned\package.json'
+$env:PLAYWRIGHT_BROWSERS_PATH='D:\pulse-stage1-20261124\stage4\browsers'
+$env:PME_TEST_OUT='D:\pulse-stage1-20261124\stage4-replay'
+New-Item -ItemType Directory $env:PME_TEST_OUT
+$env:GAME_TEST_ORIGIN='http://127.0.0.1:8800'
+node test-stage4-browser.mjs
+```
+The test uses the pinned PME Playwright dependency and its locally downloaded Chromium 153.0.8010.12. It creates an isolated Chrome profile with a local zoom extension; it does not alter the user's Chrome profile. Use a fresh output directory each time. For a controlled foreground screen-reader check, use a dedicated test session, start NVDA or Narrator, keyboard-navigate new encounter, monitor status and four readings, order/release/inspect T, submit, rate/comment/save and separate skip; verify actual spoken labels, time/status/retry announcements and absence of waveform announcement flood. Record evidence and stop screen reader after testing. Do not declare Stage 4 exit until this is verified.

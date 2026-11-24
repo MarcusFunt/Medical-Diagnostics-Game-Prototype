@@ -98,10 +98,10 @@ export function createMonitorPanel({panel,screen,values,status,measurements},loa
         panel.dataset.monitorState="ready";panel.dataset.revision=String(next.revision);panel.dataset.sourceMs=String(next.sourceMs);
       }
     }catch(e){
-      if(token!==generation)return;
+      if(token!==generation){destroy();return;}
       destroy();hide();panel.dataset.monitorState="unavailable";
       measurements.textContent="PME visualization unavailable. Committed Pulse readings remain valid for this engineering fixture.";
-    }
+    }finally{if(token!==generation)destroy();}
   }
   return {update(projection){
     const next=validateMonitor(projection);
