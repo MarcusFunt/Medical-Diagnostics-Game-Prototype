@@ -91,7 +91,8 @@ def player_projection(projection):
         if isinstance(aid, dict):
             aid["assessment"] = player_assessment(aid.get("assessment"))
             aid["explanation"] = None
-            aid["explanation_status"] = "unavailable"
+            if aid.get("explanation_status") != "not_requested":
+                aid["explanation_status"] = "unavailable"
     return value
 
 

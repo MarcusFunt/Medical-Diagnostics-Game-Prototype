@@ -4,6 +4,54 @@
   "case_version": "draft-0.1",
   "status": "draft_not_playable",
   "active_in_game": false,
+  "evidence_packet": {
+    "path": "af-ecg-evidence-matrix.md",
+    "updated": "2026-11-23",
+    "status": "prepared_review_pending",
+    "clinical_claims_reviewed": false,
+    "artifact_attached": false,
+    "reviewer_identified": false
+  },
+  "ai_desk_review": {
+    "status": "completed_not_clinical_signoff",
+    "date": "2026-11-23",
+    "reviewer_role": "AI assistant desk review; not a qualified clinician",
+    "scope": [
+      "General atrial-fibrillation concept and first-version teaching scope",
+      "Symptom, pulse, ECG-confirmation, and timing claims",
+      "Limits created by the absent case ECG artifact"
+    ],
+    "disposition": "Reasonable direction for a bounded ECG-pattern-recognition candidate; not ready for play, scoring, or learner-facing clinical use.",
+    "recommendations": [
+      "Keep symptoms and pulse as context; do not use them alone to diagnose atrial fibrillation.",
+      "Do not infer an atrial-fibrillation episode classification from the proposed symptom timing or label the pulse value as rapid ventricular response by itself.",
+      "Do not use the proposed absence of chest discomfort or fainting to imply hemodynamic stability or safe disposition.",
+      "Use an exact rights-cleared clinical ECG or clinician-approved synthetic waveform; have a qualified ECG reviewer confirm the artifact and each claimed feature.",
+      "Do not score or release the case until its differential, rubric, interpretation, limitations, and disclosures receive qualified review."
+    ],
+    "case_level_claims_approved": false,
+    "qualified_clinician_review_satisfied": false,
+    "evidence_matrix": "af-ecg-evidence-matrix.md"
+  },
+  "artifact_route": {
+    "status": "undecided_blocked",
+    "eligible_options": [
+      "rights-cleared clinical ECG compatible with the exact case",
+      "explicitly synthetic waveform approved by a qualified ECG reviewer for the stated teaching use",
+      "pinned 12-Lead Generator only if a player-only artifact has documented rights, provenance, calibration, limitations, and no uncontrolled answer state"
+    ],
+    "current_display_fixture_eligible": false
+  },
+  "review_request": {
+    "status": "not_sent_reviewer_not_identified",
+    "required_reviewer": "qualified clinician with ECG interpretation experience",
+    "review_scope": [
+      "patient-specific facts and timing",
+      "selected ECG artifact and each claimed feature",
+      "differential and scoring rubric",
+      "disclosures, interpretation, debrief, and limitations"
+    ]
+  },
   "intended_role": "learner",
   "intended_scope": "single diagnosis-focused educational case candidate",
   "source_evidence": [
@@ -18,11 +66,24 @@
       "title": "ACC/AHA Clinical Competence Statement on Electrocardiography and Ambulatory Electrocardiography",
       "url": "https://www.ahajournals.org/doi/pdf/10.1161/circ.104.25.3169",
       "use": "Technical display reference for standard ECG paper speed (25 mm/s) and gain (10 mm/mV). Does not validate any generated waveform."
+    },
+    {
+      "source_id": "ACC-AF-2023",
+      "title": "2023 ACC/AHA/ACCP/HRS Guideline for the Diagnosis and Management of Atrial Fibrillation",
+      "url": "https://www.heart.org/-/media/Files/Professional/Quality-Improvement/Get-With-the-Guidelines/Get-With-The-Guidelines-AFIB/AFib-Month/joglaretal20232023accahaaccphrsguidelineforthediagnosisandmanagementofatrialfibrillation.pdf?sc_lang=en",
+      "use": "Supports general AF ECG characteristics and clinician visual interpretation for initial diagnosis; does not establish this candidate's case-level truth or artifact."
+    },
+    {
+      "source_id": "NICE-NG196",
+      "title": "NICE guideline NG196: Atrial fibrillation—diagnosis and management",
+      "url": "https://www.nice.org.uk/guidance/NG196/chapter/recommendations",
+      "use": "Supports a general diagnostic pathway in which suspected AF with an irregular pulse is assessed using a 12-lead ECG; does not endorse this candidate's exact order timing or case."
     }
   ],
   "case_proposal": {
-    "authoring_status": "fictional scenario proposal; every patient-specific fact and value below requires qualified clinical review",
+    "authoring_status": "fictional scenario proposal; every patient-specific fact and value below is unsupported until approved by a qualified clinical reviewer; see af-ecg-evidence-matrix.md",
     "initial_disclosure": "The patient reports episodes of a rapid, uneven heartbeat.",
+    "initial_disclosure_status": "unsupported_unreviewed_synthetic_proposal",
     "question_disclosures": [
       {
         "fact_id": "symptom-onset",
@@ -84,19 +145,22 @@
     ],
     "reference_evidence": {
       "candidate_diagnosis": "atrial fibrillation",
-      "status": "source-supported candidate concept; case-level truth not reviewed",
+    "status": "source-supported general concept; case-level truth unsupported and not reviewed",
       "source_ids": ["ESC-AF-2024"],
-      "differential_and_scoring": "not authored pending qualified reviewer input"
+    "case_level_claim_status": "unsupported_pending_qualified_review",
+    "differential_and_scoring": "not authored pending qualified reviewer input",
+    "evidence_matrix": "af-ecg-evidence-matrix.md"
     }
   },
   "release_gate": {
-    "clinical_review_status": "pending",
+    "clinical_review_status": "pending_reviewer_not_identified_and_artifact_missing",
     "reviewer_required": "qualified clinician with ECG interpretation experience",
     "conditions_before_player_release": [
       "Review all patient-specific symptoms, values, timing, and differential for internal coherence.",
       "Attach a rights-cleared ECG artifact or approve an explicitly synthetic, clinically reviewed waveform.",
       "Verify the ECG supports the intended reference diagnosis and define competing diagnoses and scoring.",
       "Approve disclosure wording and an evidence-linked debrief.",
+      "Resolve the future-case interpretation and answer-disclosure policy with the product owner.",
       "Record reviewer identity/role, date, scope, and any limitations."
     ],
     "until_gate_passes": "Keep this file out of the playable catalog. Do not describe it as clinically grounded, validated, or suitable for teaching or clinical decisions."

@@ -277,9 +277,9 @@ async function handle(req,res) {
       res.writeHead(302,{Location:"/","Cache-Control":"no-store","Referrer-Policy":"no-referrer"});res.end();return;
     }catch(e) {return html(res,"Sign-in unsuccessful: "+safeError(e),"text/plain; charset=utf-8");}
   }
-  if (req.method==="GET" && ["/","/app.js","/app.css"].includes(u.pathname)) {
+  if (req.method==="GET" && ["/","/app.js","/ui-model.mjs","/app.css"].includes(u.pathname)) {
     const f=u.pathname==="/"?"index.html":u.pathname.slice(1);
-    const mime=f.endsWith(".js")?"text/javascript; charset=utf-8":f.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8";
+    const mime=f.endsWith(".js")||f.endsWith(".mjs")?"text/javascript; charset=utf-8":f.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8";
     return html(res,await readFile(join(HERE,f)),mime);
   }
   if (req.method==="GET" && u.pathname==="/api/bootstrap")

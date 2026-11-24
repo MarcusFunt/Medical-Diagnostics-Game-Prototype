@@ -1,8 +1,15 @@
+import { resolveSessionSelection, sessionNotice, renderDebriefHtml, inspectionAriaLabel, savedSessionAriaLabel } from "./ui-model.mjs";
+
 const $=id=>document.getElementById(id);
 let csrf="",playId="",projection=null,auth=false,locked=false;
 const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const seconds=v=>(v/1000).toFixed(1)+" s";
 function note(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" error":"");}
+function setEncounterUrl(id){
+  const url=new URL(location.href);
+  if(id)url.searchParams.set("play",id);else url.searchParams.delete("play");
+  history.replaceState(history.state,"",url);
+}
 async function get(url){const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error("network_"+r.status);return r.json();}
 async function post(path,data={}){
   const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Local-Request":csrf},body:JSON.stringify(data),cache:"no-store"});
@@ -13,13 +20,17 @@ async function busy(fn){if(locked)return;locked=true;updateEnabled();try{await f
 function setSelected(p){projection=p;playId=p?.target_id||"";$("artifact").hidden=true;show();}
 async function refresh(select=playId){
   const state=await get("/api/bootstrap"+(select?"?play="+encodeURIComponent(select):""));
+  const selection=resolveSessionSelection(state,select);
   csrf=state.csrf;auth=state.auth.connected;
   $("auth-status").textContent=auth?"Connected to "+state.auth.model+" (session memory only)":"Not signed in. New patient turns are unavailable.";
   $("connect").hidden=auth;$("disconnect").hidden=!auth;
   const catalog=state.catalog?.data?.playable_case_ids||[];
-  $("catalog").innerHTML=catalog.map(id=>`<div class="library-item"><div><strong>${escapeHtml(id)}</strong><small>Fictional test case</small></div><button class="secondary" data-case="${escapeHtml(id)}">New play</button></div>`).join("");
-  $("sessions").innerHTML=state.sessions.map(s=>`<div class="library-item ${s.playthrough_id===select?"active":""}"><div><strong>${escapeHtml(s.case_id)}</strong><small>${seconds(s.elapsed_ms)} · ${escapeHtml(s.status)}</small></div><button class="secondary" data-play="${escapeHtml(s.playthrough_id)}">Open</button></div>`).join("") || '<p class="muted">No saved encounters yet.</p>';
-  setSelected(state.projection);
+  $("catalog").innerHTML=catalog.map(id=>`<div class="library-item"><div><strong>${escapeHtml(id)}</strong><small>Fictional test case</small></div><button class="secondary" data-case="${escapeHtml(id)}" aria-label="Start a new play of ${escapeHtml(id)}">New play</button></div>`).join("");
+  $("sessions").innerHTML=state.sessions.map((s,index)=>`<div class="library-item ${s.playthrough_id===selection.playId?"active":""}"><div><strong>${escapeHtml(s.case_id)}</strong><small>${seconds(s.elapsed_ms)} · ${escapeHtml(s.status)}</small></div><button class="secondary" data-play="${escapeHtml(s.playthrough_id)}" aria-label="${escapeHtml(savedSessionAriaLabel(s.case_id,s.status,seconds(s.elapsed_ms),index))}">Open</button></div>`).join("") || '<p class="muted">No saved encounters yet.</p>';
+  setSelected(selection.projection);
+  setEncounterUrl(selection.playId);
+  if(selection.missing)note("Saved encounter not found. Choose an encounter from the library.",true);
+  return selection;
 }
 function current(){return projection?.data||{};}
 function updateEnabled(){
@@ -41,16 +52,12 @@ function show(){
     '<p class="muted">No conversation recorded. Patient-generated responses are available only when Luna is connected.</p>';
   $("orders").innerHTML=Object.keys(orders).map(k=>{
     const order=orders[k],released=!!results[k];
-    return `<div class="order"><span><strong>${escapeHtml(k)}</strong> · ${escapeHtml(order.status)}</span>${released?`<button class="secondary" data-item="${escapeHtml(k)}">Inspect</button>`:"<small>Not released</small>"}</div>`;
+    return `<div class="order"><span><strong>${escapeHtml(k)}</strong> · ${escapeHtml(order.status)}</span>${released?`<button class="secondary" data-item="${escapeHtml(k)}" aria-label="${escapeHtml(inspectionAriaLabel(k))}">Inspect</button>`:"<small>Not released</small>"}</div>`;
   }).join("")||'<p class="muted">No investigations ordered.</p>';
   $("diagnosis-form").hidden=!projection||projection.status!=="active";
   $("debrief").hidden=!projection||projection.status!=="encounter_complete";
   if(projection?.status==="encounter_complete"){
-    const deb=d.debrief||{},submission=d.submission||{};
-    $("debrief").innerHTML=`<h3>Encounter complete</h3><p>Submitted: <strong>${escapeHtml(submission.leading_diagnosis||"–")}</strong>. Clinical time is frozen at ${seconds(projection.elapsed_ms)}.</p><p>Fictional score and audit:</p><pre>${escapeHtml(JSON.stringify(deb,null,2))}</pre>`+
-      (d.review?.status==="prompted"?
-      '<form id="review-form"><label>Case quality rating (software fixture) <select name="rating"><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select></label><label>Comment<textarea name="comment" maxlength="400" rows="2"></textarea></label><button type="submit">Save review</button><button type="button" id="skip-review" class="ghost">Skip review</button></form>':
-      '<p>Post-case review: '+escapeHtml(d.review?.status||"complete")+'</p>');
+    $("debrief").innerHTML=renderDebriefHtml(d,projection.elapsed_ms);
     const form=$("review-form");
     if(form)form.addEventListener("submit",e=>{e.preventDefault();busy(async()=>{
       const f=new FormData(form);await action("review_case",{rating:Number(f.get("rating")),comment:String(f.get("comment"))});
@@ -177,7 +184,7 @@ $("catalog").addEventListener("click",e=>{const b=e.target.closest("[data-case]"
   if(r.status!=="committed")throw Error(r.status);await refresh(r.playthrough_id);note("Created a separate saved playthrough.");
 });});
 $("sessions").addEventListener("click",e=>{const b=e.target.closest("[data-play]");if(b)busy(async()=>{
-  await refresh(b.dataset.play);note("Loaded saved encounter from local SQLite.");
+  await refresh(b.dataset.play);note("Encounter restored.");
 });});
 $("ask-form").addEventListener("submit",e=>{e.preventDefault();const q=$("question").value.trim();if(!q)return;busy(async()=>{
   await action("ask_patient",{question:q});$("question").value="";
@@ -202,4 +209,6 @@ $("interpret").addEventListener("click",()=>busy(async()=>{
 $("diagnosis-form").addEventListener("submit",e=>{e.preventDefault();const a=$("leading").value,b=$("alternative").value;
   busy(()=>action("submit_diagnosis",{leading_diagnosis:a,differential:b&&b!==a?[a,b]:[a],reasoning:$("reasoning").value}));
 });
-refresh().then(()=>note("Ready: select a fictional patient.")).catch(e=>note("Cannot load local backend: "+e.message,true));
+const initialPlay=new URLSearchParams(location.search).get("play")||"";
+refresh(initialPlay).then(selection=>{const message=sessionNotice(selection);if(message)note(message);})
+  .catch(e=>note("Cannot load local backend: "+e.message,true));
