@@ -18,8 +18,9 @@ sys.path.insert(0, str(HERE.parent / "gate-a"))
 from authority import SQLiteAuthority
 from port import Actor, Command
 from workers import StubWorker
+from pulse_adapter import NativePulseRuntime
 
-DB = Path(os.environ.get("GAME_DB_PATH", str(HERE / "local-demo.sqlite3")))
+DB = Path(os.environ.get("GAME_DB_PATH", str(HERE / "local-demo.sqlite3"))).resolve()
 LEARNER = Actor("local-learner", "learner")
 AUTHORITY = Actor("internal-release-service", "authority")
 
@@ -116,36 +117,19 @@ def ensure_fixture(authority):
             raise RuntimeError("fixture_creation_failed_" + result.status)
 
 
-def release_due(authority, play_id):
-    """Trusted demonstration service, not a browser-facing release command."""
-    with sqlite3.connect(DB) as con:
-        row = con.execute("SELECT payload FROM authority_state WHERE singleton=1").fetchone()
-        if not row:
-            return
-        private = json.loads(row[0]).get("plays", {}).get(play_id)
-    if not private or private["status"] != "active" or private["elapsed_ms"] < 9000:
-        return
-    order = private.get("orders", {}).get("T")
-    if not order or order.get("status") != "ready_withheld":
-        return
-    command = Command(f"demo-release-T-{play_id}", play_id, private["revision"], "release_result", {"item_id": "T"})
-    result = authority.execute(AUTHORITY, command)
-    if result.status != "committed":
-        raise RuntimeError("trusted_release_failed_" + result.status)
-
-
 def handle(request):
     op = request.get("op")
     if op not in {"bootstrap", "start", "command", "asset", "metadata"}:
         return {"status": "unsupported_operation"}
     sessions_table()
-    authority = SQLiteAuthority(DB, worker=StubWorker(auto_prepare=True), luna=LunaPipe())
+    install = os.environ.get("GAME_PULSE_INSTALL")
+    authority = SQLiteAuthority(DB, worker=StubWorker(auto_prepare=True), luna=LunaPipe(),
+                                physiology=NativePulseRuntime(install) if install else None, demo_release=True)
     ensure_fixture(authority)
     if op == "bootstrap":
         cases = authority.project(LEARNER, "catalog")
         entries = []
         for play_id, case_id in session_ids():
-            release_due(authority, play_id)
             p = authority.project(LEARNER, play_id)
             if p.status != "not_found":
                 entries.append({"playthrough_id": play_id, "case_id": case_id,
@@ -165,9 +149,6 @@ def handle(request):
         ))
         if result.status != "committed":
             return player_receipt(result)
-        with sqlite3.connect(DB) as con:
-            con.execute("INSERT INTO local_sessions VALUES (?, ?)", (play_id, "Fixture-A"))
-            con.commit()
         return {"status": "committed", "playthrough_id": play_id,
                 "projection": player_projection(authority.project(LEARNER, play_id))}
     play_id = request.get("playthrough_id")
@@ -197,8 +178,6 @@ def handle(request):
     if not isinstance(revision, int) or isinstance(revision, bool) or revision < 0:
         return {"status": "invalid_command"}
     result = authority.execute(LEARNER, Command(command_id, play_id, revision, kind, data))
-    if kind == "wait" and result.status == "committed":
-        release_due(authority, play_id)
     return {"receipt": player_receipt(result),
             "projection": player_projection(authority.project(LEARNER, play_id))}
 
