@@ -2,14 +2,14 @@
 
 ## Verdict
 
-**Stage 4 remains open.** The run captured actual Windows Narrator speech and keyboard focus in the foreground, repaired two observed accessibility/state defects, and passed the requested native, Python, and Node regressions. The acceptance plan requires every mandatory test to pass. SR-03, SR-11, SR-12, and SR-19 were blocked; SR-05 and SR-10 were not fully verified as spoken output. The result is not a Stage 4 acceptance or a WCAG conformance claim.
+**Stage 4 remains open.** The run captured actual Windows Narrator speech and keyboard focus in the foreground, repaired observed accessibility/state defects, and passed the requested native, Python, and Node regressions. The acceptance plan requires every mandatory test to pass. SR-03, SR-11, SR-12, and SR-19 were blocked; SR-02, SR-05, SR-07, and SR-10 remain not-run/incomplete because required speech evidence is absent or incomplete. The result is not a Stage 4 acceptance or a WCAG conformance claim.
 
 | Result | Count |
 |---|---:|
-| Pass | 14 |
+| Pass | 12 |
 | Fail | 0 |
 | Blocked | 4 |
-| Not run | 2 |
+| Not run | 4 |
 
 The full per-test expected/observed behavior, actual speech, timestamps, screenshots, and limitations are retained in `D:\pulse-stage1-20261124\stage4-foreground-nvda\screen-reader-results.json` and `acceptance-matrix.md`.
 
@@ -38,12 +38,16 @@ Representative actual announcements:
 - “Case quality rating, 5 — Very clear”; “Comment, edit”; “Save review, button.”
 - After the skip-link repair: “link, Skip to main content”; activation moved focus to the main landmark.
 
+The foreground capture did not include an in-progress announcement for Start or Advance, both required by the plan. Those checks are recorded as not-run despite the successful completion/persistence observations. After the walkthrough, the code was updated to announce “Starting a new play of Fixture-A…” and “Advancing time by …” through the polite status region and expose `aria-busy` on the monitor. The updated behavior still needs actual Narrator verification; no new foreground speech is claimed.
+
 The 30.081-second idle observation showed no new Speech Recap output and a frozen clock. Chrome was visually inspected at 200%, 250%, 300%, and 400%. Narrator/keyboard focus was checked at 200% and 400%; at 400% the content reflowed to one column at approximately 319 CSS pixels with visible focus and no horizontal overflow. Zoom was restored to 100%. This narrow-layout check is approximate; the separate Playwright exact-320 viewport was not run.
 
 ## Defects repaired
 
 1. **Session-scoped form draft leakage.** After starting a new play, old diagnosis and reasoning values remained in the browser form even though the backend had no submission for that play. `ui-model.mjs` now resets interview/diagnosis forms when the selected play ID changes and preserves drafts on same-play refresh. `ui-model.test.mjs` covers both behaviors; its tests and the full Node suite passed. The browser suite also checks all draft fields after a new play, but that launch-based suite was not run. Before/after foreground evidence is in `screenshots/SR-16-second-play-prefill-visible.jpg` and `screenshots/SR-16-second-play-form-reset-after-fix.jpg`.
 2. **Missing entry skip link.** Before repair, foreground keyboard navigation reached “Sign in with ChatGPT” before any skip link. Added “Skip to main content,” a focusable `main-content` target, and focus-visible styling. The browser suite now asserts Tab/Enter behavior. Actual foreground Narrator verification passed: it spoke the link name, and Enter moved focus to the main landmark. See `screenshots/SR-01-red-narrator.jpg`, `screenshots/SR-01-green-narrator-final.jpg`, and `screenshots/SR-01-green-main-landmark-final.jpg`.
+3. **Skip-link fragment history.** Fresh review found that default anchor activation could add a `#main-content` history entry, then encounter selection could replace it with a different play URL and let Back expose a stale selection URL. The link still has a native `href` fallback; its JavaScript activation now prevents the fragment entry and focuses the main landmark. A browser regression checks focus visibility, focus target, URL, and history length. It has not run because the browser process launch was blocked.
+4. **Missing Start/Advance progress status.** The foreground transcript contained only the control and completion messages for SR-02/SR-07. Start and Advance now announce in-progress status through the existing polite status region and toggle `aria-busy` on the monitor. The browser regression checks the busy state during delayed requests. Actual Narrator confirmation and the browser suite remain outstanding, so SR-02 and SR-07 stay not-run.
 
 The change details, evidence, and environment blockers are in `D:\pulse-stage1-20261124\stage4-foreground-nvda\defects-and-fixes.md`.
 
@@ -65,6 +69,7 @@ Two attempts to launch Chrome with a local DevTools remote-debugging port were r
 
 ## Blocked and not-run items
 
+- **SR-02/SR-07:** the new in-progress announcements and monitor busy state have not been confirmed with Narrator after the code repair. Captured completion announcements and persisted state do not prove this subrequirement.
 - **SR-03:** the unsigned synthetic fixture does not provide demographics or authorized patient history; no Luna authorization was granted.
 - **SR-05:** the waveform disclaimer was visible, but Narrator’s full spoken rendering was not confirmed. A Caps+Down browse attempt drifted to Narrator Home; the failure is retained.
 - **SR-10:** Narrator announced the synthetic signal region and open-artifact notice; the visible text alternative was inspected, but its actual contents were not captured as speech.

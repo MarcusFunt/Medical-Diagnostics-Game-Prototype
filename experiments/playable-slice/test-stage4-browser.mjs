@@ -37,28 +37,44 @@ let first;
 try{
  await page.goto(base);
  await check("keyboard_skip_link",async()=>{
+   const before=await page.evaluate(()=>({href:location.href,historyLength:history.length}));
    await page.keyboard.press("Tab");
    assert.equal(await page.locator(".skip-link").evaluate(e=>e===document.activeElement),true);
    assert.match(await page.locator(".skip-link").innerText(),/skip to main content/i);
+   const focused=await page.locator(".skip-link").evaluate(e=>{const r=e.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,outline:getComputedStyle(e).outlineStyle,outlineWidth:getComputedStyle(e).outlineWidth};});
+   assert(focused.width>0&&focused.height>0&&focused.right>0&&focused.bottom>0&&focused.left<innerWidth&&focused.top<innerHeight&&focused.outline!=="none"&&focused.outlineWidth!=="0px",JSON.stringify(focused));
    await page.keyboard.press("Enter");
    assert.equal(await page.evaluate(()=>document.activeElement.id),"main-content");
+   assert.deepEqual(await page.evaluate(()=>({href:location.href,historyLength:history.length})),before,"Skip link activation must not create a same-document history entry.");
  });
  await check("keyboard_start",async()=>{
-   await keyClick("#catalog button");await ready(0);first=selected();assert(first);
+   let releaseStart;const startGate=new Promise(resolve=>releaseStart=resolve);
+   await page.route("**/api/start",async route=>{await startGate;await route.continue();});
+   try{
+     await keyClick("#catalog button");
+     await page.waitForFunction(()=>document.querySelector("#notice").textContent.includes("Starting a new play of Fixture-A"));
+     assert.equal(await page.locator("#physiology-monitor").getAttribute("aria-busy"),"true");
+   }finally{releaseStart();await page.unroute("**/api/start");}
+   await ready(0);first=selected();assert(first);assert.equal(await page.locator("#physiology-monitor").getAttribute("aria-busy"),"false");
  });
  await check("lost_wait_response",async()=>{
-   let sent;
+   let sent,releaseWait;const waitGate=new Promise(resolve=>releaseWait=resolve);
    await page.route("**/api/action",async route=>{
      const b=route.request().postDataJSON();if(b.kind!=="wait")return route.continue();
-     sent=b;const r=await route.fetch({timeout:130000});assert.equal((await r.json()).receipt.status,"committed");await route.abort();
+     sent=b;await waitGate;const r=await route.fetch({timeout:130000});assert.equal((await r.json()).receipt.status,"committed");await route.abort();
    });
-   await keyClick("#wait-1");await page.locator("#retry-command").waitFor({state:"visible"});
+   await keyClick("#wait-1");
+   try{
+     await page.waitForFunction(()=>document.querySelector("#notice").textContent.includes("Advancing time"));
+     assert.equal(await page.locator("#physiology-monitor").getAttribute("aria-busy"),"true");
+   }finally{releaseWait();}
+   await page.locator("#retry-command").waitFor({state:"visible"});
    assert.equal((await bootstrap()).projection.elapsed_ms,1000);
    assert(await page.locator("#wait-5").isDisabled());
    await page.unroute("**/api/action");
    let retry;
    await page.route("**/api/action",async route=>{retry=route.request().postDataJSON();await route.continue();});
-   await page.keyboard.press("Enter");await ready(1000);await page.unroute("**/api/action");
+   await page.keyboard.press("Enter");await ready(1000);await page.unroute("**/api/action");assert.equal(await page.locator("#physiology-monitor").getAttribute("aria-busy"),"false");
    assert.deepEqual(retry,sent);assert.equal((await bootstrap()).projection.elapsed_ms,1000);
  });
  await check("failed_before_send",async()=>{
@@ -86,6 +102,18 @@ try{
    const now=await page.evaluate(()=>({width:innerWidth,dpr:devicePixelRatio,scroll:document.documentElement.scrollWidth}));
    measurements.zoom_before=old;measurements.zoom_after=now;assert(now.scroll<=now.width+1,JSON.stringify(now));
    await page.screenshot({path:path.join(out,"zoom200-debrief.png"),fullPage:true});
+   await keyClick("#catalog button");await ready(0);
+   await page.evaluate(()=>{
+     document.querySelector("#leading").value="DX-A";
+     document.querySelector("#alternative").value="DX-B";
+     document.querySelector("#reasoning").value="prior encounter reasoning draft";
+     document.querySelector("#question").value="prior encounter question draft";
+   });
+   await keyClick("#wait-1");await ready(1000);
+   assert.equal(await page.locator("#leading").inputValue(),"DX-A");
+   assert.equal(await page.locator("#alternative").inputValue(),"DX-B");
+   assert.equal(await page.locator("#reasoning").inputValue(),"prior encounter reasoning draft");
+   assert.equal(await page.locator("#question").inputValue(),"prior encounter question draft");
    await keyClick("#catalog button");await ready(0);
    assert.equal(await page.locator("#leading").inputValue(),"");
    assert.equal(await page.locator("#alternative").inputValue(),"");

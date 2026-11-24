@@ -12,19 +12,27 @@ function setEncounterUrl(id){
   if(id)url.searchParams.set("play",id);else url.searchParams.delete("play");
   history.replaceState(history.state,"",url);
 }
+document.querySelector(".skip-link")?.addEventListener("click",event=>{
+  const target=$("main-content");
+  if(!target)return;
+  event.preventDefault();
+  target.focus();
+});
 async function get(url){const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error("network_"+r.status);return r.json();}
 async function post(path,data={}){
   const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Local-Request":csrf},body:JSON.stringify(data),cache:"no-store"});
   if(!r.ok)throw Error("server_"+r.status);
   return r.json();
 }
-async function busy(fn,retry=false){
+async function busy(fn,retry=false,activity=null){
   if(locked||pending&&!retry)return;
   const focusBefore=document.activeElement;
+  const activityRegion=activity?$("physiology-monitor"):null;
+  if(activity){note(activity);activityRegion?.setAttribute("aria-busy","true");}
   locked=true;updateEnabled();
   try{await fn();}catch(e){
     note(pending?"Response uncertain. Retry the same request; no new action will be sent.":"Operation blocked: "+e.message,true);
-  }finally{locked=false;updateEnabled();if(pending)$("retry-command").focus();else if(document.activeElement===document.body&&focusBefore?.isConnected&&!focusBefore.disabled&&!focusBefore.closest("[hidden]"))focusBefore.focus();}
+  }finally{locked=false;activityRegion?.setAttribute("aria-busy","false");updateEnabled();if(pending)$("retry-command").focus();else if(document.activeElement===document.body&&focusBefore?.isConnected&&!focusBefore.disabled&&!focusBefore.closest("[hidden]"))focusBefore.focus();}
 }
 async function sendMutation(path,body,finish){
   pending={path,body,finish};
@@ -219,12 +227,12 @@ $("connect").addEventListener("click",()=>busy(async()=>{
   note("Opening the official consent page…");location.assign(r.url);
 }));
 $("disconnect").addEventListener("click",()=>busy(async()=>{await post("/api/auth/logout");await refresh();note("Luna disconnected.");}));
-$("catalog").addEventListener("click",e=>{const b=e.target.closest("[data-case]");if(!b)return;busy(async()=>{
-  await sendMutation("/api/start",{case_id:b.dataset.case,command_id:crypto.randomUUID()},async r=>{
+$("catalog").addEventListener("click",e=>{const b=e.target.closest("[data-case]");if(!b)return;const caseId=b.dataset.case;busy(async()=>{
+  await sendMutation("/api/start",{case_id:caseId,command_id:crypto.randomUUID()},async r=>{
     if(r.status!=="committed"){note("No change: "+r.status,true);return;}
     await refresh(r.playthrough_id);note("Created a separate saved playthrough.");$("encounter-meta").focus();
   });
-});});
+},false,`Starting a new play of ${caseId}…`);});
 $("sessions").addEventListener("click",e=>{const b=e.target.closest("[data-play]");if(b)busy(async()=>{
   await refresh(b.dataset.play);note("Encounter restored.");
 });});
@@ -234,7 +242,10 @@ $("ask-form").addEventListener("submit",e=>{e.preventDefault();const q=$("questi
 $("order-a").addEventListener("click",()=>busy(()=>action("order_tests",{items:[{item_id:"A",kind:"point"}]})));
 $("order-t").addEventListener("click",()=>busy(()=>action("order_tests",{items:[{item_id:"T",kind:"trace"}]})));
 for(const [id,ms] of [["wait-1",1000],["wait-5",5000],["wait-9","until9"]]){
-  $(id).addEventListener("click",()=>busy(()=>action("wait",{duration_ms:ms==="until9"?Math.max(0,9000-(projection?.elapsed_ms||0)):ms})));
+  $(id).addEventListener("click",()=>{
+    const durationMs=ms==="until9"?Math.max(0,9000-(projection?.elapsed_ms||0)):ms;
+    busy(()=>action("wait",{duration_ms:durationMs}),false,`Advancing time by ${seconds(durationMs)}…`);
+  });
 }
 $("orders").addEventListener("click",e=>{const b=e.target.closest("[data-item]");if(b)busy(()=>inspect(b.dataset.item));});
 $("interpret").addEventListener("click",()=>busy(async()=>{
