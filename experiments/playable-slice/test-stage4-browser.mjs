@@ -36,6 +36,13 @@ async function zoom(n){const z=await sw.evaluate(async({base,n})=>{const tabs=aw
 let first;
 try{
  await page.goto(base);
+ await check("keyboard_skip_link",async()=>{
+   await page.keyboard.press("Tab");
+   assert.equal(await page.locator(".skip-link").evaluate(e=>e===document.activeElement),true);
+   assert.match(await page.locator(".skip-link").innerText(),/skip to main content/i);
+   await page.keyboard.press("Enter");
+   assert.equal(await page.evaluate(()=>document.activeElement.id),"main-content");
+ });
  await check("keyboard_start",async()=>{
    await keyClick("#catalog button");await ready(0);first=selected();assert(first);
  });
@@ -80,6 +87,10 @@ try{
    measurements.zoom_before=old;measurements.zoom_after=now;assert(now.scroll<=now.width+1,JSON.stringify(now));
    await page.screenshot({path:path.join(out,"zoom200-debrief.png"),fullPage:true});
    await keyClick("#catalog button");await ready(0);
+   assert.equal(await page.locator("#leading").inputValue(),"");
+   assert.equal(await page.locator("#alternative").inputValue(),"");
+   assert.equal(await page.locator("#reasoning").inputValue(),"");
+   assert.equal(await page.locator("#question").inputValue(),"");
    await keyClick("#wait-1");await ready(1000);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.screenshot({path:path.join(out,"zoom200-monitor.png"),fullPage:true});await zoom(1);

@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Medical Diagnostics • Engineering Preview</title><link rel="stylesheet" href="/app.css"></head>
-<body><div class="shell">
+<body><a class="skip-link" href="#main-content">Skip to main content</a><div class="shell">
 <aside class="sidebar">
   <div class="brand"><span class="mark" aria-hidden="true">+</span><div><strong>Medical Diagnostics</strong><small>Engineering preview · synthetic fixture</small></div></div>
   <section class="panel auth"><h2>Luna authorization</h2><p id="auth-status">Checking connection…</p><button id="connect" class="secondary">Sign in with ChatGPT</button><button id="disconnect" class="ghost" hidden>Disconnect</button></section>
   <section class="panel"><h2>Case library</h2><p class="muted">Every case is fictional and created only to test the software.</p><div id="catalog"></div><h2>Saved encounters</h2><div id="sessions"></div></section>
   <p class="foot">Not medically valid. Do not use for clinical training or decisions. No treatments, external clinical data, or real diagnoses.</p>
 </aside>
-<main class="workspace">
+<main id="main-content" class="workspace" tabindex="-1">
   <header><div><span class="eyebrow">WORKSPACE / ENGINEERING FIXTURE</span><h1>Patient encounter</h1><p id="encounter-meta" class="muted" tabindex="-1">Choose a fictional patient to begin.</p></div><div id="clock" class="time">t = 0.0 s</div></header>
   <div id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true">Loading local case library…</div>
   <button id="retry-command" class="secondary" hidden>Retry same request</button>

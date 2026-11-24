@@ -1,5 +1,5 @@
 import { createMonitorPanel } from "./monitor.mjs";
-import { resolveSessionSelection, sessionNotice, renderDebriefHtml, inspectionAriaLabel, savedSessionAriaLabel } from "./ui-model.mjs";
+import { resolveSessionSelection, sessionNotice, renderDebriefHtml, inspectionAriaLabel, savedSessionAriaLabel, resetSessionScopedDrafts } from "./ui-model.mjs";
 
 const $=id=>document.getElementById(id);
 const monitor=createMonitorPanel({panel:$("physiology-monitor"),screen:$("pme-screen"),values:$("pulse-values"),status:$("monitor-status"),measurements:$("pme-measurements")});
@@ -40,7 +40,11 @@ async function retryMutation(){
   pending=null;
 }
 $("retry-command").addEventListener("click",()=>busy(retryMutation,true));
-function setSelected(p){projection=p;playId=p?.target_id||"";$("artifact").hidden=true;show();}
+function setSelected(p){
+  const nextPlayId=p?.target_id||"";
+  resetSessionScopedDrafts(playId,nextPlayId,[$("ask-form"),$("diagnosis-form")]);
+  projection=p;playId=nextPlayId;$("artifact").hidden=true;show();
+}
 async function refresh(select=playId){
   const state=await get("/api/bootstrap"+(select?"?play="+encodeURIComponent(select):""));
   const selection=resolveSessionSelection(state,select);

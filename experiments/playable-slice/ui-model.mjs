@@ -26,6 +26,12 @@ const FIELD_LABELS = {
   reference_limit: "Reference limit",
 };
 
+export function resetSessionScopedDrafts(previousPlayId, nextPlayId, forms) {
+  if (previousPlayId === nextPlayId) return false;
+  for (const form of forms) form?.reset();
+  return true;
+}
+
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",

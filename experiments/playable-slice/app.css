@@ -37,3 +37,5 @@
 [hidden]{display:none!important}
 #retry-command{margin-bottom:1rem}
 @media(max-width:380px){header{flex-wrap:wrap;gap:6px}.workspace{padding:10px}.card-body{padding:12px}.card-head{padding:12px}.pulse-values{grid-template-columns:1fr}.testitem{flex-wrap:wrap}.order{flex-wrap:wrap}.pme-screen{height:220px}}
+.skip-link{position:fixed;top:.5rem;left:.5rem;z-index:1000;transform:translateY(calc(-100% - 1rem));padding:.7rem 1rem;border-radius:.5rem;background:#fff;color:#102b39;font-weight:700;text-decoration:underline;box-shadow:0 0 0 2px #005fcc}
+.skip-link:focus{transform:translateY(0)}

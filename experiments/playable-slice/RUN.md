@@ -71,6 +71,8 @@ Browser tests use locally installed Chrome and the pinned PME Playwright depende
 
 ## Stage 4 reliability/accessibility checkpoint (2026-11-24)
 
+This is the earlier reliability run. The foreground Narrator acceptance run and its current verdict are recorded below.
+
 The keyboard-review bug is corrected. Native/backend/Node and Stage 4 browser tests passed, including actual 200% Chrome zoom, lost-response retry, and 320px layout. Actual screen-reader speech/navigation walkthrough is **not yet passed**: portable NVDA initialized on an isolated private desktop but could not obtain foreground focus. The Chrome accessibility tree and live-region tests passed; they are not a replacement for NVDA/Narrator. See research/ui-convergence/12-stage4-reliability-accessibility-2026-11-24.md.
 
 Developer-only inspection from this directory (trusted local terminal, not an HTTP route):
@@ -89,7 +91,7 @@ $py='D:\pulse-stage1-20261124\venv-isolated\Scripts\python.exe'
 Remove-Item Env:GAME_PULSE_INSTALL
 & $py -m unittest discover -s experiments/playable-slice -p 'test_backend.py' -v
 cd experiments/playable-slice
-node --test siwc-smoke.test.mjs server.test.mjs monitor.test.mjs
+node --test siwc-smoke.test.mjs server.test.mjs monitor.test.mjs ui-model.test.mjs
 ```
 Start a separate launcher instance in another terminal on an unused port (example 8800) with a fresh database. Never use the existing game server/database for QA. Then:
 ```powershell
@@ -100,4 +102,12 @@ New-Item -ItemType Directory $env:PME_TEST_OUT
 $env:GAME_TEST_ORIGIN='http://127.0.0.1:8800'
 node test-stage4-browser.mjs
 ```
+
+## Stage 4 foreground screen-reader acceptance (2026-11-24)
+
+See [13-stage4-foreground-screen-reader-acceptance-2026-11-24.md](../../research/ui-convergence/13-stage4-foreground-screen-reader-acceptance-2026-11-24.md) for the current verdict and test matrix. Windows Narrator 10.0.26100.8972 produced actual foreground speech and keyboard focus evidence in Chrome 158.0.8127.37. The run found and fixed a missing skip link and stale form drafts when starting a different play. Gate A, Stage 4 Python, backend Python, and Node regressions passed (49/49, 5/5, 3/3, 19/19).
+
+**Stage 4 remains open.** SR-03 (authorized patient information), SR-11/12 (controlled request failure and retry), and SR-19 (renderer failure) were blocked; SR-05 (spoken waveform limitations) and SR-10 (spoken artifact text alternative) were not fully verified. Chrome launch with a local DevTools port was rejected twice by automatic process review with “blocked by policy.” The separate Stage 3/4 Playwright suites were not run because they start another browser process; no alternate launch route was used. Evidence, including blocked attempts, is retained in `D:\pulse-stage1-20261124\stage4-foreground-nvda`.
+
+The new `ui-model.test.mjs` covers encounter-scoped form reset and same-encounter refresh preservation. The browser suite also asserts that the first page Tab focuses “Skip to main content” and Enter moves focus to `main-content`; that Playwright assertion was syntax-checked but not executed in this run because of the browser launch block. Actual foreground Narrator red/green evidence for the link is in the acceptance record.
 The test uses the pinned PME Playwright dependency and its locally downloaded Chromium 153.0.8010.12. It creates an isolated Chrome profile with a local zoom extension; it does not alter the user's Chrome profile. Use a fresh output directory each time. For a controlled foreground screen-reader check, use a dedicated test session, start NVDA or Narrator, keyboard-navigate new encounter, monitor status and four readings, order/release/inspect T, submit, rate/comment/save and separate skip; verify actual spoken labels, time/status/retry announcements and absence of waveform announcement flood. Record evidence and stop screen reader after testing. Do not declare Stage 4 exit until this is verified.
