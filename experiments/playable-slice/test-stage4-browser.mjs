@@ -36,6 +36,23 @@ async function zoom(n){const z=await sw.evaluate(async({base,n})=>{const tabs=aw
 let first;
 try{
  await page.goto(base);
+ await check("pme_failure_has_polite_live_status",async()=>{
+   await page.route("**/patient-monitor.iife.js",route=>route.abort());
+   try{
+     await page.getByRole("button",{name:"Start a new play of Fixture-A"}).click();
+     await page.waitForFunction(()=>document.querySelector("#pme-measurements").textContent.includes("PME visualization unavailable."),null,{timeout:10000});
+     assert.match(await page.locator("#pulse-values").innerText(),/Heart rate[\s\S]+Respiratory rate/);
+     assert.equal(await page.locator("#pme-screen").getAttribute("aria-hidden"),"true");
+     assert.equal(await page.locator("#pme-screen .monitor-host").count(),0);
+     assert.equal(await page.locator("#pme-measurements").getAttribute("aria-hidden"),"true");
+     const liveStatus=page.locator("#pme-renderer-status");
+     assert.equal(await liveStatus.count(),1,"PME failure needs a dedicated live status region");
+     assert.equal(await liveStatus.getAttribute("role"),"status");
+     assert.equal(await liveStatus.getAttribute("aria-live"),"polite");
+     assert.equal(await liveStatus.getAttribute("aria-atomic"),"true");
+     assert.match(await liveStatus.innerText(),/PME visualization unavailable/);
+   }finally{await page.unroute("**/patient-monitor.iife.js");await page.goto(base);}
+ });
  await check("keyboard_skip_link",async()=>{
    const before=await page.evaluate(()=>({href:location.href,historyLength:history.length}));
    await page.keyboard.press("Tab");
@@ -48,13 +65,14 @@ try{
    assert.deepEqual(await page.evaluate(()=>({href:location.href,historyLength:history.length})),before,"Skip link activation must not create a same-document history entry.");
  });
  await check("keyboard_start",async()=>{
-   let releaseStart;const startGate=new Promise(resolve=>releaseStart=resolve);
-   await page.route("**/api/start",async route=>{await startGate;await route.continue();});
+   let releaseStart,startRouteSeen=false,routeContinued;const startGate=new Promise(resolve=>releaseStart=resolve);
+   const startRouteHandled=new Promise(resolve=>routeContinued=resolve);
+   await page.route("**/api/start",async route=>{startRouteSeen=true;await startGate;try{await route.continue();}finally{routeContinued();}});
    try{
      await keyClick("#catalog button");
      await page.waitForFunction(()=>document.querySelector("#notice").textContent.includes("Starting a new play of Fixture-A"));
      assert.equal(await page.locator("#physiology-monitor").getAttribute("aria-busy"),"true");
-   }finally{releaseStart();await page.unroute("**/api/start");}
+   }finally{releaseStart();if(startRouteSeen)await startRouteHandled;await page.unroute("**/api/start");}
    await ready(0);first=selected();assert(first);assert.equal(await page.locator("#physiology-monitor").getAttribute("aria-busy"),"false");
  });
  await check("lost_wait_response",async()=>{

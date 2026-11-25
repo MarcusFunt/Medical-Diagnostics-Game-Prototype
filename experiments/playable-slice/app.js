@@ -2,7 +2,7 @@ import { createMonitorPanel } from "./monitor.mjs";
 import { resolveSessionSelection, sessionNotice, renderDebriefHtml, inspectionAriaLabel, savedSessionAriaLabel, resetSessionScopedDrafts } from "./ui-model.mjs";
 
 const $=id=>document.getElementById(id);
-const monitor=createMonitorPanel({panel:$("physiology-monitor"),screen:$("pme-screen"),values:$("pulse-values"),status:$("monitor-status"),measurements:$("pme-measurements")});
+const monitor=createMonitorPanel({panel:$("physiology-monitor"),screen:$("pme-screen"),values:$("pulse-values"),status:$("monitor-status"),measurements:$("pme-measurements"),rendererStatus:$("pme-renderer-status")});
 let csrf="",playId="",projection=null,auth=false,locked=false,pending=null;
 const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const seconds=v=>(v/1000).toFixed(1)+" s";

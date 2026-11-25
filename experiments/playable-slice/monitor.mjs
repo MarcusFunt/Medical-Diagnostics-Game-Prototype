@@ -43,11 +43,12 @@ function loadLibrary(){
 }
 const fmt=(n)=>Number.isFinite(n)?n.toFixed(2):"Unavailable";
 const deviceFmt=(n)=>Number.isFinite(n)?String(Math.round(n)):"Unavailable";
-export function createMonitorPanel({panel,screen,values,status,measurements},load=loadLibrary){
+export function createMonitorPanel({panel,screen,values,status,measurements,rendererStatus},load=loadLibrary){
   let handle=null,previous=null,desired=null,generation=0,chain=Promise.resolve(),observed={},unsubscribe=null;
   function destroy(){if(unsubscribe){unsubscribe();unsubscribe=null;}if(handle){handle.destroy();handle=null;}observed={};screen.replaceChildren();previous=null;}
   function hide(){screen.classList.add("monitor-pending");}
-  function clearValues(){values.replaceChildren();measurements.textContent="";}
+  function clearRendererStatus(){rendererStatus.textContent="";measurements.removeAttribute("aria-hidden");}
+  function clearValues(){values.replaceChildren();clearRendererStatus();measurements.textContent="";}
   function sourceText(next){
     values.replaceChildren();
     for(const key of Object.keys(UNITS)){
@@ -93,6 +94,7 @@ export function createMonitorPanel({panel,screen,values,status,measurements},loa
         if(token!==generation)return;
         previous=next;
         const hr=observed?.hr?.flag==="invalid"?null:observed?.hr?.value,rr=observed?.rr?.flag==="invalid"?null:observed?.rr?.value;
+        measurements.removeAttribute("aria-hidden");
         measurements.textContent="PME device-style illustration: HR "+deviceFmt(hr)+" bpm; RR "+deviceFmt(rr)+" breaths/min. Device filtering can differ from Pulse source readings.";
         screen.classList.remove("monitor-pending");
         panel.dataset.monitorState="ready";panel.dataset.revision=String(next.revision);panel.dataset.sourceMs=String(next.sourceMs);
@@ -100,7 +102,8 @@ export function createMonitorPanel({panel,screen,values,status,measurements},loa
     }catch(e){
       if(token!==generation){destroy();return;}
       destroy();hide();panel.dataset.monitorState="unavailable";
-      measurements.textContent="PME visualization unavailable. Committed Pulse readings remain valid for this engineering fixture.";
+      const message="PME visualization unavailable. Committed Pulse readings remain valid for this engineering fixture.";
+      measurements.textContent=message;measurements.setAttribute("aria-hidden","true");rendererStatus.textContent=message;
     }finally{if(token!==generation)destroy();}
   }
   return {update(projection){
@@ -112,6 +115,7 @@ export function createMonitorPanel({panel,screen,values,status,measurements},loa
       clearValues();hide();panel.dataset.monitorState="unavailable";
       status.textContent=projection?.data?.monitor?"Physiology continuation unavailable; no synthetic trace is shown.":"No Pulse-backed encounter selected. Start a new encounter using the Pulse demo.";
     }else{
+      clearRendererStatus();
       sourceText(next);
       if(!old||old.id!==next.id||old.sourceMs!==next.sourceMs||panel.dataset.monitorState!=="ready"){hide();measurements.textContent="Updating synthetic illustration...";panel.dataset.monitorState="loading";}
     }
