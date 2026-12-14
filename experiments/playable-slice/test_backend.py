@@ -100,6 +100,27 @@ class AppSliceTests(unittest.TestCase):
         self.assertEqual(len(valid["projection"]["data"]["dialogue_history"]),1)
         self.assertNotIn("reference_key", json.dumps(valid["projection"]))
 
+    def test_repeated_history_fact_is_one_episode(self):
+        self.create()
+        response = {"status": "success", "text": "I remember one prior episode.",
+                    "fact_refs": ["subjective-prior-episodes"], "subjective_report": True}
+        for _ in range(3):
+            result = self.command("ask_patient", {"question": "Prior episodes?"}, response)
+            self.assertEqual(result["receipt"]["status"], "committed")
+        self.assertEqual(result["projection"]["data"]["subjective_reports"]["prior_episodes"], 1)
+        self.assertEqual(len(result["projection"]["data"]["dialogue_history"]), 3)
+
+    def test_public_interpretation_and_replay_never_return_target(self):
+        self.create()
+        self.command("order_tests", {"items": [{"item_id": "T", "kind": "trace"}]})
+        self.command("wait", {"duration_ms": 9000})
+        r = self.command("request_interpretation", {"item_id": "T", "explanation": True},
+                         model=lambda _: self.fail("Player explanation must never invoke model"))
+        self.assertEqual(r["receipt"]["status"], "committed")
+        self.assertNotIn("DX-A", json.dumps(r))
+        self.assertEqual(r["receipt"]["data"]["assessment"]["status"], "unavailable")
+        self.assertEqual(r["projection"]["data"]["interpretation_aids"][-1]["explanation_status"], "unavailable")
+
     def test_cross_session_protection_and_no_premature_leak(self):
         self.create()
         other = self.run_backend({"op": "start", "case_id": "Fixture-A"})["playthrough_id"]

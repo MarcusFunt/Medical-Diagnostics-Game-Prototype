@@ -64,6 +64,10 @@ On 20 November 2026, the read-only commands above were re-run for the original 1
 - **Rights/dependencies/assets:** root `LICENSE` declares MIT for the repository code. `package.json` constrains React/React DOM to `^18.3.1` and build dependencies `@vitejs/plugin-react` to `^4.3.4` and Vite to `^5.4.10`; `package-lock.json` v3 resolves these direct packages to 18.3.1, 18.3.1, 4.7.0, and 5.4.21, respectively. The lock contains 109 dependency entries, with package-supplied license metadata labels of 101 MIT, 1 Apache-2.0, 1 BSD-3-Clause, 5 ISC, and 1 CC-BY-4.0 (`caniuse-lite`). This is not a completed dependency-license audit. The inspected UI describes generated canvas/SVG waveforms and synthesized audio rather than a supplied patient recording; clinical notes and treatment guidance are embedded in source with references, but their individual provenance/permission was not established. Do not treat the root MIT notice as clearance of external text or future bundled media.
 - **Desk decision:** `reference-only` for the assumed one-case ECG slice. Compared with GH-04's static browser surface or a small custom panel, this 2,332-line React view has no game-controlled boundary, includes the answer in ordinary teaching UI, and would require a substantial fork/extraction. Its waveform and lead-layout ideas remain references. Upstream counts also conflict: package description/handover say 20 rhythms, the README says 42, and its architecture section says 39; the actual feature count is not scored. Reconsider only if rhythm-training UI itself becomes an approved requirement.
 
+## Stage 3 T0 source screen
+
+The source-only pre-execution screen for Open Sim Lab (GH-45), GTAgentClinic (GH-54), and 12-Lead Generator (GH-04) is recorded in [05-stage3-t0.md](05-stage3-t0.md), with pinned source URLs, inspection date, rights caveats, script/network/data findings, uncertainties, outcomes, and bounded later-test contracts. Their refs were rechecked on 20 November 2026. All three are eligible only for the specific isolated follow-up described there; this does not establish runtime behavior or authorize execution. Conditional Stage 2 candidates remain unscreened.
+
 ## Reproducibility boundary
 
 Re-run the metadata-only command below to see today's branch head; if it differs, retain the recorded pin rather than changing it silently:
@@ -72,7 +76,7 @@ Re-run the metadata-only command below to see today's branch head; if it differs
 git ls-remote https://github.com/<owner>/<repo>.git refs/heads/<observed-branch>
 ```
 
-Before any future checkout, first complete the plan's T0 screen: verify upstream identity, pinned file licenses and bundled resources, install/build hooks, dependencies, network behavior, exposed services, default credentials, secrets, required privileges and data uploads. Only after the Stage 2 review should any source be fetched into a disposable, credential-free environment with outbound access blocked by default. The fetch/install/build/test commands are therefore deliberately not recorded as commands to execute now.
+Before any future checkout, use the completed T0 findings and conditions in [05-stage3-t0.md](05-stage3-t0.md); a new or differently scoped candidate needs its own T0 screen. Any later source fetch, install, build, or run requires a separately authorized stage and a disposable, credential-free environment with outbound access blocked by default. The fetch/install/build/test commands below are templates only, not commands to execute now.
 
 ## Uncertainty and evidence ledger
 
@@ -80,12 +84,12 @@ Before any future checkout, first complete the plan's T0 screen: verify upstream
 - **What a pin proves:** a stable identity for a source tree. It does not prove quality, safe installation, license clearance of dependencies/assets, medical accuracy, or integration success.
 - **GitHub API:** metadata inspection hit an unauthenticated API rate limit after initial calls. All listed GitHub default-branch SHAs were subsequently confirmed with `git ls-remote`; commit timestamps for every candidate are intentionally omitted.
 - **License scope:** root code notices and pinned lock metadata were inspected for GH-11. Package-supplied dependency license fields and an MIT root notice are not legal clearance. Data, scenario, embedded text, media, model, and derivative-output rights remain separate. Stage 3 must record file-level rights for any candidate actually tested.
-- **Security:** no T0 review was performed. `not-tested` remains the status for executable behavior.
+- **Security/runtime:** T0 source screening is recorded in [05-stage3-t0.md](05-stage3-t0.md) for three candidates. Executable behavior and runtime network traffic remain `not-tested`.
 - **Clinical:** no case, waveform, image, model, physiological output, or debrief was clinically validated.
 
-## Recommended Stage 3 commands (not run)
+## Future checkout template (not run)
 
-For each candidate that survives review, record the exact ref and environment before fetching. Do not use upstream install instructions until their hooks and dependencies have been screened. After T0, a suitable isolated workflow can capture, without executing implicitly:
+For any candidate separately authorized for a later stage, record the exact ref and environment before fetching. Do not use upstream install instructions until their hooks and dependencies have been screened. After T0 and that separate authorization, an isolated workflow could capture, without executing implicitly:
 
 ```powershell
 git init <disposable-candidate-dir>

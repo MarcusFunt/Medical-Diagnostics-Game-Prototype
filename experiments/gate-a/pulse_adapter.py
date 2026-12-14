@@ -52,6 +52,20 @@ class NativePulseRuntime:
         self.bin = self.install / "bin"
         self.initial = self.bin / "states" / "StandardMale@0s.json"
         self._ready = False
+        self._verified = None
+
+    def verify_available(self):
+        """Check required pinned artifacts, not a guarantee of future native restoration."""
+        if self._verified is None:
+            try:
+                binding = self.bin / "PyPulse.cp311-win_amd64.pyd"
+                self._verified = (digest(binding.read_bytes()) == BINDING_SHA
+                                  and digest(self.initial.read_bytes()) == INITIAL_SHA
+                                  and (self.bin / "PulseC.dll").is_file()
+                                  and (self.install / "python").is_dir())
+            except OSError:
+                self._verified = False
+        return self._verified
 
     def _setup(self):
         if self._ready: return

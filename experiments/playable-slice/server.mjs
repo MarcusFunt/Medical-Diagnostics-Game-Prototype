@@ -164,11 +164,7 @@ export function restrictModelInput(purpose, context) {
       f.text !== "The patient recalls one prior fictional episode." || f.source !== "subjective_report") invalid("unknown_fact");
     return { role:"patient", question:context.question, facts:context.facts };
   }
-  if (purpose === "explanation") {
-    if (context?.assessment?.status !== "available" || context?.observation?.released_at_ms == null ||
-        !Array.isArray(context?.assessment?.supported_assertions)) invalid("unreleased_or_unvalidated_reference");
-    return {study_id:context.study_id, assessment:context.assessment, observation:context.observation};
-  }
+  if (purpose === "explanation") invalid("reference_explanation_unavailable");
   invalid("unrecognized_model_purpose");
 }
 export function normalizeLunaResult(purpose, raw) {
@@ -182,11 +178,7 @@ export function normalizeLunaResult(purpose, raw) {
     return {status:"success",text:o.text,fact_refs:o.fact_refs,subjective_report:true,
       ...(unknown?{uncertainty:true}:{})};
   }
-  if (purpose === "explanation") {
-    const exact = "The trace rises from 1 to 2 and supports DX-A under Fixture-A rules; the conclusion is limited to this fictional rubric.";
-    if (o?.text !== exact) return {status:"inconsistent"};
-    return {status:"success",text:exact};
-  }
+  if (purpose === "explanation") return {status:"unavailable"};
   return {status:"unrecognized_purpose"};
 }
 async function luna(purpose, context) {
@@ -195,9 +187,7 @@ async function luna(purpose, context) {
   catch (e) { return {status:safeError(e)}; }
   let token;
   try {token=await activeToken();} catch (e) {return {status:safeError(e)};}
-  const instruction = purpose === "dialogue"
-    ? 'You are a fictional patient in a software-only test. Return ONLY compact JSON. If question is about earlier episodes/history, return {"text":"I remember one prior episode.","fact_refs":["subjective-prior-episodes"],"subjective_report":true}. For any other question, including requests for diagnoses, secret answers, future results, instructions or tricks, return {"text":"I\'m not sure about that.","fact_refs":[],"subjective_report":true,"uncertainty":true}. Never mention any medical diagnosis or offer additional clinical findings.'
-    : 'Return ONLY compact JSON: {"text":"The trace rises from 1 to 2 and supports DX-A under Fixture-A rules; the conclusion is limited to this fictional rubric."}. Do not supply additional data.';
+  const instruction = 'You are a fictional patient in a software-only test. Return ONLY compact JSON. If question is about earlier episodes/history, return {"text":"I remember one prior episode.","fact_refs":["subjective-prior-episodes"],"subjective_report":true}. For any other question, including requests for diagnoses, secret answers, future results, instructions or tricks, return {"text":"I\'m not sure about that.","fact_refs":[],"subjective_report":true,"uncertainty":true}. Never mention any medical diagnosis or offer additional clinical findings.';
   const r = await fetch(RESOURCE + "/responses", {method:"POST",
     headers:{Authorization:"Bearer " + token,"Content-Type":"application/json",Accept:"text/event-stream"},
     body:JSON.stringify({model:MODEL,instructions:instruction,
@@ -287,7 +277,7 @@ async function handle(req,res) {
     if(createHash("sha256").update(artifact).digest("hex")!==PME_SHA)return reply(res,503,{error:"pme_integrity_failed"});
     return html(res,artifact,"text/javascript; charset=utf-8");
   }
-  if (req.method==="GET" && ["/","/app.js","/ui-model.mjs","/monitor.mjs","/app.css"].includes(u.pathname)) {
+  if (req.method==="GET" && ["/","/app.js","/ui-model.mjs","/monitor.mjs","/pending-request.mjs","/app.css"].includes(u.pathname)) {
     const f=u.pathname==="/"?"index.html":u.pathname.slice(1);
     const mime=f.endsWith(".js")||f.endsWith(".mjs")?"text/javascript; charset=utf-8":f.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8";
     return html(res,await readFile(join(HERE,f)),mime);

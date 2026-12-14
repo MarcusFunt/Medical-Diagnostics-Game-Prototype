@@ -18,7 +18,8 @@ export function validateMonitor(projection) {
     targets[s.id]=s.value;
   }
   return {id:p.playthrough_id,revision:p.revision,clinicalMs:p.clinical_time_ms,
-    sourceMs:p.source_time_ms,tick:p.source_time_ms/STEP_MS,remainder:p.clinical_time_ms%STEP_MS,targets};
+    sourceMs:p.source_time_ms,tick:p.source_time_ms/STEP_MS,remainder:p.clinical_time_ms%STEP_MS,targets,
+    restoreBlocked:p.continuation_status==="restore_blocked"};
 }
 export function displayAction(previous,next) {
   if(!previous||previous.id!==next.id) return {kind:"preview",ticks:PREVIEW_TICKS};
@@ -108,6 +109,16 @@ export function createMonitorPanel({panel,screen,values,status,measurements,rend
   }
   return {update(projection){
     const next=validateMonitor(projection);
+    if(next?.restoreBlocked){
+      desired=null;
+      const token=++generation;
+      sourceText(next);
+      status.textContent="Physiology restoration blocked. These are historical committed readings; time cannot advance.";
+      hide();measurements.textContent="Native runtime or checkpoint unavailable. No synthetic waveform shown.";
+      panel.dataset.monitorState="restore_blocked";
+      chain=chain.catch(()=>{}).then(()=>{if(token===generation)destroy();});
+      return chain;
+    }
     if(next && desired && next.id===desired.id && displayAction(desired,next).kind==="stale")return chain;
     const old=desired;desired=next;
     const token=++generation;

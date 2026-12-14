@@ -21,6 +21,11 @@ async function bootstrap(id=selected()){return (await page.request.get(base+"/ap
 async function ready(ms){await page.locator('#physiology-monitor[data-monitor-state="ready"][data-source-ms="'+ms+'"]').waitFor({timeout:130000});}
 async function start(){await page.getByRole("button",{name:"Start a new play of Fixture-A"}).click();await ready(0);return selected();}
 async function focusTab(selector,max=60){
+  await page.locator(selector).waitFor({state:"visible"});
+  await page.waitForFunction(selector=>{
+    const e=document.querySelector(selector);
+    return e && !e.disabled && !e.closest("[hidden]");
+  },selector,{timeout:130000});
   for(let n=0;n<max;n++){
     if(await page.locator(selector).evaluate(e=>e===document.activeElement)){
       const focus=await page.locator(selector).evaluate(e=>({outline:getComputedStyle(e).outlineStyle,width:getComputedStyle(e).outlineWidth,visible:e.getBoundingClientRect().width>0}));
@@ -90,6 +95,10 @@ try{
    assert.equal((await bootstrap()).projection.elapsed_ms,1000);
    assert(await page.locator("#wait-5").isDisabled());
    await page.unroute("**/api/action");
+   await page.reload();
+   await page.locator("#retry-command").waitFor({state:"visible"});
+   assert.equal((await bootstrap()).projection.elapsed_ms,1000);
+   assert(await page.locator("#wait-5").isDisabled());
    let retry;
    await page.route("**/api/action",async route=>{retry=route.request().postDataJSON();await route.continue();});
    await page.keyboard.press("Enter");await ready(1000);await page.unroute("**/api/action");assert.equal(await page.locator("#physiology-monitor").getAttribute("aria-busy"),"false");
@@ -102,7 +111,7 @@ try{
    assert((await bootstrap()).projection.data.orders.T);
  });
  await check("keyboard_release_inspect_submit_review",async()=>{
-   await keyClick("#order-a");await status("Saved: order tests");
+   await keyClick("#order-a");await page.waitForFunction(()=>document.querySelector("#order-a").disabled&&!document.querySelector("#wait-9").disabled);await status("Saved: order tests");
    await keyClick("#wait-9");await ready(9000);
    await keyClick('#orders button[data-item="T"]');await page.locator("#artifact").waitFor({state:"visible"});await status("Saved: open artifact");await page.waitForFunction(()=>!document.querySelector("#leading").disabled);
    await focusTab("#plot");

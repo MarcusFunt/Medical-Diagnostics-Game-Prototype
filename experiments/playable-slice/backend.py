@@ -53,9 +53,17 @@ def sessions_table():
     connection = sqlite3.connect(DB)
     try:
         connection.execute("CREATE TABLE IF NOT EXISTS local_sessions (playthrough_id TEXT PRIMARY KEY, case_id TEXT NOT NULL)")
+        connection.execute("CREATE TABLE IF NOT EXISTS local_database_identity (singleton INTEGER PRIMARY KEY CHECK(singleton=1), instance_id TEXT NOT NULL)")
+        connection.execute("INSERT OR IGNORE INTO local_database_identity VALUES (1,?)", (uuid.uuid4().hex,))
         connection.commit()
     finally:
         connection.close()
+
+
+def database_identity():
+    from contextlib import closing
+    with closing(sqlite3.connect(DB)) as con:
+        return con.execute("SELECT instance_id FROM local_database_identity WHERE singleton=1").fetchone()[0]
 
 
 def session_ids():
@@ -69,41 +77,6 @@ def known_session(playthrough_id):
 
 def to_dict(obj):
     return asdict(obj)
-
-
-def player_assessment(_assessment):
-    return {
-        "status": "unavailable",
-        "summary": "This synthetic software fixture has no clinical reference interpretation.",
-        "limitations": "The displayed values are fictional and have no diagnostic meaning.",
-    }
-
-
-def player_projection(projection):
-    value = to_dict(projection)
-    data = value.get("data")
-    if not isinstance(data, dict):
-        return value
-    for result in data.get("released_results", {}).values():
-        if isinstance(result, dict):
-            for key in ("interpretation", "reference_key", "reference_differential", "supported_assertions"):
-                result.pop(key, None)
-    for aid in data.get("interpretation_aids", []):
-        if isinstance(aid, dict):
-            aid["assessment"] = player_assessment(aid.get("assessment"))
-            aid["explanation"] = None
-            if aid.get("explanation_status") != "not_requested":
-                aid["explanation_status"] = "unavailable"
-    return value
-
-
-def player_receipt(receipt):
-    value = to_dict(receipt)
-    data = value.get("data")
-    if isinstance(data, dict) and "assessment" in data:
-        data["assessment"] = player_assessment(data["assessment"])
-        data.pop("explanation", None)
-    return value
 
 
 def ensure_fixture(authority):
@@ -124,7 +97,7 @@ def handle(request):
     sessions_table()
     install = os.environ.get("GAME_PULSE_INSTALL")
     authority = SQLiteAuthority(DB, worker=StubWorker(auto_prepare=True), luna=LunaPipe(),
-                                physiology=NativePulseRuntime(install) if install else None, demo_release=True)
+                                physiology=NativePulseRuntime(install) if install else None, demo_release=True, player_safe=True)
     ensure_fixture(authority)
     if op == "bootstrap":
         cases = authority.project(LEARNER, "catalog")
@@ -135,9 +108,9 @@ def handle(request):
                 entries.append({"playthrough_id": play_id, "case_id": case_id,
                                 "status": p.status, "elapsed_ms": p.elapsed_ms})
         selected = request.get("playthrough_id")
-        projection = (player_projection(authority.project(LEARNER, selected))
+        projection = (to_dict(authority.project(LEARNER, selected))
                       if known_session(selected) else None)
-        return {"status": "ok", "catalog": to_dict(cases), "sessions": entries,
+        return {"status": "ok", "database_id": database_identity(), "catalog": to_dict(cases), "sessions": entries,
                 "projection": projection}
     if op == "start":
         if request.get("case_id") != "Fixture-A":
@@ -156,9 +129,9 @@ def handle(request):
             "start_playthrough", {"playthrough_id": play_id},
         ))
         if result.status != "committed":
-            return player_receipt(result)
+            return to_dict(result)
         return {"status": "committed", "playthrough_id": play_id,
-                "projection": player_projection(authority.project(LEARNER, play_id))}
+                "projection": to_dict(authority.project(LEARNER, play_id))}
     play_id = request.get("playthrough_id")
     if not known_session(play_id):
         return {"status": "not_found"}
@@ -186,8 +159,8 @@ def handle(request):
     if not isinstance(revision, int) or isinstance(revision, bool) or revision < 0:
         return {"status": "invalid_command"}
     result = authority.execute(LEARNER, Command(command_id, play_id, revision, kind, data))
-    return {"receipt": player_receipt(result),
-            "projection": player_projection(authority.project(LEARNER, play_id))}
+    return {"receipt": to_dict(result),
+            "projection": to_dict(authority.project(LEARNER, play_id))}
 
 
 def main():

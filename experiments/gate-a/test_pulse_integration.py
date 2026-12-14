@@ -91,6 +91,20 @@ class NativeIntegration(unittest.TestCase):
         self.assertEqual(self.proj().data["monitor"]["status"],"restore_blocked")
         self.assertEqual(self.a.project(OTHER,"p").status,"forbidden")
         self.assertNotIn("monitor",self.a.project(OTHER,"p").data)
+    def test_missing_runtime_exposes_historical_values_but_blocks_continuation(self):
+        self.wait(20)
+        before = self.inspect()
+        for runtime in (None, NativePulseRuntime(self.db.parent/"absent")):
+            unavailable = SQLiteAuthority(self.db, worker=StubWorker(auto_prepare=True),
+                                          physiology=runtime, demo_release=True, player_safe=True)
+            p = unavailable.project(ACTOR, "p")
+            self.assertEqual(p.data["continuation_status"], "restore_blocked")
+            self.assertEqual(p.data["monitor"]["status"], "engineering_only")
+            self.assertEqual(p.data["monitor"]["continuation_status"], "restore_blocked")
+            receipt = unavailable.execute(ACTOR, Command("blocked", "p", p.revision, "wait", {"duration_ms":20}))
+            self.assertEqual(receipt.status, "restore_blocked")
+            self.assertEqual(before, self.inspect())
+
     def test_concurrent_revision(self):
         rev=self.proj().revision
         def go(i):return self.open().execute(ACTOR,Command("concurrent-"+str(i),"p",rev,"wait",{"duration_ms":100})).status

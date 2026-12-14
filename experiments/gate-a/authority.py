@@ -14,6 +14,7 @@ from port import Actor, ArtifactAccess, ClinicalEvent, Command, Projection, Rece
 from luna import LunaStub
 from scheduler import EventScheduler, ScheduleError
 from workers import StubWorker, WorkerCandidate
+from player_contract import public_projection, public_receipt
 from pulse_adapter import (PhysiologyError, PROFILE, MAX_WAIT_MS, valid_checkpoint, metadata, monitor_packet, patient_context)
 
 MAX_CLINICAL_TIME_MS = 2**31 - 1
@@ -97,6 +98,7 @@ class SQLiteAuthority:
         luna: LunaStub | None = None,
         physiology=None,
         demo_release=False,
+        player_safe=False,
     ):
         self.db_path = Path(db_path).resolve()
         self.worker = worker or StubWorker()
@@ -104,6 +106,8 @@ class SQLiteAuthority:
         self.scheduler = EventScheduler(MAX_SAME_TIME_EVENTS)
         self.physiology = physiology
         self.demo_release = demo_release
+        # Raw Gate A mode exists only for historical fixture contract tests.
+        self.player_safe = player_safe
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as connection:
             connection.execute(
@@ -150,6 +154,10 @@ class SQLiteAuthority:
         )
 
     def execute(self, actor: Actor, command: Command) -> Receipt:
+        receipt = self._execute(actor, command)
+        return public_receipt(receipt) if self.player_safe and getattr(actor, "role", None) == "learner" else receipt
+
+    def _execute(self, actor: Actor, command: Command) -> Receipt:
         """Authorize, deduplicate, revise and commit a single command atomically."""
         target_id = command.target_id if isinstance(command, Command) and isinstance(command.target_id, str) else ""
         if not _valid_command_envelope(actor, command):
@@ -1291,7 +1299,9 @@ class SQLiteAuthority:
             return Receipt("assessment_unavailable", command.target_id, play["revision"], {"assessment": dict(assessment)}), False
         explanation_status = "not_requested"
         explanation_text = None
-        if command.payload.get("explanation", False):
+        if command.payload.get("explanation", False) and self.player_safe:
+            explanation_status = "unavailable"
+        elif command.payload.get("explanation", False):
             response = self.luna.complete(
                 "explanation",
                 {"study_id": assessment["study_id"], "assessment": dict(assessment), "observation": dict(order["result"])},
@@ -1472,13 +1482,25 @@ class SQLiteAuthority:
         play["next_event_sequence"] += 1
 
     def project(self, actor: Actor, playthrough_id: str) -> Projection:
+        projection = self._project(actor, playthrough_id)
+        return public_projection(projection) if self.player_safe and actor.role == "learner" else projection
+
+    def _project(self, actor: Actor, playthrough_id: str) -> Projection:
+        continuation_status = None
         with closing(self._connect()) as connection:
             connection.execute("BEGIN")
             state = self._load_state(connection)
             candidate = state["plays"].get(playthrough_id)
             monitor = None
             if candidate and "physiology" in candidate and actor.role == "learner" and actor.actor_id == candidate["owner_id"]:
-                monitor = monitor_packet(candidate,self._continuation_available(candidate) and self._checkpoint(connection,candidate) is not None)
+                valid = self._continuation_available(candidate) and self._checkpoint(connection,candidate) is not None
+                if candidate["status"] != "active":
+                    continuation_status = "closed"
+                else:
+                    runtime_ok = self.physiology is not None and self.physiology.verify_available()
+                    continuation_status = "available" if valid and runtime_ok else "restore_blocked"
+                monitor = monitor_packet(candidate, valid)
+                monitor["continuation_status"] = continuation_status
         if playthrough_id == "catalog":
             if actor.role not in {"learner", "authority"}:
                 return Projection(playthrough_id, 0, 0, "forbidden")
@@ -1523,15 +1545,16 @@ class SQLiteAuthority:
             {
                 "case_id": play["case_id"],
                 "case_version_id": play["case_version_id"],
-                **({"monitor": monitor} if monitor is not None else {}),
+                **({"monitor": monitor, "continuation_status": continuation_status} if monitor is not None else {}),
                 "orders": public_orders,
                 "released_results": released_results,
                 "history": {"verified_prior_episodes": 0},
                 "subjective_reports": {
-                    "prior_episodes": sum(
+                    # This fixture represents one distinct episode, not one episode per utterance.
+                    "prior_episodes": int(any(
                         "subjective-prior-episodes" in utterance.get("fact_refs", [])
                         for utterance in play["dialogue_history"]
-                    )
+                    ))
                 },
                 "dialogue_history": [dict(utterance) for utterance in play["dialogue_history"]],
                 "interpretation_aids": [dict(aid) for aid in play["interpretation_aids"]],

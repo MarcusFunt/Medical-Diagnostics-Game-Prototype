@@ -12,6 +12,8 @@ test("model context contains no concealed case key",()=>{
     {fact_id:"secret",text:"DX-A",source:"private"}
   ]}));
   assert.throws(()=>restrictModelInput("explanation",{assessment:{status:"unavailable"}}));
+  assert.throws(()=>restrictModelInput("explanation",{assessment:{status:"available",supported_assertions:["DX-A"]},observation:{released_at_ms:9000}}));
+  assert.equal(normalizeLunaResult("explanation",'{"text":"DX-A"}').status,"unavailable");
 });
 test("unapproved assertions and fake diagnosis are rejected",()=>{
   assert.equal(normalizeLunaResult("dialogue",'{"text":"DX-A","fact_refs":[],"subjective_report":true,"uncertainty":true}').status,"unsupported_assertion");

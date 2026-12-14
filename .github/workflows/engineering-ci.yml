@@ -1,0 +1,29 @@
+name: Engineering regression
+on:
+  push:
+    branches: [main, 'integration/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  non-native-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONNOUSERSITE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Gate A contract (native tests explicitly skipped)
+        run: python -m unittest discover -s experiments/gate-a -v
+      - name: Application fixture contract
+        run: python -m unittest discover -s experiments/playable-slice -p 'test_*.py' -v
+      - name: JavaScript contract
+        working-directory: experiments/playable-slice
+        run: node --test *.test.mjs
