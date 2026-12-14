@@ -2,7 +2,7 @@
 
 **Status:** desk triage only. The table records Stage 2 pool membership separately from the outcome for the next named stage. There is no final foundation choice and no candidate code was run.
 
-`Shortlist` means comparison-pool membership only. Open Sim Lab, GTAgentClinic, and GH-04 are **eligible for the Stage 3 T0 pre-execution screen after the user reviews and approves this checkpoint**. The other shortlisted repositories are **conditional** on the named product-scope decision. Eligibility for T0 does not authorize cloning, installation, build, test, or application execution; behavior remains `not-tested` throughout this desk screen.
+`Shortlist` means comparison-pool membership only. At Stage 2 exit, Open Sim Lab, GTAgentClinic, and GH-04 were **eligible for the Stage 3 T0 pre-execution screen after the user reviewed and approved this checkpoint**; that review and the resulting T0 screen are recorded in [05](05-stage3-t0.md). The other shortlisted repositories remain **conditional** on the named product-scope decision. T0 eligibility does not authorize cloning, installation, build, test, or application execution; runtime behavior remains `not-tested`.
 
 The **primary shortlist contains 11 repository/capability leads plus one custom-core comparator**. Synthea and Kitware Pulse are pinned as watchlist items because they do not serve the assumed ECG-only slice; Pulse becomes relevant if treatment response is approved, while Synthea becomes relevant if realistic longitudinal charts are required. This keeps the active shortlist within the plan's 8–15 range without treating future options as first-slice candidates.
 
@@ -155,12 +155,12 @@ These are hypotheses, not a ranking. The cheapest decisive experiments below are
 
 The small custom core is a comparator, not a recommendation to start implementation. Repository combinations remain hypotheses until the same synthetic benchmark and integration boundary can be compared.
 
-## Recommended next decision experiments after review
+## Recommended next decision experiments (T0 complete)
 
 1. Confirm the audience, first modality, treatment, dialogue, platform, and release assumptions in [Stage 0](00-requirements.md).
-2. Complete T0 separately for Open Sim Lab, GTAgentClinic, and the 12-Lead Generator (or other candidates the user approves). The rest can stay on hold.
-3. If candidates clear T0, run the same synthetic ECG case only in the two foundation alternatives and the custom baseline. Capture answer-key location, state/time ownership, order/result sequence, debrief, source delta, active integration time and failures.
+2. Review the completed [Stage 3 T0 screen](05-stage3-t0.md) for Open Sim Lab, GTAgentClinic, and the 12-Lead Generator. The rest can stay on hold.
+3. Only after separate authorization, run the same synthetic ECG case in the two foundation alternatives and the custom baseline, following each T0 condition. Capture answer-key location, state/time ownership, order/result sequence, debrief, source delta, active integration time and failures.
 4. Test the 12-Lead panel in isolation before combining it with a foundation. Add PME only if a continuous monitor is part of the first slice. Keep EchoSim, SimEHR, OHIF, Synthea, WFDB/NeuroKit and Pulse deferred unless the approved scope requires them.
 5. Report a single cheapest result-driven comparison first; stop exploring candidates that cannot change the route choice.
 
-No item in this sequence is authorized until the Stage 2 findings have been reviewed. No later stage has been run.
+The Stage 2 review authorized the T0 screen only. No T1/T2 capability experiment or later stage has been run or authorized by this record.

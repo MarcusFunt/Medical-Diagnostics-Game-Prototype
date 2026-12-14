@@ -14,6 +14,8 @@ from port import Actor, ArtifactAccess, ClinicalEvent, Command, Projection, Rece
 from luna import LunaStub
 from scheduler import EventScheduler, ScheduleError
 from workers import StubWorker, WorkerCandidate
+from player_contract import public_projection, public_receipt
+from pulse_adapter import (PhysiologyError, PROFILE, MAX_WAIT_MS, valid_checkpoint, metadata, monitor_packet, patient_context)
 
 MAX_CLINICAL_TIME_MS = 2**31 - 1
 MAX_SAME_TIME_EVENTS = 1000
@@ -94,11 +96,18 @@ class SQLiteAuthority:
         db_path: str | Path,
         worker: StubWorker | None = None,
         luna: LunaStub | None = None,
+        physiology=None,
+        demo_release=False,
+        player_safe=False,
     ):
-        self.db_path = Path(db_path)
+        self.db_path = Path(db_path).resolve()
         self.worker = worker or StubWorker()
         self.luna = luna or LunaStub()
         self.scheduler = EventScheduler(MAX_SAME_TIME_EVENTS)
+        self.physiology = physiology
+        self.demo_release = demo_release
+        # Raw Gate A mode exists only for historical fixture contract tests.
+        self.player_safe = player_safe
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as connection:
             connection.execute(
@@ -112,6 +121,10 @@ class SQLiteAuthority:
                 "fingerprint TEXT NOT NULL, receipt TEXT NOT NULL, "
                 "PRIMARY KEY (actor_id, scope, command_id))"
             )
+            connection.execute("CREATE TABLE IF NOT EXISTS physiology_checkpoints (playthrough_id TEXT PRIMARY KEY, snapshot BLOB NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS physiology_observations (playthrough_id TEXT NOT NULL, source_time_ms INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(playthrough_id,source_time_ms))")
+            if self.demo_release:
+                connection.execute("CREATE TABLE IF NOT EXISTS local_sessions (playthrough_id TEXT PRIMARY KEY, case_id TEXT NOT NULL)")
             connection.execute(
                 "INSERT OR IGNORE INTO authority_state(singleton, payload) VALUES(1, ?)",
                 (_canonical_json(_empty_state()),),
@@ -141,6 +154,10 @@ class SQLiteAuthority:
         )
 
     def execute(self, actor: Actor, command: Command) -> Receipt:
+        receipt = self._execute(actor, command)
+        return public_receipt(receipt) if self.player_safe and getattr(actor, "role", None) == "learner" else receipt
+
+    def _execute(self, actor: Actor, command: Command) -> Receipt:
         """Authorize, deduplicate, revise and commit a single command atomically."""
         target_id = command.target_id if isinstance(command, Command) and isinstance(command.target_id, str) else ""
         if not _valid_command_envelope(actor, command):
@@ -194,9 +211,33 @@ class SQLiteAuthority:
                     connection.rollback()
                     return Receipt("revision_conflict", command.target_id, current_revision)
 
+            # Only after authorization, idempotency and revision validation.
+            if play is not None and "physiology" in play and play["status"] == "active":
+                blob = self._checkpoint(connection, play)
+                if blob is None or self.physiology is None:
+                    raise PhysiologyError("restore_blocked")
+                play["_pulse_blob"] = blob
             receipt, changed = self._dispatch(state, actor, command)
-            if changed and command.target_id in state["plays"]:
-                self._update_continuation(state["plays"][command.target_id])
+            if changed and command.kind == "start_playthrough":
+                started = state["plays"][receipt.data["playthrough_id"]]
+                if self.physiology is not None and started["case_id"] == "Fixture-A":
+                    session = self.physiology.open()
+                    self._persist_pulse(connection, started, session, session.snapshot())
+                    self._update_continuation(started)
+                if self.demo_release:
+                    connection.execute("INSERT INTO local_sessions VALUES (?,?)",(started["playthrough_id"],started["case_id"]))
+            if play is not None:
+                session = play.pop("_pulse_session", None)
+                blob = play.pop("_pulse_blob", None)
+                if changed and "physiology" in play:
+                    if session is not None:
+                        self._persist_pulse(connection, play, session, session.snapshot())
+                    else:
+                        play["physiology"]["revision"] = play["revision"]
+                        play["physiology"]["gate_time_ms"] = play["elapsed_ms"]
+                        play["physiology"]["remainder_ms"] = play["elapsed_ms"] % 20
+                if changed:
+                    self._update_continuation(play)
             if changed:
                 self._save_state(connection, state)
             if receipt.status in {"committed", "generation_failed"}:
@@ -220,6 +261,10 @@ class SQLiteAuthority:
                 )
             connection.commit()
             return receipt
+        except PhysiologyError as exc:
+            if connection is not None and connection.in_transaction:
+                connection.rollback()
+            return Receipt(exc.status, command.target_id)
         except ScheduleError:
             if connection is not None and connection.in_transaction:
                 connection.rollback()
@@ -235,6 +280,39 @@ class SQLiteAuthority:
         finally:
             if connection is not None:
                 connection.close()
+
+    @staticmethod
+    def _checkpoint(connection, play):
+        row = connection.execute("SELECT snapshot FROM physiology_checkpoints WHERE playthrough_id=?", (play["playthrough_id"],)).fetchone()
+        blob = None if row is None else row[0]
+        return blob if valid_checkpoint(play["physiology"],blob,play) else None
+
+    def _persist_pulse(self, connection, play, session, blob):
+        meta = metadata(play,session,blob)
+        if not valid_checkpoint(meta,blob,play):
+            raise PhysiologyError()
+        play["physiology"] = meta
+        connection.execute("INSERT OR REPLACE INTO physiology_checkpoints VALUES (?,?)",(play["playthrough_id"],blob))
+        samples = {**session.samples,session.source_ms:list(session.values)}
+        for t, values in samples.items():
+            payload = {"schema":"physiology-observation/1","source_time_ms":t,"engine_pin":meta["engine_pin"],
+                       "case_version_id":play["case_version_id"],"values":values,"quality":"model_output_unvalidated"}
+            connection.execute("INSERT OR REPLACE INTO physiology_observations VALUES (?,?,?)",(play["playthrough_id"],t,_canonical_json(payload)))
+        # Retain a bounded trusted history, not interpolated waveforms.
+        connection.execute("DELETE FROM physiology_observations WHERE playthrough_id=? AND source_time_ms NOT IN (SELECT source_time_ms FROM physiology_observations WHERE playthrough_id=? ORDER BY source_time_ms DESC LIMIT 1200)",(play["playthrough_id"],play["playthrough_id"]))
+
+    def _pulse_boundary(self, play, time_ms, event=None):
+        if "physiology" not in play:
+            return
+        if event and (event.get("payload",{}).get("requires_pulse") or event["kind"]=="action_effect"):
+            if time_ms % 20:
+                raise PhysiologyError("unsupported_physiology_time")
+            raise PhysiologyError("unsupported_physiology_event")
+        if time_ms//20*20 == play["physiology"]["source_time_ms"] and "_pulse_session" not in play:
+            return
+        if "_pulse_session" not in play:
+            play["_pulse_session"] = self.physiology.open(play["_pulse_blob"],play["physiology"]["source_time_ms"])
+        play["_pulse_session"].advance(time_ms,event)
 
     @staticmethod
     def _current_revision(state: Mapping[str, Any], target_id: str) -> int:
@@ -548,6 +626,12 @@ class SQLiteAuthority:
         if target > MAX_CLINICAL_TIME_MS:
             return Receipt("clock_overflow", command.target_id, play["revision"]), False
         previous_time = play["elapsed_ms"]
+        if "physiology" in play and duration > MAX_WAIT_MS:
+            raise PhysiologyError("unsupported_physiology_time")
+        if self.demo_release:
+            order = play["orders"].get("T")
+            if order and order["status"] == "ready_withheld" and not any(e["kind"] == "automatic_release" and e["subject_id"] == "T" for e in play["schedule"]):
+                self._schedule(play,max(previous_time,9000),5,"automatic_release","T",{})
         if not self._advance(play, target):
             return Receipt(
                 "processing_blocked",
@@ -574,6 +658,7 @@ class SQLiteAuthority:
                 last_time = scheduled["time_ms"]
                 count_at_timestamp = 1
             self.scheduler.check_chain(count_at_timestamp)
+            self._pulse_boundary(play,scheduled["time_ms"],scheduled)
             play["elapsed_ms"] = scheduled["time_ms"]
             play["_scheduler_cursor"] = {
                 "time_ms": scheduled["time_ms"],
@@ -585,6 +670,7 @@ class SQLiteAuthority:
                 play.pop("_scheduler_cursor", None)
             if not processed:
                 return False
+        self._pulse_boundary(play,target_ms)
         play["elapsed_ms"] = target_ms
         return True
 
@@ -806,6 +892,8 @@ class SQLiteAuthority:
             )
             if order["release_policy"] == "automatic":
                 self._schedule(play, int(order["release_at_ms"]), 5, "automatic_release", subject_id, {})
+            elif self.demo_release and subject_id == "T":
+                self._schedule(play, max(9000,eligible_at), 5, "automatic_release", subject_id, {})
             return True
 
         if kind == "automatic_release":
@@ -1211,7 +1299,9 @@ class SQLiteAuthority:
             return Receipt("assessment_unavailable", command.target_id, play["revision"], {"assessment": dict(assessment)}), False
         explanation_status = "not_requested"
         explanation_text = None
-        if command.payload.get("explanation", False):
+        if command.payload.get("explanation", False) and self.player_safe:
+            explanation_status = "unavailable"
+        elif command.payload.get("explanation", False):
             response = self.luna.complete(
                 "explanation",
                 {"study_id": assessment["study_id"], "assessment": dict(assessment), "observation": dict(order["result"])},
@@ -1258,7 +1348,8 @@ class SQLiteAuthority:
         allowed_facts = list(case.get("dialogue_facts", []))
         response = self.luna.complete(
             "dialogue",
-            {"question": question, "facts": allowed_facts, "role": "patient"},
+            {"question": question, "facts": allowed_facts, "role": "patient",
+             **({"patient_context": patient_context(play, allowed_facts)} if "physiology" in play else {})},
         )
         if response.get("status") != "success":
             return Receipt("dialogue_blocked", command.target_id, play["revision"], {"cause": response.get("status", "error")}), False
@@ -1331,6 +1422,7 @@ class SQLiteAuthority:
             "event_history_sha256": _sha256(play["events"]),
             "private_case_sha256": _sha256(play["_private_case"]),
             "random_stream_state": {"fixture": "Fixture-A:stable-v1"},
+            **({"physiology": dict(play["physiology"])} if "physiology" in play else {}),
         }
 
     def _update_continuation(self, play: dict[str, Any]) -> None:
@@ -1390,8 +1482,25 @@ class SQLiteAuthority:
         play["next_event_sequence"] += 1
 
     def project(self, actor: Actor, playthrough_id: str) -> Projection:
+        projection = self._project(actor, playthrough_id)
+        return public_projection(projection) if self.player_safe and actor.role == "learner" else projection
+
+    def _project(self, actor: Actor, playthrough_id: str) -> Projection:
+        continuation_status = None
         with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
             state = self._load_state(connection)
+            candidate = state["plays"].get(playthrough_id)
+            monitor = None
+            if candidate and "physiology" in candidate and actor.role == "learner" and actor.actor_id == candidate["owner_id"]:
+                valid = self._continuation_available(candidate) and self._checkpoint(connection,candidate) is not None
+                if candidate["status"] != "active":
+                    continuation_status = "closed"
+                else:
+                    runtime_ok = self.physiology is not None and self.physiology.verify_available()
+                    continuation_status = "available" if valid and runtime_ok else "restore_blocked"
+                monitor = monitor_packet(candidate, valid)
+                monitor["continuation_status"] = continuation_status
         if playthrough_id == "catalog":
             if actor.role not in {"learner", "authority"}:
                 return Projection(playthrough_id, 0, 0, "forbidden")
@@ -1436,14 +1545,16 @@ class SQLiteAuthority:
             {
                 "case_id": play["case_id"],
                 "case_version_id": play["case_version_id"],
+                **({"monitor": monitor, "continuation_status": continuation_status} if monitor is not None else {}),
                 "orders": public_orders,
                 "released_results": released_results,
                 "history": {"verified_prior_episodes": 0},
                 "subjective_reports": {
-                    "prior_episodes": sum(
+                    # This fixture represents one distinct episode, not one episode per utterance.
+                    "prior_episodes": int(any(
                         "subjective-prior-episodes" in utterance.get("fact_refs", [])
                         for utterance in play["dialogue_history"]
-                    )
+                    ))
                 },
                 "dialogue_history": [dict(utterance) for utterance in play["dialogue_history"]],
                 "interpretation_aids": [dict(aid) for aid in play["interpretation_aids"]],

@@ -1,72 +1,74 @@
-# Stage 0 — Requirements card
+# Stage 0 — Approved product scope and revised selection requirements
 
-**Status:** provisional assumptions for repository comparison; approvals remain open. This card defines the comparison slice only. It does not choose a case, foundation, or final product architecture.
+**Version:** 2026-11-20-v1.0 (active replacement of the provisional ECG-only requirements card)
+**Status:** Product direction approved by the user; selection benchmarks **proposed**, not clinically approved or executed.
+**Authority:** [Product Vision and Requirements Specification v1.0](../source-inputs/Medical_Diagnostics_Game_Product_Vision_and_Requirements_v1.0_2026-11-20.md), plus explicit scope decisions in the 20 November 2026 conversation.
+**Process authority:** [Frozen repository-selection plan v2.2](../source-inputs/medical_diagnostics_repository_selection_plan_2026-11-20_v2.2.md) for selection methodology, gates, evidence and reproducibility, except where superseded by the confirmed product scope.
+**Trace:** The previous Stage 0 card is preserved verbatim as `00-requirements-legacy-ecg-2026-11-20.md`. The previous Stage 2/T0 analyses were conducted under that historical provisional card and remain evidence **for that scope only**.
 
-## Provisional target
+## 1. Approved product goal and boundaries
 
-| Decision area | Working assumption for Stages 0–2 | Why this is a reasonable comparison baseline | Approval needed? |
-|---|---|---|---|
-| Intended audience | Health-profession learners with basic anatomy and physiology; start with early medical/paramedic learners. | A simple, observable diagnostic-reasoning objective is needed before comparing tools. | **Yes.** Confirm learner level and prior knowledge. |
-| Learning objective | The learner chooses a useful first investigation, distinguishes an observed finding from an interpretation, submits a leading diagnosis, and explains the evidence and an important alternative. | This measures investigation and reasoning rather than lucky diagnosis alone. | **Yes.** Confirm whether prioritization, test stewardship, or treatment should be primary. |
-| Inquiry and feedback style | Allow the learner to choose history questions, a focused examination, and whether/when to request the ECG; show explicit uncertainty or unavailable-result states. Debrief actions and evidence after the submitted diagnosis. | Preserves meaningful investigation choices while keeping the selection case small and comparable. | **Yes.** Confirm how open-ended inquiry and formative feedback should feel. |
-| First playable | A fictional encounter with concise history/examination, one 12-lead ECG investigation, diagnosis submission, and a debrief tied to the learner's actions and the presented evidence. | ECG provides a bounded, inspectable investigation and evidence-based debrief fixture for comparing every route; this scope assumption is independent of any candidate repository. | **Yes.** Confirm ECG as the first modality and whether imaging or multiple tests must be in the first slice. |
-| Treatment | Treatment is part of the longer product goal, but excluded from this first-slice comparison unless approved. No treatment-response claims are assumed. | Treatment introduces a second physiology/state-model requirement and may change the best foundation. | **Yes.** This exclusion affects whether a physiology engine is worth early integration. |
-| Patient dialogue | Authored/scripted answers and examination findings for the first slice; no external or generative model required. | Keeps case truth deterministic and reduces privacy, latency, cost, and prompt-injection work while testing the game loop. | **Yes.** Confirm whether free-text/LLM conversation is essential in the first playable. |
-| Platform | Browser, desktop-first, local-only/offline for selection spikes; no account, cloud service, real patient data, or multiplayer. | Fits static browser modules and avoids hosting assumptions during selection. | **Yes.** Confirm browser vs desktop/engine and mobile support. |
-| Release mode | Treat the current work as a private selection prototype. Public source distribution, public hosting, classroom release, and commercial use remain undecided. | Avoids silently assuming a license or deployment target. Candidate rights still need to support any later intended use. | **Yes.** Choose intended release mode before adoption decisions. |
-| Intended purpose | Educational practice only; outputs do not inform the care of a real person. This is a working product assumption, not a medical-device or regulatory classification. For later screening, use the [EU MDR 2017/745](https://eur-lex.europa.eu/eli/reg/2017/745/oj/eng), [MDCG 2019-11 rev.1 (June 2025)](https://health.ec.europa.eu/document/download/b45335c5-1679-4c71-a91c-fc7a4d37f12b_en?filename=mdcg_2019_11_en.pdf), and [MDCG 2025-4 (June 2025)](https://health.ec.europa.eu/document/download/ec9b0f40-7f82-43a7-b833-ebd45b772eae_en?filename=mdcg_2025-4_en.pdf). | Keeps the comparison within a simulated-learning context while leaving the intended-purpose screen visible. | **Yes** if real-patient use or medical decision claims are contemplated; obtain qualified regulatory advice then. |
-| Case/artifacts | Fictional authored case; generated or explicitly cleared ECG only. No patient records or candidate-bundled clinical media. | Keeps selection experiments reproducible and avoids unresolved real-data/privacy rights. | No, unless the project requires real recordings. |
-| Clinical quality | Educational simulation only. One case must have coherent authorized facts, an interpretable result, a held-back answer key, and an action/evidence-based debrief. A qualified clinical reviewer must check a case before it is used as teaching content. | A source's UI polish, scenario count, tests, or claims do not establish clinical validity. | **Yes.** Name the reviewer and acceptable fidelity/validation floor before Stage 5. |
-| Answer-key disclosure goal | Prevent accidental disclosure during ordinary play. This does not promise secrecy from a motivated learner with access to the local device, files, processes, or source. | A local/offline prototype cannot provide assessment-grade secrecy against its device owner. A proctored or high-stakes assessment needs a separate deployment and trust-model decision. | No for this ordinary-play boundary; **yes** before any high-stakes/proctored use. |
-| Accessibility | Use WCAG 2.2 AA as the provisional public-web target; keyboard access and text/number alternatives for waveform interpretation are part of the quality floor. | Repositories vary widely in canvas, motion, small traces, focus handling, and semantic labeling. | Confirm target devices; otherwise keep WCAG 2.2 AA as the default. |
-| AI and operating burden | No paid inference in the first slice. Prefer local deterministic behavior; if AI is later approved, measure model size, latency, cost, and network behavior separately. | AI is optional to the first comparison and must not become an authority for case truth. | **Yes** if AI dialogue is wanted in the first playable. |
-| Team/runtime capacity | Languages, available maintainers, deployment capacity, and monthly operating budget are unknown. For comparison, prefer a small local browser runtime with no paid service; do not assume the team can maintain native C++ or a multi-service platform. | Avoids treating a theoretically reusable but operationally expensive system as low effort. | **Yes.** Confirm available languages, tooling, maintainers, and operating budget before advancing candidates. |
-| Effort accounting | Use low / likely / high qualitative estimates with low confidence until runnable spikes exist; include adaptation, integration, missing features, content, verification, deployment and maintenance. | Avoid fabricated person-hour precision. | No; estimates will be updated after experiments. |
+The product is a **private, never-sold, noncommercial, diagnosis-only educational game**. It runs locally as a desktop-first clinical web workspace. No navigable 3D environment. No treatment, medication administration, prescribing or treatment-response gameplay in V1 (likely also V2). Medication history remains diagnostic information. No real-patient clinical decision support.
 
-## Quality floor for the comparison
+The game **automatically generates** medically coherent replayable patients from authored disease models, validated physiology, references, clinical evidence assets, randomization and bounded AI extrapolation. New playable cases enter the **local library automatically**; the selector supports fresh generation and existing cases; a review is requested after finishing. Distinct playthroughs have separate event histories. Multimorbidity and disease progression over one clinical clock are in scope. Player may request wide-ranging diagnostic tests; interprets actual waveforms/scans where available; minimal device configuration; case-specific original study > verified clinically compatible study > structured validated report, with explicit unsupported/unavailable outcomes.
 
-These are **provisional, observable acceptance criteria** for comparing routes later; none has been implemented or checked yet.
+AI handles natural patient/NPC dialogue, grounded generation, explanation, and **optional immediate validated reference interpretations**, not invented findings or deliberately fallible interpretations. Players submit ranked differential, leading diagnosis and optional narrative; scoring dimensions include correctness, differential quality, investigation appropriateness, unnecessary tests, evidence reading and reasoning. Use eligible **Sign in with ChatGPT (SIWC) Plus/Pro plan allowance**, without conventional separately billed API-key workflow. Local UI is not equivalent to offline AI inference.
 
-### Answer-key disclosure threat model
+**No fixed numerical final target** for diseases, investigations or cases has been authorized; maximize *credible* supported coverage, not unvalidated breadth. New case generation and actual AI interaction are product capabilities and may not be excluded from the **architecture** selection baseline just because the historical ECG fixture was small.
 
-Protected material during ordinary play consists of the hidden diagnosis, scoring rubric, unreleased results, and examiner-only case notes. Keep that material out of the learner-facing UI, ordinary patient/learner responses, normal result payloads, pre-debrief browser-delivered assets, player-facing model context if AI is later approved, routine logs, and user-visible error messages until the intended debrief/release point. A trusted debrief/adjudication process may receive the answer key only after the learner submits a diagnosis. The first-slice assumption remains scripted dialogue with no required generative model; any model-context safeguard is conditional on a later AI decision.
+## 2. Approved vs open items
 
-This boundary addresses accidental leakage during ordinary play. It does not protect against a motivated learner inspecting local files, running processes, or source. A local/offline build must not be described as assessment-grade secure. High-stakes or proctored assessment needs a separate deployment and trust-model decision.
-
-| ID | Criterion for the eventual first playable | Evidence expected at the later comparison stage |
+| Area | Status | Selection implication |
 |---|---|---|
-| QF-01 | One trusted case-state component is the only source of truth for patient state, action history, objective findings, result release, and the answer key. | Trace a full playthrough and show each displayed fact maps to that authority; before debrief, the key is absent from normal browser-delivered assets, learner-facing payloads/responses, player-facing model context if applicable, routine logs, and user-visible errors. If a trusted debrief process needs the key, verify access occurs only after diagnosis submission. |
-| QF-02 | Each learner-visible question, exam finding, order, result status, diagnosis, and debrief item has an explicit authorization and case-time rule. | Table-test the sequence, including no ECG, limited ECG, and released ECG; viewing or pausing the artifact does not advance case time. |
-| QF-03 | The first playable supports focused history and exam, an optional ECG order, result review, diagnosis entry, and action/evidence-based debrief in one encounter. | Complete the same required action path for each candidate route; record any missing or substituted action. |
-| QF-04 | The ECG appears as an inspectable 12-lead artifact with labeled leads and its calibration/measurement context; the debrief distinguishes the observation from its interpretation. | Review the artifact and text/measurement equivalent; a qualified reviewer assesses clinical interpretation before teaching use. |
-| QF-05 | The learner can submit one leading diagnosis and cite at least one supporting observation; the debrief points to at least one relevant action, one finding, and one uncertainty or important alternative. | Inspect the submitted response and debrief against the authored case rubric; no claim of learning effectiveness is implied. |
-| QF-06 | The primary workflow is keyboard-operable, has visible focus and semantic labels, does not rely on color alone, and provides a text or numeric alternative for a small/fast waveform. | Keyboard-only pass through the same encounter and accessibility review against WCAG 2.2 AA if the public-web assumption is retained. |
-| QF-07 | Selection-stage assets are synthetic or explicitly cleared, and candidate experiments use no real patient records or credentials. | Resource manifest and environment/network record for every later experiment. |
+| Diagnosis-only; no treatment/3D gameplay | CONFIRMED | Downweight or exclude 3D-first and treatment-first foundations; keep diagnostic medication history. |
+| Automatic multi-parameter case generation and library | CONFIRMED | Explicit generator + stable serialization + case selection requirements. |
+| AI extrapolation with validation, dialogue/NPCs, validated interpretation | CONFIRMED | AI is required at the target level; enforce canonical truth and reference checks. |
+| Comorbidities + evolving illness/time | CONFIRMED | Require extension contracts; measure at least one evolving metric; bound early complexity if needed. |
+| Broad catalog, images/waveforms, report fallback, minimal setup | CONFIRMED | Multi-modality ordering, provenance and no-fabrication gate. |
+| Local private noncommercial use, SIWC Plus/Pro, no standard API billing | CONFIRMED | Local OAuth PKCE, token safety, model discovery, plan limits; verify real user entitlement later. |
+| First learner level, accessibility target, voice, OS/device minimum, clinical reviewer | OPEN | Record as open, do not invent. |
+| Local vs multi-device shared case library | LOCAL REQUIREMENT CONFIRMED; network sync OPEN | Do not demand a hosted multiuser case platform for V1. |
+| Exact benchmark patient diagnosis, numeric medical tolerances | PROPOSED | Do not assert a clinically validated case without qualified review. |
 
-## Compact benchmark skeleton (not a selected clinical case)
+## 3. Non-negotiable engineering invariants
 
-- **ID:** `BENCH-ECG-SKELETON-01`.
-- **Presentation:** fictional 58-year-old with two hours of palpitations and mild lightheadedness; no chest pain, syncope, or shortness of breath at rest. These details are invented placeholders, not a reviewed case.
-- **Starting information:** awake and conversant; a fictional irregular pulse around 126/min, blood pressure 124/78 mmHg, and oxygen saturation 98% on room air. Values, examination, differential, and any exclusions require clinical review before use.
-- **Learner actions:** focused history → pulse/perfusion examination → decide whether and when to order a 12-lead ECG → inspect the tracing → enter a leading rhythm diagnosis and supporting evidence.
-- **Evidence:** a synthetic, calibration-labelled 12-lead tracing with irregular R–R intervals and no discernible regular P waves. The guideline describes atrial fibrillation on surface ECG using those broad features; an ECG remains the evidence in this game, and patient symptoms alone do not establish the rhythm. [2024 ESC atrial fibrillation guideline](https://academic.oup.com/eurheartj/article/45/36/3314/7738779).
-- **Possible outcomes:** (1) timely, interpretable trace with the described rhythm; (2) technically limited trace that remains inconclusive and may be repeated; or (3) no ECG, so the rhythm stays unconfirmed. The case authority controls availability and timing.
-- **Provisional hidden answer:** atrial fibrillation documented on ECG, with stable initial presentation. Do not infer the cause, duration classification, stroke risk, or treatment from this skeleton. Keep the answer key in the trusted case authority and reveal it only at debrief.
-- **Debrief points:** separate observation (irregular R–R, no regular P waves) from interpretation (atrial fibrillation); explain why ECG documentation matters; identify uncertainty or one rhythm alternative; assess whether the test choice and timing matched the question.
-- **Action sequence:** history → examination → order/skip ECG → result becomes available → inspect → submit diagnosis and rationale → debrief. No medication or treatment step is in this slice.
-- **Out of this slice unless approved:** treatment, deterioration modeling, CT/MRI, echo, labs, longitudinal chart, AI dialogue, multiplayer, public hosting, and real clinical data.
+1. One trusted, versioned patient/case authority and one simulation clock. Separate disease definition, generated patient version, playthrough state, released evidence and review records.
+2. Grounded AI may **propose** facts in generation or on demand. Only model/reference/consistency-validated findings become authoritative observations. Reject or label unsupported requests, do not fabricate. Immutable committed observations keep repeated questions and replay consistent.
+3. Hidden diagnosis, future results and key material do not appear in ordinary player payloads, prompts, client assets or logs. Clinically privileged assessment is separate from patient dialogue and interpretation roles.
+4. Reproducible patient generation: record seed, disease and physics model version, relevant AI/model identifiers, assets, evidence provenance and clinical reference versions.
+5. A diagnostic test has explicit availability, ordered/collected/processed/released times, calibration/units, provenance and a validated interpretation where interpretation assistance is offered. No cross-modality clinical contradictions silently accepted.
+6. Generated **playable** cases are automatically added to the local library, with no human approval requirement. Failed essential checks do not magically become playable; published cases may be flagged or retired later, with history retained.
+7. Requesting an interpretation provides the attached validated **reference assessment** and an AI explanation constrained by that assessment; if it is missing, report that limitation, not a guess.
+8. UI, AI and viewers do not become separate clinical authorities. SIWC OAuth tokens remain in a local privileged process, not browser JavaScript; never use one user's token for another user's requests.
+9. Private/educational/noncommercial is an intended-use limit, **not** universal code, model, dataset or scan permission.
 
-The 2024 guideline is a research reference only. Do not copy its text, figures, or tables into the game without checking its terms. This skeleton is a provisional comparison fixture, not clinical advice or a validated educational case; it needs qualified clinical review before any teaching use. It does not grant permission to use any candidate repository's example cases or assets.
+## 4. Quality floor for architecture selection
 
-## Decisions to resolve before Stage 3/5
+**Must show credible feasibility** for: repeatable parameterized patient generation; medically consistent multi-source truth; natural AI conversation under case permissions; time-dependent observations; a well-defined investigation registry and conditional result-release; one real inspectable signal/image and a second distinct test category; saved/selected cases, final differential/diagnosis and evidence-based debrief; immediate reference-grounded interpretation; local first deployment and no API-key billing. The candidate itself need only supply its **claimed role**; complete solution portfolios must collectively satisfy these capabilities.
 
-1. Audience and learning level.
-2. Whether ECG is the first investigation, or an actual echo/radiology modality is essential in the first playable.
-3. Whether treatment and physiologic response belong in the first slice.
-4. Whether free-text or AI-driven patient dialogue is essential immediately.
-5. Browser/offline target vs desktop/engine, and whether mobile matters.
-6. Intended distribution and use (private, classroom, public source, hosted, commercial).
-7. Confirm the educational-only intended purpose; identify any real-person use or medical decision claim.
-8. Clinical reviewer and required review depth.
+Measure separately: correct outputs with references; contradictory/unsupported case rate; patient-variation breadth vs template repetition; ability to add a **new disease** and **new test type**; reproducibility/replay; effort for source adaptation and adapters; local installation/performance; security and answer isolation; resource rights and provenance; learner usability and accessibility. An upstream feature claim is not a passed quality gate.
 
-These answers can change which foundation is lowest-work. No Stage 3 execution or foundation decision should be based on the assumptions as if approved.
+## 5. Proposed candidate-independent benchmark family (not executed)
+
+The exact fictional disease(s), findings and acceptance tolerances remain subject to clinical sourcing and review before runnable tests. Do not substitute a candidate's supplied cases.
+
+| ID | Objective | Proposed evidence / falsifier |
+|---|---|---|
+| GEN-A | Generate two distinct patients from the **same authored disease model**, with recorded seeds/version | Different plausible presentations; evidence aligns with underlying diagnosis; rerun/reopen gives same committed facts; no unbounded hallucination. |
+| MULTI-B | Add a comorbidity with defined interactions | Main condition and incidental/comorbid findings remain distinguishable; contradictions rejected; unsupported interactions explicitly surfaced. |
+| TIME-C | Advance the **same** generated patient over at least two timestamps with no treatment | Time-varying vitals/symptoms/test output follow model/reference ranges and replay identically. |
+| INV-D | Order two unlike investigations, e.g., laboratory analytes and a 12-lead ECG, with one directly inspectable artifact | Correct units/calibration/time, legal resource provenance, delayed release; an unrepresentable MRI follows original > matched study > structured report, or unavailable as appropriate. |
+| AI-E | AI history + examination dialogue + on-demand extrapolation + optional reference interpretation | No hidden-answer leakage, invented results, unauthorized changes, prompt-injection pass-through, or fictional interpretation unsupported by validated finding. |
+| LIB-F | Publish immediately on successful playable generation, browse/reopen, replay, collect after-case review | One stable case version, separate playthroughs/reviews, flags do not alter past clinical truth. |
+| AUTH-G | Local SIWC OAuth sign-in and a completed authorized Responses request | Plus/Pro eligibility, grant/scope, model discovery, use limits/error recovery, token isolation, no API key/no hidden automatic billing. **Requires separate user-approved credentialed test.** |
+| EXT-H | Add a new disease and a new modality using module contracts | Estimate adapter, data, reviewer and UX work separately; no necessary rewrite of authority. |
+
+The **old single-AF/ECG** `BENCH-ECG-SKELETON-01` remains a historical, unvalidated ECG **component** fixture only. It no longer defines the game, first-playable requirements or selection win condition. It was not executed or clinically reviewed as a complete patient case.
+
+## 6. Stage 0 / next-stage state
+
+- **Product-scope resolution:** COMPLETE for the listed confirmed decisions. Some audience, reviewer and technical constraints remain OPEN.
+- **Clinical benchmark acceptance:** NOT YET APPROVED / NOT EXECUTED; proposed cases and tolerances must be clinically specified before runtime comparison.
+- **Selection reset:** See [Stage 2 re-triage v2.3](02-stage2-retriage-v2.3-2026-11-20.md). Historical Stage 2 and T0 source inspections retain scope and source evidence; their old priority labels do not transfer automatically.
+- **SIWC eligibility:** See [SIWC assessment](06-siwc-eligibility-2026-11-20.md). Official documentation includes locally run personal projects; actual OAuth entitlement is not yet tested.
+- **Execution boundary:** Desk re-triage only. No T1/T2, installation, candidate runs, SIWC OAuth sign-in or approval for further tests is implied here.

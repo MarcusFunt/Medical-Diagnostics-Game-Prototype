@@ -1,0 +1,21 @@
+# Local-only data, identity, test outputs and dependencies
+.codex-attachments/
+.venv/
+node_modules/
+__pycache__/
+*.py[cod]
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.db
+*.db-wal
+*.db-shm
+*.log
+.env
+.env.*
+*-auth-client.json
+siwc-smoke.json
+test-results/
+playwright-report/
+.local/

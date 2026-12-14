@@ -18,8 +18,9 @@ sys.path.insert(0, str(HERE.parent / "gate-a"))
 from authority import SQLiteAuthority
 from port import Actor, Command
 from workers import StubWorker
+from pulse_adapter import NativePulseRuntime
 
-DB = Path(os.environ.get("GAME_DB_PATH", str(HERE / "local-demo.sqlite3")))
+DB = Path(os.environ.get("GAME_DB_PATH", str(HERE / "local-demo.sqlite3"))).resolve()
 LEARNER = Actor("local-learner", "learner")
 AUTHORITY = Actor("internal-release-service", "authority")
 
@@ -52,9 +53,17 @@ def sessions_table():
     connection = sqlite3.connect(DB)
     try:
         connection.execute("CREATE TABLE IF NOT EXISTS local_sessions (playthrough_id TEXT PRIMARY KEY, case_id TEXT NOT NULL)")
+        connection.execute("CREATE TABLE IF NOT EXISTS local_database_identity (singleton INTEGER PRIMARY KEY CHECK(singleton=1), instance_id TEXT NOT NULL)")
+        connection.execute("INSERT OR IGNORE INTO local_database_identity VALUES (1,?)", (uuid.uuid4().hex,))
         connection.commit()
     finally:
         connection.close()
+
+
+def database_identity():
+    from contextlib import closing
+    with closing(sqlite3.connect(DB)) as con:
+        return con.execute("SELECT instance_id FROM local_database_identity WHERE singleton=1").fetchone()[0]
 
 
 def session_ids():
@@ -70,40 +79,6 @@ def to_dict(obj):
     return asdict(obj)
 
 
-def player_assessment(_assessment):
-    return {
-        "status": "unavailable",
-        "summary": "This synthetic software fixture has no clinical reference interpretation.",
-        "limitations": "The displayed values are fictional and have no diagnostic meaning.",
-    }
-
-
-def player_projection(projection):
-    value = to_dict(projection)
-    data = value.get("data")
-    if not isinstance(data, dict):
-        return value
-    for result in data.get("released_results", {}).values():
-        if isinstance(result, dict):
-            for key in ("interpretation", "reference_key", "reference_differential", "supported_assertions"):
-                result.pop(key, None)
-    for aid in data.get("interpretation_aids", []):
-        if isinstance(aid, dict):
-            aid["assessment"] = player_assessment(aid.get("assessment"))
-            aid["explanation"] = None
-            aid["explanation_status"] = "unavailable"
-    return value
-
-
-def player_receipt(receipt):
-    value = to_dict(receipt)
-    data = value.get("data")
-    if isinstance(data, dict) and "assessment" in data:
-        data["assessment"] = player_assessment(data["assessment"])
-        data.pop("explanation", None)
-    return value
-
-
 def ensure_fixture(authority):
     catalog = authority.project(LEARNER, "catalog")
     if "Fixture-A" not in catalog.data.get("playable_case_ids", []):
@@ -115,60 +90,48 @@ def ensure_fixture(authority):
             raise RuntimeError("fixture_creation_failed_" + result.status)
 
 
-def release_due(authority, play_id):
-    """Trusted demonstration service, not a browser-facing release command."""
-    with sqlite3.connect(DB) as con:
-        row = con.execute("SELECT payload FROM authority_state WHERE singleton=1").fetchone()
-        if not row:
-            return
-        private = json.loads(row[0]).get("plays", {}).get(play_id)
-    if not private or private["status"] != "active" or private["elapsed_ms"] < 9000:
-        return
-    order = private.get("orders", {}).get("T")
-    if not order or order.get("status") != "ready_withheld":
-        return
-    command = Command(f"demo-release-T-{play_id}", play_id, private["revision"], "release_result", {"item_id": "T"})
-    result = authority.execute(AUTHORITY, command)
-    if result.status != "committed":
-        raise RuntimeError("trusted_release_failed_" + result.status)
-
-
 def handle(request):
     op = request.get("op")
     if op not in {"bootstrap", "start", "command", "asset", "metadata"}:
         return {"status": "unsupported_operation"}
     sessions_table()
-    authority = SQLiteAuthority(DB, worker=StubWorker(auto_prepare=True), luna=LunaPipe())
+    install = os.environ.get("GAME_PULSE_INSTALL")
+    authority = SQLiteAuthority(DB, worker=StubWorker(auto_prepare=True), luna=LunaPipe(),
+                                physiology=NativePulseRuntime(install) if install else None, demo_release=True, player_safe=True)
     ensure_fixture(authority)
     if op == "bootstrap":
         cases = authority.project(LEARNER, "catalog")
         entries = []
         for play_id, case_id in session_ids():
-            release_due(authority, play_id)
             p = authority.project(LEARNER, play_id)
             if p.status != "not_found":
                 entries.append({"playthrough_id": play_id, "case_id": case_id,
                                 "status": p.status, "elapsed_ms": p.elapsed_ms})
         selected = request.get("playthrough_id")
-        projection = (player_projection(authority.project(LEARNER, selected))
+        projection = (to_dict(authority.project(LEARNER, selected))
                       if known_session(selected) else None)
-        return {"status": "ok", "catalog": to_dict(cases), "sessions": entries,
+        return {"status": "ok", "database_id": database_identity(), "catalog": to_dict(cases), "sessions": entries,
                 "projection": projection}
     if op == "start":
         if request.get("case_id") != "Fixture-A":
             return {"status": "case_not_found"}
-        play_id = "demo-" + uuid.uuid4().hex
+        # Explicit request identity makes lost start responses replay-safe.
+        request_id = request.get("command_id")
+        if request_id is None:
+            request_id = str(uuid.uuid4())  # backwards-compatible CLI callers
+        try:
+            request_id = uuid.UUID(request_id)
+        except (ValueError, TypeError, AttributeError):
+            return {"status": "invalid_command"}
+        play_id = "demo-" + request_id.hex
         result = authority.execute(LEARNER, Command(
             "start-" + play_id, "case:Fixture-A", None,
             "start_playthrough", {"playthrough_id": play_id},
         ))
         if result.status != "committed":
-            return player_receipt(result)
-        with sqlite3.connect(DB) as con:
-            con.execute("INSERT INTO local_sessions VALUES (?, ?)", (play_id, "Fixture-A"))
-            con.commit()
+            return to_dict(result)
         return {"status": "committed", "playthrough_id": play_id,
-                "projection": player_projection(authority.project(LEARNER, play_id))}
+                "projection": to_dict(authority.project(LEARNER, play_id))}
     play_id = request.get("playthrough_id")
     if not known_session(play_id):
         return {"status": "not_found"}
@@ -196,10 +159,8 @@ def handle(request):
     if not isinstance(revision, int) or isinstance(revision, bool) or revision < 0:
         return {"status": "invalid_command"}
     result = authority.execute(LEARNER, Command(command_id, play_id, revision, kind, data))
-    if kind == "wait" and result.status == "committed":
-        release_due(authority, play_id)
-    return {"receipt": player_receipt(result),
-            "projection": player_projection(authority.project(LEARNER, play_id))}
+    return {"receipt": to_dict(result),
+            "projection": to_dict(authority.project(LEARNER, play_id))}
 
 
 def main():

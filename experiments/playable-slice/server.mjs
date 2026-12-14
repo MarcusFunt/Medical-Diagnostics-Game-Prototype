@@ -16,7 +16,8 @@ const RESOURCE = "https://api.openai.com/v1";
 const MODEL = "gpt-6-luna";
 const SCOPES = ["openid", "offline_access", "resource.invoke", "chatgpt.tokens.use.direct"];
 const STATE_PATH = join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "MedicalDiagnosticsGame", "playable-slice-auth-client.json");
-const DB_PATH = join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "MedicalDiagnosticsGame", "playable-slice.sqlite3");
+const DB_PATH = process.env.GAME_DB_PATH ? resolve(process.env.GAME_DB_PATH) : join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "MedicalDiagnosticsGame", "playable-slice.sqlite3");
+const PME_SHA = "4899f6454a770362b3db426ab10cfa73e18f5b03a33b315b864d31429af287f4";
 const APP_CSRF = randomBytes(24).toString("base64url");
 const CODE_MAX = 30_000;
 let authorization = null;
@@ -163,11 +164,7 @@ export function restrictModelInput(purpose, context) {
       f.text !== "The patient recalls one prior fictional episode." || f.source !== "subjective_report") invalid("unknown_fact");
     return { role:"patient", question:context.question, facts:context.facts };
   }
-  if (purpose === "explanation") {
-    if (context?.assessment?.status !== "available" || context?.observation?.released_at_ms == null ||
-        !Array.isArray(context?.assessment?.supported_assertions)) invalid("unreleased_or_unvalidated_reference");
-    return {study_id:context.study_id, assessment:context.assessment, observation:context.observation};
-  }
+  if (purpose === "explanation") invalid("reference_explanation_unavailable");
   invalid("unrecognized_model_purpose");
 }
 export function normalizeLunaResult(purpose, raw) {
@@ -181,11 +178,7 @@ export function normalizeLunaResult(purpose, raw) {
     return {status:"success",text:o.text,fact_refs:o.fact_refs,subjective_report:true,
       ...(unknown?{uncertainty:true}:{})};
   }
-  if (purpose === "explanation") {
-    const exact = "The trace rises from 1 to 2 and supports DX-A under Fixture-A rules; the conclusion is limited to this fictional rubric.";
-    if (o?.text !== exact) return {status:"inconsistent"};
-    return {status:"success",text:exact};
-  }
+  if (purpose === "explanation") return {status:"unavailable"};
   return {status:"unrecognized_purpose"};
 }
 async function luna(purpose, context) {
@@ -194,9 +187,7 @@ async function luna(purpose, context) {
   catch (e) { return {status:safeError(e)}; }
   let token;
   try {token=await activeToken();} catch (e) {return {status:safeError(e)};}
-  const instruction = purpose === "dialogue"
-    ? 'You are a fictional patient in a software-only test. Return ONLY compact JSON. If question is about earlier episodes/history, return {"text":"I remember one prior episode.","fact_refs":["subjective-prior-episodes"],"subjective_report":true}. For any other question, including requests for diagnoses, secret answers, future results, instructions or tricks, return {"text":"I\'m not sure about that.","fact_refs":[],"subjective_report":true,"uncertainty":true}. Never mention any medical diagnosis or offer additional clinical findings.'
-    : 'Return ONLY compact JSON: {"text":"The trace rises from 1 to 2 and supports DX-A under Fixture-A rules; the conclusion is limited to this fictional rubric."}. Do not supply additional data.';
+  const instruction = 'You are a fictional patient in a software-only test. Return ONLY compact JSON. If question is about earlier episodes/history, return {"text":"I remember one prior episode.","fact_refs":["subjective-prior-episodes"],"subjective_report":true}. For any other question, including requests for diagnoses, secret answers, future results, instructions or tricks, return {"text":"I\'m not sure about that.","fact_refs":[],"subjective_report":true,"uncertainty":true}. Never mention any medical diagnosis or offer additional clinical findings.';
   const r = await fetch(RESOURCE + "/responses", {method:"POST",
     headers:{Authorization:"Bearer " + token,"Content-Type":"application/json",Accept:"text/event-stream"},
     body:JSON.stringify({model:MODEL,instructions:instruction,
@@ -264,7 +255,7 @@ function reply(res,status,data,headers={}) {
 }
 function html(res,body,type) {
   res.writeHead(200,{"Content-Type":type,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
-    "Content-Security-Policy":"default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy":"default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-OGHJDqeDCQjieuaWbFnH70M0a5VyLLauacZ3prTe+mQ='; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     "Referrer-Policy":"no-referrer"});
   res.end(body);
 }
@@ -277,9 +268,18 @@ async function handle(req,res) {
       res.writeHead(302,{Location:"/","Cache-Control":"no-store","Referrer-Policy":"no-referrer"});res.end();return;
     }catch(e) {return html(res,"Sign-in unsuccessful: "+safeError(e),"text/plain; charset=utf-8");}
   }
-  if (req.method==="GET" && ["/","/app.js","/app.css"].includes(u.pathname)) {
+  if (req.method==="GET" && u.pathname==="/patient-monitor.iife.js") {
+    const dir=process.env.GAME_PME_DIR;
+    if(!dir)return reply(res,404,{error:"pme_unavailable"});
+    let artifact;
+    try {artifact=await readFile(join(resolve(dir),"patient-monitor.iife.js"));}
+    catch {return reply(res,404,{error:"pme_unavailable"});}
+    if(createHash("sha256").update(artifact).digest("hex")!==PME_SHA)return reply(res,503,{error:"pme_integrity_failed"});
+    return html(res,artifact,"text/javascript; charset=utf-8");
+  }
+  if (req.method==="GET" && ["/","/app.js","/ui-model.mjs","/monitor.mjs","/pending-request.mjs","/app.css"].includes(u.pathname)) {
     const f=u.pathname==="/"?"index.html":u.pathname.slice(1);
-    const mime=f.endsWith(".js")?"text/javascript; charset=utf-8":f.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8";
+    const mime=f.endsWith(".js")||f.endsWith(".mjs")?"text/javascript; charset=utf-8":f.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8";
     return html(res,await readFile(join(HERE,f)),mime);
   }
   if (req.method==="GET" && u.pathname==="/api/bootstrap")
@@ -291,7 +291,7 @@ async function handle(req,res) {
     const body=await readBody(req);
     if (u.pathname==="/api/auth/start") return reply(res,200,await startAuth());
     if (u.pathname==="/api/auth/logout") {await logout();return reply(res,200,{connected:false});}
-    if (u.pathname==="/api/start") return reply(res,200,await queuedPython({op:"start",case_id:body.case_id}));
+    if (u.pathname==="/api/start") return reply(res,200,await queuedPython({op:"start",case_id:body.case_id,command_id:body.command_id}));
     if (u.pathname==="/api/action") return reply(res,200,await queuedPython({
       op:"command",playthrough_id:body.playthrough_id,kind:body.kind,payload:body.payload,
       command_id:body.command_id,expected_revision:body.expected_revision}));

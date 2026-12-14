@@ -1,37 +1,97 @@
+import { createMonitorPanel } from "./monitor.mjs";
+import { PENDING_KEY, parsePending, encodePending } from "./pending-request.mjs";
+import { resolveSessionSelection, sessionNotice, renderDebriefHtml, inspectionAriaLabel, savedSessionAriaLabel, resetSessionScopedDrafts } from "./ui-model.mjs";
+
 const $=id=>document.getElementById(id);
-let csrf="",playId="",projection=null,auth=false,locked=false;
+const monitor=createMonitorPanel({panel:$("physiology-monitor"),screen:$("pme-screen"),values:$("pulse-values"),status:$("monitor-status"),measurements:$("pme-measurements"),rendererStatus:$("pme-renderer-status")});
+let csrf="",playId="",projection=null,auth=false,locked=false,pending=null,databaseId="";
+let recovered=null;
+try{recovered=parsePending(sessionStorage.getItem(PENDING_KEY));}catch{/* Mutation is blocked if storage is unavailable. */}
 const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const seconds=v=>(v/1000).toFixed(1)+" s";
 function note(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" error":"");}
+function setEncounterUrl(id){
+  const url=new URL(location.href);
+  if(id)url.searchParams.set("play",id);else url.searchParams.delete("play");
+  history.replaceState(history.state,"",url);
+}
+document.querySelector(".skip-link")?.addEventListener("click",event=>{
+  const target=$("main-content");
+  if(!target)return;
+  event.preventDefault();
+  target.focus();
+});
 async function get(url){const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw Error("network_"+r.status);return r.json();}
 async function post(path,data={}){
   const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Local-Request":csrf},body:JSON.stringify(data),cache:"no-store"});
   if(!r.ok)throw Error("server_"+r.status);
   return r.json();
 }
-async function busy(fn){if(locked)return;locked=true;updateEnabled();try{await fn();}catch(e){note("Operation blocked: "+e.message,true);}finally{locked=false;updateEnabled();}}
-function setSelected(p){projection=p;playId=p?.target_id||"";$("artifact").hidden=true;show();}
+async function busy(fn,retry=false,activity=null){
+  if(locked||pending&&!retry)return;
+  const focusBefore=document.activeElement;
+  const activityRegion=activity?$("physiology-monitor"):null;
+  if(activity){note(activity);activityRegion?.setAttribute("aria-busy","true");}
+  locked=true;updateEnabled();
+  try{await fn();}catch(e){
+    note(pending?"Response uncertain. Retry the same request; no new action will be sent.":"Operation blocked: "+e.message,true);
+  }finally{locked=false;activityRegion?.setAttribute("aria-busy","false");updateEnabled();if(pending)$("retry-command").focus();else if(document.activeElement===document.body&&focusBefore?.isConnected&&!focusBefore.disabled&&!focusBefore.closest("[hidden]"))focusBefore.focus();}
+}
+async function sendMutation(path,body){
+  // Persist before sending, so refresh after a lost response cannot create a new command.
+  const raw=encodePending(databaseId,path,body);
+  sessionStorage.setItem(PENDING_KEY,raw);
+  pending=parsePending(raw);
+  await retryMutation();
+}
+async function retryMutation(){
+  const request=pending;
+  if(!request)return;
+  const response=await post(request.path,request.body);
+  // An HTTP/backend transport error is ambiguous. Keep original request identity.
+  if(response.status==="internal_error"||response.status==="invalid_request")throw Error("backend_response_uncertain");
+  await finishMutation(request.path,request.body,response);
+  sessionStorage.removeItem(PENDING_KEY);
+  pending=null;
+}
+$("retry-command").addEventListener("click",()=>busy(retryMutation,true));
+function setSelected(p){
+  const nextPlayId=p?.target_id||"";
+  resetSessionScopedDrafts(playId,nextPlayId,[$("ask-form"),$("diagnosis-form")]);
+  projection=p;playId=nextPlayId;$("artifact").hidden=true;show();
+}
 async function refresh(select=playId){
   const state=await get("/api/bootstrap"+(select?"?play="+encodeURIComponent(select):""));
+  const selection=resolveSessionSelection(state,select);
+  if(state.status!=="ok"||typeof state.database_id!=="string")throw Error("backend_not_ready");
+  databaseId=state.database_id;
   csrf=state.csrf;auth=state.auth.connected;
   $("auth-status").textContent=auth?"Connected to "+state.auth.model+" (session memory only)":"Not signed in. New patient turns are unavailable.";
   $("connect").hidden=auth;$("disconnect").hidden=!auth;
   const catalog=state.catalog?.data?.playable_case_ids||[];
-  $("catalog").innerHTML=catalog.map(id=>`<div class="library-item"><div><strong>${escapeHtml(id)}</strong><small>Fictional test case</small></div><button class="secondary" data-case="${escapeHtml(id)}">New play</button></div>`).join("");
-  $("sessions").innerHTML=state.sessions.map(s=>`<div class="library-item ${s.playthrough_id===select?"active":""}"><div><strong>${escapeHtml(s.case_id)}</strong><small>${seconds(s.elapsed_ms)} · ${escapeHtml(s.status)}</small></div><button class="secondary" data-play="${escapeHtml(s.playthrough_id)}">Open</button></div>`).join("") || '<p class="muted">No saved encounters yet.</p>';
-  setSelected(state.projection);
+  $("catalog").innerHTML=catalog.map(id=>`<div class="library-item"><div><strong>${escapeHtml(id)}</strong><small>Fictional test case</small></div><button class="secondary" data-case="${escapeHtml(id)}" aria-label="Start a new play of ${escapeHtml(id)}">New play</button></div>`).join("");
+  $("sessions").innerHTML=state.sessions.map((s,index)=>`<div class="library-item ${s.playthrough_id===selection.playId?"active":""}"><div><strong>${escapeHtml(s.case_id)}</strong><small>${seconds(s.elapsed_ms)} · ${escapeHtml(s.status)}</small></div><button class="secondary" data-play="${escapeHtml(s.playthrough_id)}" aria-label="${escapeHtml(savedSessionAriaLabel(s.case_id,s.status,seconds(s.elapsed_ms),index))}">Open</button></div>`).join("") || '<p class="muted">No saved encounters yet.</p>';
+  setSelected(selection.projection);
+  setEncounterUrl(selection.playId);
+  if(selection.missing)note("Saved encounter not found. Choose an encounter from the library.",true);
+  return selection;
 }
 function current(){return projection?.data||{};}
 function updateEnabled(){
-  const active=!!projection&&projection.status==="active";
-  for(const id of ["ask-form","diagnosis-form"]){const e=$(id);for(const c of e.querySelectorAll("input,button,select,textarea"))c.disabled=locked||!active||(id==="ask-form"&&!auth);}
+  const active=!!projection&&projection.status==="active"&&current().continuation_status!=="restore_blocked";
+  const blocked=locked||!!pending;
+  $("retry-command").hidden=!pending;
+  $("retry-command").disabled=locked;
+  for(const c of document.querySelectorAll("#catalog button,#sessions button,#connect,#disconnect,#orders button,#review-form button,#review-form input,#review-form select,#review-form textarea"))c.disabled=blocked;
+  for(const id of ["ask-form","diagnosis-form"]){const e=$(id);for(const c of e.querySelectorAll("input,button,select,textarea"))c.disabled=blocked||!active||(id==="ask-form"&&!auth);}
   const orders=current().orders||{};
-  $("order-a").disabled=locked||!active||!!orders.A;
-  $("order-t").disabled=locked||!active||!!orders.T;
-  for(const id of ["wait-1","wait-5","wait-9"])$(id).disabled=locked||!active;
-  $("interpret").disabled=locked||!active;
+  $("order-a").disabled=blocked||!active||!!orders.A;
+  $("order-t").disabled=blocked||!active||!!orders.T;
+  for(const id of ["wait-1","wait-5","wait-9"])$(id).disabled=blocked||!active;
+  $("interpret").disabled=blocked||!active;
 }
 function show(){
+  void monitor.update(projection);
   const d=current(),orders=d.orders||{},results=d.released_results||{};
   $("encounter-meta").textContent=projection?d.case_id+" · "+projection.status+" · revision "+projection.revision:"Choose a saved encounter or create a new playthrough.";
   $("clock").textContent="t = "+seconds(projection?.elapsed_ms||0);
@@ -41,32 +101,43 @@ function show(){
     '<p class="muted">No conversation recorded. Patient-generated responses are available only when Luna is connected.</p>';
   $("orders").innerHTML=Object.keys(orders).map(k=>{
     const order=orders[k],released=!!results[k];
-    return `<div class="order"><span><strong>${escapeHtml(k)}</strong> · ${escapeHtml(order.status)}</span>${released?`<button class="secondary" data-item="${escapeHtml(k)}">Inspect</button>`:"<small>Not released</small>"}</div>`;
+    return `<div class="order"><span><strong>${escapeHtml(k)}</strong> · ${escapeHtml(order.status)}</span>${released?`<button class="secondary" data-item="${escapeHtml(k)}" aria-label="${escapeHtml(inspectionAriaLabel(k))}">Inspect</button>`:"<small>Not released</small>"}</div>`;
   }).join("")||'<p class="muted">No investigations ordered.</p>';
   $("diagnosis-form").hidden=!projection||projection.status!=="active";
   $("debrief").hidden=!projection||projection.status!=="encounter_complete";
   if(projection?.status==="encounter_complete"){
-    const deb=d.debrief||{},submission=d.submission||{};
-    $("debrief").innerHTML=`<h3>Encounter complete</h3><p>Submitted: <strong>${escapeHtml(submission.leading_diagnosis||"–")}</strong>. Clinical time is frozen at ${seconds(projection.elapsed_ms)}.</p><p>Fictional score and audit:</p><pre>${escapeHtml(JSON.stringify(deb,null,2))}</pre>`+
-      (d.review?.status==="prompted"?
-      '<form id="review-form"><label>Case quality rating (software fixture) <select name="rating"><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select></label><label>Comment<textarea name="comment" maxlength="400" rows="2"></textarea></label><button type="submit">Save review</button><button type="button" id="skip-review" class="ghost">Skip review</button></form>':
-      '<p>Post-case review: '+escapeHtml(d.review?.status||"complete")+'</p>');
+    $("debrief").innerHTML=renderDebriefHtml(d,projection.elapsed_ms);
     const form=$("review-form");
-    if(form)form.addEventListener("submit",e=>{e.preventDefault();busy(async()=>{
-      const f=new FormData(form);await action("review_case",{rating:Number(f.get("rating")),comment:String(f.get("comment"))});
-    });});
+    if(form)form.addEventListener("submit",e=>{
+      e.preventDefault();
+      // Capture successful controls before busy() disables the form.
+      const f=new FormData(form);
+      const payload={rating:Number(f.get("rating")),comment:String(f.get("comment")??"")};
+      busy(()=>action("review_case",payload));
+    });
     const skip=$("skip-review");if(skip)skip.addEventListener("click",()=>busy(()=>action("skip_review",{})));
   }
   updateEnabled();
 }
 async function action(kind,payload){
   if(!projection){note("Select a patient first.",true);return;}
-  const r=await post("/api/action",{playthrough_id:playId,kind,payload,
-    expected_revision:projection.revision,command_id:crypto.randomUUID()});
+  const body={playthrough_id:playId,kind,payload,expected_revision:projection.revision,command_id:crypto.randomUUID()};
+  return sendMutation("/api/action",body);
+}
+async function finishMutation(path,body,r){
+  if(path==="/api/start"){
+    if(r.status!=="committed"){note("No change: "+r.status,true);return;}
+    await refresh(r.playthrough_id);note("Created a separate saved playthrough.");$("encounter-meta").focus();return;
+  }
+  const {kind,payload}=body;
   if(!r.receipt||r.receipt.status!=="committed"){
     note("No change: "+(r.receipt?.status||r.status)+"."+(r.receipt?.data?.cause?" ("+r.receipt.data.cause+")":""),true);
   }else note("Saved: "+kind.replace(/_/g," ")+".");
   if(r.projection)setSelected(r.projection);
+  if(kind==="open_artifact"&&r.receipt?.status==="committed"&&$("artifact").dataset.item===payload.item_id){$("artifact").hidden=false;$("plot").focus();}
+  if(r.receipt?.status==="committed" && kind==="submit_diagnosis")$("debrief").focus();
+  if(r.receipt?.status==="committed" && ["review_case","skip_review"].includes(kind))$("debrief").focus();
+  if(kind==="ask_patient"&&r.receipt?.status==="committed"&&$("question").value.trim()===payload.question)$("question").value="";
 }
 const svgNS="http://www.w3.org/2000/svg";
 function svgNode(name,attrs={},text=null){
@@ -164,7 +235,7 @@ async function inspect(item){
       "\nUnits: "+(a.units||"not provided");
   }
   $("interpretation").textContent="";
-  if(projection.status==="active")await action("open_artifact",{item_id:item});
+  if(projection.status==="active"&&current().continuation_status!=="restore_blocked")await action("open_artifact",{item_id:item});
   $("artifact").hidden=false;
 }
 $("connect").addEventListener("click",()=>busy(async()=>{
@@ -172,20 +243,22 @@ $("connect").addEventListener("click",()=>busy(async()=>{
   note("Opening the official consent page…");location.assign(r.url);
 }));
 $("disconnect").addEventListener("click",()=>busy(async()=>{await post("/api/auth/logout");await refresh();note("Luna disconnected.");}));
-$("catalog").addEventListener("click",e=>{const b=e.target.closest("[data-case]");if(!b)return;busy(async()=>{
-  const r=await post("/api/start",{case_id:b.dataset.case});
-  if(r.status!=="committed")throw Error(r.status);await refresh(r.playthrough_id);note("Created a separate saved playthrough.");
-});});
+$("catalog").addEventListener("click",e=>{const b=e.target.closest("[data-case]");if(!b)return;const caseId=b.dataset.case;busy(async()=>{
+  await sendMutation("/api/start",{case_id:caseId,command_id:crypto.randomUUID()});
+},false,`Starting a new play of ${caseId}…`);});
 $("sessions").addEventListener("click",e=>{const b=e.target.closest("[data-play]");if(b)busy(async()=>{
-  await refresh(b.dataset.play);note("Loaded saved encounter from local SQLite.");
+  await refresh(b.dataset.play);note("Encounter restored.");
 });});
 $("ask-form").addEventListener("submit",e=>{e.preventDefault();const q=$("question").value.trim();if(!q)return;busy(async()=>{
-  await action("ask_patient",{question:q});$("question").value="";
+  await action("ask_patient",{question:q});
 });});
 $("order-a").addEventListener("click",()=>busy(()=>action("order_tests",{items:[{item_id:"A",kind:"point"}]})));
 $("order-t").addEventListener("click",()=>busy(()=>action("order_tests",{items:[{item_id:"T",kind:"trace"}]})));
 for(const [id,ms] of [["wait-1",1000],["wait-5",5000],["wait-9","until9"]]){
-  $(id).addEventListener("click",()=>busy(()=>action("wait",{duration_ms:ms==="until9"?Math.max(0,9000-(projection?.elapsed_ms||0)):ms})));
+  $(id).addEventListener("click",()=>{
+    const durationMs=ms==="until9"?Math.max(0,9000-(projection?.elapsed_ms||0)):ms;
+    busy(()=>action("wait",{duration_ms:durationMs}),false,`Advancing time by ${seconds(durationMs)}…`);
+  });
 }
 $("orders").addEventListener("click",e=>{const b=e.target.closest("[data-item]");if(b)busy(()=>inspect(b.dataset.item));});
 $("interpret").addEventListener("click",()=>busy(async()=>{
@@ -202,4 +275,15 @@ $("interpret").addEventListener("click",()=>busy(async()=>{
 $("diagnosis-form").addEventListener("submit",e=>{e.preventDefault();const a=$("leading").value,b=$("alternative").value;
   busy(()=>action("submit_diagnosis",{leading_diagnosis:a,differential:b&&b!==a?[a,b]:[a],reasoning:$("reasoning").value}));
 });
-refresh().then(()=>note("Ready: select a fictional patient.")).catch(e=>note("Cannot load local backend: "+e.message,true));
+const initialPlay=recovered?.path==="/api/action"?recovered.body.playthrough_id:(new URLSearchParams(location.search).get("play")||"");
+refresh(initialPlay).then(selection=>{
+  if(recovered&&recovered.databaseId===databaseId){
+    pending=recovered;updateEnabled();note("An unresolved request was recovered. Retry the same request; no new action will be sent.",true);$("retry-command").focus();
+  }else if(recovered){
+    sessionStorage.removeItem(PENDING_KEY);
+    note("The saved request belongs to a different local database and was not replayed.",true);
+  }else{
+    const message=sessionNotice(selection);if(message)note(message);
+  }
+  recovered=null;
+}).catch(e=>note("Cannot load local backend: "+e.message,true));
