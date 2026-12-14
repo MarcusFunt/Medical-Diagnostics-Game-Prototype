@@ -51,3 +51,31 @@ The backend tests cover creation/catalog, repeatable state, withholding until re
 **Not tested or completed:** a live authenticated Luna conversation through this new app; persistence/renewal of an actual refresh-token across restarts; robustness under multiple OS accounts; full browser accessibility/automation; a clinically reviewed ECG asset; activation of the AF-ECG candidate (pending review); case generation with variation or Synthea; Pulse adapter; clinical accuracy; rights-cleared media; production packaging; native UI; security audit; or portability to other computers.
 
 The new source tree is deliberately isolated on `feat/first-playable-vertical-slice-20261122`, created from the review branch at commit `7e0938d`. Original research files and original worktree working-tree changes were not modified. Do not merge this into `main` without deciding whether Gate A should become the production authority or remain a comparison fixture.
+
+## Native Pulse + PME engineering mode (24 November 2026)
+
+Stage 2 is committed at 1a86646065cd31521589cabde7b0dc8f137f51bb. Stage 3 adds the optional local monitor. From this directory on Marcus_Computer:
+
+```powershell
+.\run-pulse-demo.ps1
+# Optional separate database and port:
+.\run-pulse-demo.ps1 -Port 8798 -Database D:\pulse-stage1-20261124\my-demo.sqlite
+```
+
+Open http://127.0.0.1:8787 (or your chosen port) on the same computer. The launcher selects the tested isolated Python, repaired Pulse and verified local PME bundle under D:\pulse-stage1-20261124. It does not install dependencies. Plain node server.mjs remains scalar mode unless configured explicitly. New Pulse encounters use the verified StandardMale state; existing encounters retain their original physiology profile.
+
+The clock advances only after committed actions. Four source readings are from Pulse; PME renders a synthetic sinus/respiration illustration, not recorded history, actual Pulse ECG, cuff readings or diagnostic evidence. Unsupported channels are absent. T remains an independent authored fixture.
+
+For current verification see research/ui-convergence/10-gate-a-pulse-stage2-2026-11-24.md and 11-pulse-pme-stage3-2026-11-24.md. Earlier limitations in this document refer to the historical baseline.
+
+```powershell
+node --test siwc-smoke.test.mjs server.test.mjs monitor.test.mjs
+# First start the launcher on 8798 with a fresh test database.
+$env:PME_PACKAGE_JSON='D:\pulse-stage1-20261124\pme-pinned\package.json'
+$env:PME_TEST_OUT='D:\pulse-stage1-20261124\pme-browser-test-replay'
+New-Item -ItemType Directory -Force $env:PME_TEST_OUT
+$env:GAME_TEST_ORIGIN='http://127.0.0.1:8798'
+node test-pme-browser.mjs
+```
+
+Browser tests use locally installed Chrome and the pinned PME Playwright dependency. They create test sessions; do not point them at an existing encounter database. Bundle and upstream notices remain in the external pinned checkout.
