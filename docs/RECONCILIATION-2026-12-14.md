@@ -33,3 +33,10 @@ Stage 4 reported zero page errors and zero CSP violations.
 The launcher doctor verified all three pinned artifact hashes and restored
 the native initial state. No new live AI authorization or clinical review.
 Full local evidence remains in the external recovery directory.
+
+## Subsequent direction (2026-12-16)
+
+The next milestone is the general medical simulation platform, not the first
+clinical playable case. See [current platform overview](GENERAL-MEDICAL-SIMULATION-PLATFORM.md)
+and [component research](../research/platform-components/2026-12-16-build-vs-reuse.md).
+The verification above remains historical evidence for the reconciled baseline.

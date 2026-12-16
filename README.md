@@ -1,8 +1,13 @@
 # Medical Diagnostics Game
 
-Local, diagnosis-only educational game under development. The current playable
-case is an **engineering fixture, not a medical case**. No clinical use, clinical
-validation, or treatment functionality is claimed.
+Local-first general-purpose medical simulation platform, with an educational
+diagnostic game to be built on top of it. The user-directed priority is reusable
+clinical workspaces, simulation engines, diagnostic data generators, artifact
+viewers and a developer sandbox **before** publication of real medical cases.
+
+The existing playable case is an **engineering fixture, not a medical case**.
+No clinical use, clinical validation, or treatment functionality is claimed.
+Diagnosis-only remains the gameplay scope unless explicitly revised.
 
 ## Canonical application
 
@@ -17,6 +22,25 @@ grading. Pulse is opt-in native engineering physiology; PME is a disposable
 synthetic display of four committed numerical targets, not a diagnostic ECG.
 The AF candidate remains unpublished. The latest SIWC availability must be
 confirmed through account-holder consent; no API-key fallback.
+
+## Current roadmap (2026-12-16)
+
+1. Preserve the reconciled engineering baseline.
+2. Build the general clinical GUI and developer simulation editor.
+3. Generalize the patient-state, observation, artifact, engine and investigation contracts.
+4. Integrate and verify physiological, electrical, laboratory, respiratory,
+   neurological and imaging capabilities using independent engineering fixtures.
+5. Establish medical evidence, provenance, asset storage and model capability
+   registries; validate consistency and saved-state recovery.
+6. Extend bounded AI interaction and case preparation against these contracts.
+7. Only then author, validate and publish source-backed diagnostic cases.
+
+GUI and engine integration proceed in parallel against shared interfaces. This
+supersedes first-case-first sequencing, not the existing authority invariants.
+The existing fixture remains a regression test, not a target clinical case.
+
+- [Platform vision and roadmap](docs/GENERAL-MEDICAL-SIMULATION-PLATFORM.md)
+- [Build versus reuse research](research/platform-components/2026-12-16-build-vs-reuse.md)
 
 ## Run on Windows
 
