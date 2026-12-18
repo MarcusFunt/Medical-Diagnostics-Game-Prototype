@@ -25,6 +25,10 @@ from waveform_store import create_tables as create_waveform_tables, put as put_w
 from contracts.platform_v1 import require_valid
 from pulse_adapter import (PhysiologyError, PROFILE, MAX_WAIT_MS, valid_checkpoint, metadata, monitor_packet, patient_context)
 
+class ProviderRuntimeError(RuntimeError):
+    """The provider could not produce a valid candidate for this transaction."""
+
+
 MAX_CLINICAL_TIME_MS = 2**31 - 1
 MAX_SAME_TIME_EVENTS = 1000
 SCHEMA_VERSION = 1
@@ -194,6 +198,12 @@ class SQLiteAuthority:
                 connection.rollback()
                 return Receipt("forbidden", command.target_id)
 
+            play = state["plays"].get(command.target_id)
+            if play is not None and not self._continuation_available(play, connection, command.target_id):
+                connection.rollback()
+                revision = play.get("revision") if type(play.get("revision")) is int else None
+                return Receipt("restore_blocked", command.target_id, revision)
+
             fingerprint = _fingerprint(command)
             scope = command.target_id
             existing = connection.execute(
@@ -213,15 +223,6 @@ class SQLiteAuthority:
                     data=original.get("data", {}),
                     replayed=True,
                 )
-
-            play = state["plays"].get(command.target_id)
-            if (
-                play is not None
-                and play["status"] == "active"
-                and not self._continuation_available(play)
-            ):
-                connection.rollback()
-                return Receipt("restore_blocked", command.target_id, play["revision"])
 
             current_revision = self._current_revision(state, command.target_id)
             if command.target_id in state["plays"]:
@@ -245,7 +246,7 @@ class SQLiteAuthority:
                         raise ValueError("provider runtime unavailable")
                     play["_provider_state"] = self.provider_dispatch.restore(
                         play["platform"], play["playthrough_id"], play["revision"], play["elapsed_ms"])
-                except (ValueError, KeyError, TypeError) as exc:
+                except Exception as exc:
                     raise PhysiologyError("restore_blocked") from exc
                 play["_provider_pending"] = {}
                 play["_provider_connection"] = connection
@@ -257,7 +258,10 @@ class SQLiteAuthority:
                     self._persist_pulse(connection, started, session, session.snapshot())
                     self._update_continuation(started)
                 if self.provider_dispatch is not None and started["case_id"] == "Fixture-A":
-                    started["platform"] = self.provider_dispatch.initialize(started["playthrough_id"], started["revision"])
+                    try:
+                        started["platform"] = self.provider_dispatch.initialize(started["playthrough_id"], started["revision"])
+                    except Exception as exc:
+                        raise ProviderRuntimeError() from exc
                     self._update_continuation(started)
                 if self.demo_release:
                     connection.execute("INSERT INTO local_sessions VALUES (?,?)",(started["playthrough_id"],started["case_id"]))
@@ -266,7 +270,10 @@ class SQLiteAuthority:
                 pending = play.pop("_provider_pending", {})
                 play.pop("_provider_connection", None)
                 if changed and provider_state is not None:
-                    self.provider_dispatch.checkpoint(play["platform"], provider_state, play["playthrough_id"], play["revision"])
+                    try:
+                        self.provider_dispatch.checkpoint(play["platform"], provider_state, play["playthrough_id"], play["revision"])
+                    except Exception as exc:
+                        raise ProviderRuntimeError() from exc
                     for manifest, payload in pending.values():
                         put_waveform(connection, manifest, payload)
                 session = play.pop("_pulse_session", None)
@@ -303,6 +310,10 @@ class SQLiteAuthority:
                 )
             connection.commit()
             return receipt
+        except ProviderRuntimeError:
+            if connection is not None and connection.in_transaction:
+                connection.rollback()
+            return Receipt("provider_failed", command.target_id)
         except PhysiologyError as exc:
             if connection is not None and connection.in_transaction:
                 connection.rollback()
@@ -614,10 +625,18 @@ class SQLiteAuthority:
         state = play["_provider_state"]
         provider = self.provider_dispatch.provider
         limit = self.provider_dispatch.manifest["resource_limits"]["max_advance_ms"]
-        while state.time_ms < target_ms:
-            state = provider.propose_advance(state, min(target_ms, state.time_ms + limit))
-        if state.time_ms != target_ms:
-            raise ValueError("provider clock moved backwards")
+        try:
+            if limit <= 0 or state.time_ms > target_ms:
+                raise ValueError("invalid provider clock")
+            while state.time_ms < target_ms:
+                expected = min(target_ms, state.time_ms + limit)
+                candidate = provider.propose_advance(state, expected)
+                if (candidate.time_ms != expected or any(getattr(candidate, key) != getattr(state, key)
+                        for key in ("provider_id", "provider_version", "profile_id", "profile_version", "seed"))):
+                    raise ValueError("invalid provider advance")
+                state = candidate
+        except Exception as exc:
+            raise ProviderRuntimeError() from exc
         play["_provider_state"] = state
 
     def _process_provider_event(self, play, kind, order_id, time_ms):
@@ -1581,7 +1600,7 @@ class SQLiteAuthority:
         return Receipt("committed", command.target_id, play["revision"], review), True
 
     @staticmethod
-    def _continuation_basis(play: Mapping[str, Any]) -> dict[str, Any]:
+    def _continuation_basis_v1(play: Mapping[str, Any]) -> dict[str, Any]:
         return {
             "schema_version": 1,
             "case_version_id": play["case_version_id"],
@@ -1600,17 +1619,133 @@ class SQLiteAuthority:
             **({"platform": dict(play["platform"])} if "platform" in play else {}),
         }
 
+    @classmethod
+    def _continuation_basis(cls, play: Mapping[str, Any]) -> dict[str, Any]:
+        # Bind every durable field, including lifecycle, revision and review data.
+        basis = cls._continuation_basis_v1(play)
+        durable = {key: value for key, value in play.items() if key != "continuation"}
+        return {**basis, "schema_version": 2, "playthrough_id": play["playthrough_id"],
+                "owner_id": play["owner_id"], "revision": play["revision"], "status": play["status"],
+                "play_state_sha256": _sha256(durable)}
+
     def _update_continuation(self, play: dict[str, Any]) -> None:
         basis = self._continuation_basis(play)
         play["continuation"] = {**basis, "integrity_sha256": _sha256(basis)}
 
-    def _continuation_available(self, play: Mapping[str, Any]) -> bool:
-        continuation = play.get("continuation", {})
-        basis = self._continuation_basis(play)
-        return (
-            all(continuation.get(name) == value for name, value in basis.items())
-            and continuation.get("integrity_sha256") == _sha256(basis)
-        )
+    def _legacy_continuation_valid(self, play, connection):
+        # Version 1 did not bind revision or UI history. Check the independent
+        # receipts and event records before allowing a committed write to upgrade it.
+        revision = play["revision"]
+        if type(revision) is not int or revision < 0:
+            return False
+        rows = connection.execute(
+            "SELECT actor_id, receipt FROM command_receipts WHERE scope = ?", (play["playthrough_id"],)
+        ).fetchall()
+        if len(rows) != revision:
+            return False
+        receipts = [(row["actor_id"], json.loads(row["receipt"])) for row in rows]
+        # Authority actors may also commit release or failure commands in this scope.
+        if any(not isinstance(actor, str) or not actor or receipt["status"] != "committed"
+               or receipt["target_id"] != play["playthrough_id"] or type(receipt["revision"]) is not int
+               for actor, receipt in receipts):
+            return False
+        if sorted(receipt["revision"] for _, receipt in receipts) != list(range(1, revision + 1)):
+            return False
+        case = play["_private_case"]
+        if play["case_id"] != case["case_id"] or play["case_version_id"] != case["case_version_id"]:
+            return False
+        starts = connection.execute(
+            "SELECT actor_id, receipt FROM command_receipts WHERE scope = ?", ("case:" + play["case_id"],)
+        ).fetchall()
+        starts = [(row["actor_id"], json.loads(row["receipt"])) for row in starts]
+        starts = [(actor, receipt) for actor, receipt in starts
+                  if receipt.get("data", {}).get("playthrough_id") == play["playthrough_id"]]
+        if len(starts) != 1 or starts[0][0] != play["owner_id"] or starts[0][1].get("revision") != 0:
+            return False
+        events = play["events"]
+        if not events or events[0]["kind"] != "case_initialized" or events[0]["subject_id"] != play["playthrough_id"]:
+            return False
+        if events[0]["payload"]["case_version_id"] != play["case_version_id"]:
+            return False
+        def of_kind(kind):
+            return [event for event in events if event["kind"] == kind]
+        if [event["payload"] for event in of_kind("artifact_opened")] != play["artifact_views"]:
+            return False
+        if [event["payload"] for event in of_kind("patient_utterance_committed")] != play["dialogue_history"]:
+            return False
+        aid_events = of_kind("interpretation_delivered")
+        if len(aid_events) != len(play["interpretation_aids"]):
+            return False
+        for event, aid in zip(aid_events, play["interpretation_aids"]):
+            if (event["subject_id"] != aid["item_id"] or event["clinical_time_ms"] != aid["delivered_at_ms"]
+                    or event["payload"] != {"acquisition_id": aid["acquisition_id"],
+                                            "explanation_status": aid["explanation_status"]}
+                    or aid["assessment"] != play["orders"][aid["item_id"]]["validated_assessment"]):
+                return False
+        diagnoses = of_kind("diagnosis_submitted")
+        reviews = of_kind("case_review_submitted") + of_kind("case_review_skipped")
+        if not diagnoses:
+            return (play["status"] == "active" and play["submission"] is None and play["debrief"] is None
+                    and play["review"] is None and not reviews)
+        if len(diagnoses) != 1 or play["status"] != "encounter_complete":
+            return False
+        submission = play["submission"]
+        diagnosis = diagnoses[0]
+        if (diagnosis["subject_id"] != play["playthrough_id"]
+                or diagnosis["clinical_time_ms"] != submission["submitted_at_ms"]
+                or submission["evidence_cutoff_ms"] != submission["submitted_at_ms"]
+                or diagnosis["payload"] != {"evidence_cutoff_ms": submission["evidence_cutoff_ms"],
+                                            "event_sequence_cutoff": submission["event_sequence_cutoff"]}):
+            return False
+        if not reviews:
+            if play["review"] != {"status": "prompted"}:
+                return False
+        elif (len(reviews) != 1 or reviews[0]["subject_id"] != play["playthrough_id"]
+              or reviews[0]["payload"] != play["review"]):
+            return False
+        accessible = {
+            item_id: {"acquisition_id": order["acquisition_id"],
+                      "input_hash": order["result"].get("provenance", {}).get("input_hash"),
+                      "released_at_ms": order["result"].get("released_at_ms"),
+                      "result": dict(order["result"]),
+                      "versions": {name: order[name] for name in
+                                   ("investigation_version", "adapter_version", "validation_policy_version")}}
+            for item_id, order in play["orders"].items()
+            if order["status"] == "released" and order["result"].get("released_at_ms", submission["submitted_at_ms"] + 1)
+            <= submission["submitted_at_ms"]
+        }
+        expected_evidence = {item_id: {key: value for key, value in evidence.items() if key != "result"}
+                             for item_id, evidence in accessible.items()}
+        return (submission["accessible_evidence"] == expected_evidence
+                and submission["artifact_views"] == play["artifact_views"]
+                and submission["interpretation_aids"] == play["interpretation_aids"]
+                and play["debrief"] == self._build_debrief(play, case, submission, accessible))
+
+    def _continuation_available(self, play: Mapping[str, Any], connection, expected_play_id: str) -> bool:
+        try:
+            if play["playthrough_id"] != expected_play_id:
+                return False
+            if (type(play["revision"]) is not int or play["revision"] < 0
+                    or type(play["elapsed_ms"]) is not int or play["elapsed_ms"] < 0
+                    or play["status"] not in {"active", "encounter_complete"}):
+                return False
+            if play["status"] == "active":
+                if any(play[key] is not None for key in ("submission", "debrief", "review")):
+                    return False
+            elif (not isinstance(play["submission"], dict) or not isinstance(play["debrief"], dict)
+                  or not isinstance(play["review"], dict)
+                  or play["review"].get("status") not in {"prompted", "submitted", "skipped"}):
+                return False
+            continuation = play["continuation"]
+            version = continuation["schema_version"]
+            if type(version) is not int or version not in (1, 2):
+                return False
+            basis = self._continuation_basis_v1(play) if version == 1 else self._continuation_basis(play)
+            if continuation != {**basis, "integrity_sha256": _sha256(basis)}:
+                return False
+            return version == 2 or self._legacy_continuation_valid(play, connection)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return False
 
     @staticmethod
     def _schedule(
@@ -1667,8 +1802,11 @@ class SQLiteAuthority:
             state = self._load_state(connection)
             candidate = state["plays"].get(playthrough_id)
             monitor = None
-            if candidate and "physiology" in candidate and actor.role == "learner" and actor.actor_id == candidate["owner_id"]:
-                valid = self._continuation_available(candidate) and self._checkpoint(connection,candidate) is not None
+            continuation_valid = (candidate is not None and actor.role == "learner"
+                                  and actor.actor_id == candidate.get("owner_id")
+                                  and self._continuation_available(candidate, connection, playthrough_id))
+            if candidate and "physiology" in candidate and actor.role == "learner" and actor.actor_id == candidate.get("owner_id"):
+                valid = continuation_valid and self._checkpoint(connection,candidate) is not None
                 if candidate["status"] != "active":
                     continuation_status = "closed"
                 else:
@@ -1696,6 +1834,13 @@ class SQLiteAuthority:
             return Projection(playthrough_id, 0, 0, "not_found")
         if actor.role != "learner" or actor.actor_id != play["owner_id"]:
             return Projection(playthrough_id, 0, 0, "forbidden")
+        if not continuation_valid:
+            revision = play.get("revision") if type(play.get("revision")) is int else 0
+            elapsed = play.get("elapsed_ms") if type(play.get("elapsed_ms")) is int else 0
+            return Projection(playthrough_id, revision, elapsed, "restore_blocked", {
+                "continuation_status": "restore_blocked",
+                **({"monitor": monitor} if monitor is not None else {}),
+            })
         public_orders: dict[str, dict[str, Any]] = {}
         released_results: dict[str, Any] = {}
         for item_id, order in play["orders"].items():
@@ -1748,11 +1893,11 @@ class SQLiteAuthority:
             return "forbidden", None
         if "platform" not in play:
             return "unavailable", None
-        if self.provider_dispatch is None or not self._continuation_available(play):
+        if self.provider_dispatch is None or not self._continuation_available(play, connection, playthrough_id):
             return "restore_blocked", None
         try:
             self.provider_dispatch.restore(play["platform"], playthrough_id, play["revision"], play["elapsed_ms"])
-        except (ValueError, KeyError, TypeError):
+        except Exception:
             return "restore_blocked", None
         return "available", play
 
@@ -1782,20 +1927,24 @@ class SQLiteAuthority:
                         return ArtifactAccess("corrupt_artifact")
             return ArtifactAccess("unavailable")
 
-    def read_artifact(self, actor: Actor, playthrough_id: str, artifact_id: str) -> ArtifactAccess:
+    def _validated_artifact_order_access(self, actor, playthrough_id, artifact_id):
         with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
             state = self._load_state(connection)
-        play = state["plays"].get(playthrough_id)
-        status, order = self._artifact_order_access(actor, play, artifact_id)
+            play = state["plays"].get(playthrough_id)
+            status, order = self._artifact_order_access(actor, play, artifact_id)
+            if status == "available" and not self._continuation_available(play, connection, playthrough_id):
+                return "restore_blocked", None
+            return status, order
+
+    def read_artifact(self, actor: Actor, playthrough_id: str, artifact_id: str) -> ArtifactAccess:
+        status, order = self._validated_artifact_order_access(actor, playthrough_id, artifact_id)
         if status != "available":
             return ArtifactAccess(status)
         return ArtifactAccess("available", dict(order["result"]))
 
     def artifact_metadata(self, actor: Actor, playthrough_id: str, artifact_id: str) -> ArtifactAccess:
-        with closing(self._connect()) as connection:
-            state = self._load_state(connection)
-        play = state["plays"].get(playthrough_id)
-        status, order = self._artifact_order_access(actor, play, artifact_id)
+        status, order = self._validated_artifact_order_access(actor, playthrough_id, artifact_id)
         if status != "available":
             return ArtifactAccess(status)
         result = order["result"]
@@ -1821,10 +1970,7 @@ class SQLiteAuthority:
         artifact_id: str,
         asset_id: str = "primary",
     ) -> ArtifactAccess:
-        with closing(self._connect()) as connection:
-            state = self._load_state(connection)
-        play = state["plays"].get(playthrough_id)
-        status, order = self._artifact_order_access(actor, play, artifact_id)
+        status, order = self._validated_artifact_order_access(actor, playthrough_id, artifact_id)
         if status != "available":
             return ArtifactAccess(status)
         result = order["result"]

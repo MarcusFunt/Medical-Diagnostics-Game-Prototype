@@ -177,6 +177,9 @@ def handle(request):
 
 
 def main():
+    # The JSON-lines protocol is UTF-8 even when Windows selects a legacy code page.
+    sys.stdin.reconfigure(encoding="utf-8", errors="strict")
+    sys.stdout.reconfigure(encoding="utf-8", errors="strict")
     request = sys.stdin.readline()
     try:
         if not request or len(request) > 65536:

@@ -168,7 +168,17 @@ class EngineeringDispatcher:
 
     def acquire(self, state, definition, encounter_id, revision, order_id):
         request = make_acquisition_request(state, definition, encounter_id, revision, order_id=order_id)
-        result, artifacts = self.provider.acquire_bundle(state, definition, request)
+        try:
+            result, artifacts = self.provider.acquire_bundle(state, definition, request)
+        except Exception:
+            # Convert provider execution failures into a bound, terminal result.
+            # Validation below still rejects malformed or mismatched returned data.
+            result = {"schema_version": 1, **{key: request[key] for key in
+                      ("provider_id", "provider_version", "acquisition_id", "encounter_id",
+                       "source_revision", "source_time_ms")},
+                      "status": "processing_failed", "observations": [], "artifact_ids": [],
+                      "warnings": ["Provider execution failed"]}
+            artifacts = {}
         validate_provider_result(result, request, self.manifest, definition,
                                  {key: pair[0] for key, pair in artifacts.items()})
         for manifest, data in artifacts.values():

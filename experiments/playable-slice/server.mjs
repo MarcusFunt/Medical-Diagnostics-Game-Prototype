@@ -213,12 +213,14 @@ async function luna(purpose, context) {
 async function python(request) {
   return new Promise((resolve, reject) => {
     const p=spawn(process.env.PYTHON || "python", [join(HERE,"backend.py")],
-      {cwd:HERE,env:{...process.env,GAME_DB_PATH:DB_PATH},stdio:["pipe","pipe","pipe"],windowsHide:true});
+      {cwd:HERE,env:{...process.env,GAME_DB_PATH:DB_PATH,PYTHONIOENCODING:"utf-8",PYTHONUTF8:"1"},stdio:["pipe","pipe","pipe"],windowsHide:true});
     let buffer="", err="", finished=false;
     const timeout=setTimeout(()=>{p.kill();reject(new Error("backend_timeout"));},130000);
-    p.stderr.on("data",v=>{err+=v.toString().slice(0,1000);});
+    p.stderr.setEncoding("utf8");
+    p.stdout.setEncoding("utf8");
+    p.stderr.on("data",v=>{err+=v.slice(0,1000);});
     p.stdout.on("data",data=>{
-      buffer+=data.toString("utf8");
+      buffer+=data;
       let n;
       while ((n=buffer.indexOf("\n"))>=0) {
         const line=buffer.slice(0,n);buffer=buffer.slice(n+1);
@@ -243,9 +245,10 @@ function queuedPython(req) {
   serial=result.catch(()=>{});
   return result;
 }
-async function readBody(req) {
+export async function readBody(req) {
   let raw="";
-  for await(const b of req) {raw+=b.toString("utf8");if(raw.length>CODE_MAX)invalid("body_too_large");}
+  req.setEncoding("utf8");
+  for await(const b of req) {raw+=b;if(raw.length>CODE_MAX)invalid("body_too_large");}
   try {return JSON.parse(raw || "{}");}catch {invalid("invalid_json");}
 }
 function reply(res,status,data,headers={}) {
@@ -276,6 +279,22 @@ async function handle(req,res) {
     catch {return reply(res,404,{error:"pme_unavailable"});}
     if(createHash("sha256").update(artifact).digest("hex")!==PME_SHA)return reply(res,503,{error:"pme_integrity_failed"});
     return html(res,artifact,"text/javascript; charset=utf-8");
+  }
+  // The React workspace is opt-in. The existing player remains at the root.
+  if (req.method==="GET" && u.pathname==="/workspace") {
+    res.writeHead(302,{Location:"/workspace/","Cache-Control":"no-store"});res.end();return;
+  }
+  if (req.method==="GET" && (u.pathname==="/workspace/" ||
+      /^\/workspace\/assets\/[A-Za-z0-9._-]+\.(?:js|css)$/.test(u.pathname) ||
+      u.pathname==="/workspace/workspace-third-party-notices.txt")) {
+    const file=u.pathname==="/workspace/"?"workspace.html":u.pathname.slice("/workspace/".length);
+    const mime=file.endsWith(".js")?"text/javascript; charset=utf-8":
+      file.endsWith(".css")?"text/css; charset=utf-8":
+      file.endsWith(".txt")?"text/plain; charset=utf-8":"text/html; charset=utf-8";
+    let content;
+    try {content=await readFile(join(HERE,"..","platform-shell-spike","dist",file));}
+    catch {return reply(res,503,{error:"workspace_build_unavailable"});}
+    return html(res,content,mime);
   }
   if (req.method==="GET" && ["/","/app.js","/ui-model.mjs","/monitor.mjs","/pending-request.mjs","/app.css"].includes(u.pathname)) {
     const f=u.pathname==="/"?"index.html":u.pathname.slice(1);

@@ -1,0 +1,169 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { WorkspaceClient } from "./client.mjs";
+import { PENDING_KEY } from "../../playable-slice/pending-request.mjs";
+
+const db = "a".repeat(32);
+const uuid = "4f28e33d-67ae-4ed8-a3ce-3211b0ea5152";
+function storage() {
+  const values = new Map();
+  return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key) };
+}
+function fixture() {
+  let projection = null, loseResponse = false, databaseId = db;
+  const requests = [], receipts = new Map();
+  async function fetcher(path, options) {
+    let data;
+    if (path.startsWith("/api/bootstrap")) {
+      const selected = new URL(path, "http://localhost").searchParams.get("play");
+      data = { status: "ok", database_id: databaseId, csrf: "local",
+        catalog: { data: { playable_case_ids: ["Fixture-A"] } },
+        sessions: projection ? [{ playthrough_id: "play-1", case_id: "Fixture-A", status: "active", elapsed_ms: 0 }] : [],
+        projection: selected === projection?.target_id ? projection : null };
+    } else {
+      const body = JSON.parse(options.body);
+      requests.push({ path, body });
+      if (receipts.has(body.command_id)) data = receipts.get(body.command_id);
+      else if (path === "/api/start") {
+        projection = { target_id: "play-1", revision: 0, elapsed_ms: 0, status: "active",
+          data: { case_id: "Fixture-A", orders: {}, released_results: {} } };
+        data = { status: "committed", playthrough_id: "play-1", projection };
+        receipts.set(body.command_id, data);
+      } else {
+        projection = { ...projection, revision: projection.revision + 1 };
+        data = { receipt: { status: "committed" }, projection };
+        receipts.set(body.command_id, data);
+      }
+      if (loseResponse) { loseResponse = false; throw Error("connection lost"); }
+    }
+    return { ok: true, json: async () => structuredClone(data) };
+  }
+  return { fetcher, requests, loseNext: () => { loseResponse = true; }, changeDatabase: () => { databaseId = "b".repeat(32); } };
+}
+const make = (server, store, id = uuid) => new WorkspaceClient({ fetcher: server.fetcher, storage: store, uuid: () => id });
+
+test("lost response survives reload and retries the same command identity", async () => {
+  const server = fixture(), store = storage();
+  const first = make(server, store);
+  await first.initialize();
+  assert.equal(await first.start("Fixture-A"), true);
+  const secondId = "e91d6ad1-90c4-48b6-9cc3-a1f130da0351";
+  const second = make(server, store, secondId);
+  await second.initialize("play-1");
+  server.loseNext();
+  assert.equal(await second.command("wait", { duration_ms: 1000 }), false);
+  assert.equal(second.getSnapshot().pending, true);
+  assert.ok(store.getItem(PENDING_KEY));
+  assert.equal(await second.command("wait", { duration_ms: 5000 }), false);
+  const restored = make(server, store);
+  await restored.initialize();
+  assert.equal(restored.getSnapshot().projection.revision, 1);
+  assert.equal(await restored.retry(), true);
+  assert.deepEqual(server.requests[1], server.requests[2]);
+  assert.equal(restored.getSnapshot().projection.revision, 1);
+  assert.equal(store.getItem(PENDING_KEY), null);
+});
+
+test("a request for a replaced database cannot be sent", async () => {
+  const server = fixture(), store = storage(), client = make(server, store);
+  await client.initialize();
+  server.loseNext();
+  await client.start("Fixture-A");
+  server.changeDatabase();
+  const restored = make(server, store);
+  await restored.initialize();
+  assert.equal(restored.getSnapshot().issue, "different_database");
+  assert.equal(await restored.retry(), false);
+  assert.equal(server.requests.length, 1);
+  restored.discard();
+  assert.equal(store.getItem(PENDING_KEY), null);
+});
+
+test("unreadable and unavailable storage block mutations", async () => {
+  const server = fixture(), store = storage();
+  store.setItem(PENDING_KEY, "{");
+  const client = make(server, store);
+  await client.initialize();
+  assert.equal(client.getSnapshot().issue, "unreadable");
+  assert.equal(await client.start("Fixture-A"), false);
+  client.discard();
+  assert.equal(client.canAct(), true);
+  const blocked = make(server, { ...store, setItem() { throw Error("quota"); } });
+  await blocked.initialize();
+  assert.equal(await blocked.start("Fixture-A"), false);
+  assert.equal(blocked.getSnapshot().issue, "storage_unavailable");
+  assert.equal(server.requests.length, 0);
+});
+
+test("selecting a missing encounter never selects another one", async () => {
+  const server = fixture(), store = storage(), client = make(server, store);
+  await client.initialize();
+  await client.start("Fixture-A");
+  await client.select("unknown");
+  assert.equal(client.getSnapshot().projection, null);
+  assert.match(client.getSnapshot().message, /not found/);
+});
+
+test("a definitive missing encounter clears the pending request and refreshes the list", async () => {
+  const server = fixture(), store = storage();
+  let missing = false;
+  const fetcher = async (path, options) => {
+    if (path === "/api/action") {
+      missing = true;
+      return { ok: true, json: async () => ({ status: "not_found" }) };
+    }
+    const response = await server.fetcher(path, options);
+    if (!missing || !path.startsWith("/api/bootstrap")) return response;
+    const data = await response.json();
+    return { ok: true, json: async () => ({ ...data, projection: null, sessions: [] }) };
+  };
+  const client = new WorkspaceClient({ fetcher, storage: store, uuid: () => uuid });
+  await client.initialize();
+  await client.start("Fixture-A");
+  assert.equal(await client.command("wait", { duration_ms: 1000 }), false);
+  assert.equal(client.getSnapshot().pending, false);
+  assert.equal(client.getSnapshot().projection, null);
+  assert.deepEqual(client.getSnapshot().sessions, []);
+  assert.equal(store.getItem(PENDING_KEY), null);
+  assert.match(client.getSnapshot().message, /not_found/);
+  assert.equal(client.canAct(), true);
+});
+
+test("an ambiguous server response retains the same pending request", async () => {
+  const server = fixture(), store = storage();
+  const fetcher = async (path, options) => path === "/api/action"
+    ? { ok: true, json: async () => ({ status: "internal_error" }) }
+    : server.fetcher(path, options);
+  const client = new WorkspaceClient({ fetcher, storage: store, uuid: () => uuid });
+  await client.initialize();
+  await client.start("Fixture-A");
+  await client.command("wait", { duration_ms: 1000 });
+  const pending = store.getItem(PENDING_KEY);
+  assert.ok(pending);
+  assert.equal(await client.retry(), false);
+  assert.equal(store.getItem(PENDING_KEY), pending);
+  assert.equal(client.getSnapshot().pending, true);
+});
+
+test("a blocked encounter cannot send commands and still permits navigation", async () => {
+  const server = fixture(), store = storage();
+  let blocked = false;
+  const fetcher = async (path, options) => {
+    const response = await server.fetcher(path, options);
+    if (!blocked || !path.startsWith("/api/bootstrap")) return response;
+    const state = await response.json();
+    return { ok: true, json: async () => ({ ...state, projection: state.projection &&
+      { ...state.projection, status: "restore_blocked", data: { continuation_status: "restore_blocked" } } }) };
+  };
+  const client = new WorkspaceClient({ fetcher, storage: store, uuid: () => uuid });
+  await client.initialize();
+  await client.start("Fixture-A");
+  blocked = true;
+  await client.select("play-1");
+  const count = server.requests.length;
+  assert.equal(await client.command("wait", { duration_ms: 1000 }), false);
+  assert.equal(server.requests.length, count);
+  assert.equal(client.canAct(), true);
+  assert.equal(store.getItem(PENDING_KEY), null);
+});

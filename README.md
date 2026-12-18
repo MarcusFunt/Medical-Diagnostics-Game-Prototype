@@ -64,6 +64,13 @@ Use -BrowserTests with test to include the locally installed Playwright suites.
 A clean-machine native rebuild is not yet certified. See
 [dependency recovery and build notes](tools/pulse/README.md).
 
+## Clinical workspace preview
+
+An opt-in React workspace connects to the existing local player API at
+[http://127.0.0.1:8787/workspace/](http://127.0.0.1:8787/workspace/).
+Build and test it using the [workspace guide](experiments/platform-shell-spike/workspace/README.md).
+The default player remains at the root URL.
+
 ## Development baseline
 
 The reconciliation branch preserves the full former local application history,
