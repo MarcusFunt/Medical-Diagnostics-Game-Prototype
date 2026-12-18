@@ -242,9 +242,14 @@ export async function validateProviderResult(result, request, manifest, definiti
   } else {
     if (result.observations.length || !artifacts || Object.keys(artifacts).length !== result.artifact_ids.length ||
         result.artifact_ids.some(id => !Object.hasOwn(artifacts,id))) throw Error("artifact manifests required");
+    let sampleCount = 0;
     for (const [id,a] of Object.entries(artifacts)) {
       requireValid("ArtifactManifest",a);
-      if (a.format === "f32le" && id !== await waveformArtifactId(a)) throw Error("waveform identity mismatch");
+      if (a.format === "f32le") {
+        if (id !== await waveformArtifactId(a)) throw Error("waveform identity mismatch");
+        sampleCount += a.shape[0] * a.shape[1];
+        if (sampleCount > manifest.resource_limits.max_samples) throw Error("waveform sample limit exceeded");
+      }
       if (a.artifact_id !== id || a.visibility !== "private" || a.released_at_ms !== null ||
           ["acquisition_id","encounter_id","source_revision"].some(k => a[k] !== request[k]) ||
           a.acquired_at_ms !== request.source_time_ms) throw Error("artifact binding mismatch");

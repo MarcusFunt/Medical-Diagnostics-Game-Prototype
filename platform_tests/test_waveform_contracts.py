@@ -35,6 +35,9 @@ class WaveformContractTests(unittest.TestCase):
         definition = {**fixture["definition"], "result_schema": "ArtifactManifest"}
         args = (result, fixture["request"], fixture["manifest"], definition)
         validate_provider_result(*args, {artifact["artifact_id"]: artifact})
+        limited = {**fixture["manifest"], "resource_limits": {**fixture["manifest"]["resource_limits"], "max_samples": 1}}
+        with self.assertRaises(ValueError):
+            validate_provider_result(result, fixture["request"], limited, definition, {artifact["artifact_id"]: artifact})
         artifact["channels"][0]["scale"] = 2
         with self.assertRaises(ValueError):
             validate_provider_result(*args, {artifact["artifact_id"]: artifact})

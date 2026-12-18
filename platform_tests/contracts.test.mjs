@@ -59,6 +59,8 @@ test("waveform result binds calibration to the artifact identity", async () => {
   const investigation = {...definition, result_schema:"ArtifactManifest"};
   const artifacts = {[artifact.artifact_id]:artifact};
   await validateProviderResult(waveform, request, manifest, investigation, artifacts);
+  const limited = {...manifest, resource_limits:{...manifest.resource_limits, max_samples:1}};
+  await assert.rejects(validateProviderResult(waveform, request, limited, investigation, artifacts));
   artifact.channels[0].scale = 2;
   await assert.rejects(validateProviderResult(waveform, request, manifest, investigation, artifacts));
 });

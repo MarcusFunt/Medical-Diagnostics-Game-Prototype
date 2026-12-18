@@ -117,10 +117,15 @@ def validate_provider_result(result, request, manifest, definition, artifacts=No
         if result["observations"] or artifacts is None or set(artifacts) != set(result["artifact_ids"]):
             raise ValueError("artifact manifests required")
         actual = {}
+        sample_count = 0
         for aid, artifact in artifacts.items():
             require_valid("ArtifactManifest", artifact)
-            if artifact["format"] == "f32le" and aid != waveform_artifact_id(artifact):
-                raise ValueError("waveform identity does not match metadata")
+            if artifact["format"] == "f32le":
+                if aid != waveform_artifact_id(artifact):
+                    raise ValueError("waveform identity does not match metadata")
+                sample_count += artifact["shape"][0] * artifact["shape"][1]
+                if sample_count > manifest["resource_limits"]["max_samples"]:
+                    raise ValueError("waveform sample limit exceeded")
             if (artifact["artifact_id"] != aid or artifact["visibility"] != "private" or artifact["released_at_ms"] is not None
                     or any(artifact[k] != request[k] for k in ("acquisition_id", "encounter_id", "source_revision"))
                     or artifact["acquired_at_ms"] != request["source_time_ms"]):
