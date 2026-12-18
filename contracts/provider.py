@@ -43,12 +43,21 @@ def acquisition_id(fields):
     return "acq-" + canonical_sha256(data)
 
 
-def make_acquisition_request(state, definition, encounter_id, source_revision):
+def waveform_artifact_id(manifest):
+    """Bind the byte checksum to the immutable waveform interpretation."""
+    fields = ("encounter_id", "acquisition_id", "source_revision", "modality", "format", "byte_length",
+              "sha256", "shape", "channels", "sampling", "acquired_at_ms", "provenance_id")
+    return "art-" + canonical_sha256({key: manifest[key] for key in fields})
+
+
+def make_acquisition_request(state, definition, encounter_id, source_revision, order_id=None):
     fields = {"schema_version": 1, "encounter_id": encounter_id, "source_revision": source_revision,
               "source_time_ms": state.time_ms, "profile_id": state.profile_id,
               "profile_version": state.profile_version, "seed": state.seed,
               "investigation_id": definition["investigation_id"], "investigation_version": definition["version"],
               "provider_id": state.provider_id, "provider_version": state.provider_version}
+    if order_id is not None:
+        fields["order_id"] = order_id
     return {**fields, "acquisition_id": acquisition_id(fields)}
 
 
@@ -86,6 +95,8 @@ def validate_provider_result(result, request, manifest, definition, artifacts=No
         if result[key] != request[key]:
             raise ValueError("provider result binding mismatch: " + key)
     if result["status"] != "available":
+        if artifacts:
+            raise ValueError("failed result has artifacts")
         return result
     expected = {r["code"]: r["unit"] for r in definition["requirements"] if r["provider_id"] == request["provider_id"]}
     outputs = {o["code"]: o["unit"] for o in manifest["outputs"]}
@@ -106,8 +117,15 @@ def validate_provider_result(result, request, manifest, definition, artifacts=No
         if result["observations"] or artifacts is None or set(artifacts) != set(result["artifact_ids"]):
             raise ValueError("artifact manifests required")
         actual = {}
+        sample_count = 0
         for aid, artifact in artifacts.items():
             require_valid("ArtifactManifest", artifact)
+            if artifact["format"] == "f32le":
+                if aid != waveform_artifact_id(artifact):
+                    raise ValueError("waveform identity does not match metadata")
+                sample_count += artifact["shape"][0] * artifact["shape"][1]
+                if sample_count > manifest["resource_limits"]["max_samples"]:
+                    raise ValueError("waveform sample limit exceeded")
             if (artifact["artifact_id"] != aid or artifact["visibility"] != "private" or artifact["released_at_ms"] is not None
                     or any(artifact[k] != request[k] for k in ("acquisition_id", "encounter_id", "source_revision"))
                     or artifact["acquired_at_ms"] != request["source_time_ms"]):

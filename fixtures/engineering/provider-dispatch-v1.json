@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "schema_version": 1,
+      "profile_id": "engineering-waveform",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 35,
+        "sex": "unspecified"
+      },
+      "initial_parameters": [
+        {
+          "code": "wave-a",
+          "unit": "mV",
+          "value": 1
+        },
+        {
+          "code": "wave-b",
+          "unit": "mV",
+          "value": 0.6
+        }
+      ],
+      "context": "Synthetic engineering waveform profile",
+      "provenance_id": "prov-waveform-fixture",
+      "allowed_capabilities": [
+        "engineering-wave"
+      ]
+    }
+  ],
+  "providers": [
+    {
+      "schema_version": 1,
+      "provider_id": "engineering-wave",
+      "provider_version": "1",
+      "pin": "engineering-wave-1",
+      "domain": "waveform",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "wave-a",
+          "unit": "mV",
+          "min": 0,
+          "max": 10,
+          "mutable": false
+        },
+        {
+          "code": "wave-b",
+          "unit": "mV",
+          "min": 0,
+          "max": 10,
+          "mutable": false
+        }
+      ],
+      "outputs": [
+        {
+          "code": "wave-a",
+          "unit": "mV"
+        },
+        {
+          "code": "wave-b",
+          "unit": "mV"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 10000
+      },
+      "validation_scope": "Deterministic synthetic waveform for engineering tests only"
+    }
+  ],
+  "investigations": [
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_waveform",
+      "version": "1",
+      "label": "engineering_waveform",
+      "specimen": "",
+      "method": "Engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-wave",
+          "code": "wave-a",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-wave",
+          "code": "wave-b",
+          "unit": "mV"
+        }
+      ],
+      "collection_delay_ms": 1000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "processing_failed"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_snapshot",
+      "version": "1",
+      "label": "engineering_snapshot",
+      "specimen": "",
+      "method": "Engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-wave",
+          "code": "wave-a",
+          "unit": "mV"
+        }
+      ],
+      "collection_delay_ms": 1000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "Observation",
+      "failure_disposition": "processing_failed"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_manual_waveform",
+      "version": "1",
+      "label": "Manual engineering waveform",
+      "specimen": "",
+      "method": "Engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-wave",
+          "code": "wave-a",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-wave",
+          "code": "wave-b",
+          "unit": "mV"
+        }
+      ],
+      "collection_delay_ms": 1000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "manual",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "processing_failed"
+    }
+  ],
+  "configurations": [
+    {
+      "schema_version": 1,
+      "configuration_id": "waveform-1",
+      "profile_id": "engineering-waveform",
+      "profile_version": "1",
+      "providers": [
+        {
+          "provider_id": "engineering-wave",
+          "provider_version": "1"
+        }
+      ],
+      "owners": [
+        {
+          "provider_id": "engineering-wave",
+          "code": "wave-a",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-wave",
+          "code": "wave-b",
+          "unit": "mV"
+        }
+      ]
+    }
+  ],
+  "provenance": [
+    {
+      "schema_version": 1,
+      "provenance_id": "prov-waveform-fixture",
+      "source_kind": "simulated",
+      "model_id": "engineering-wave",
+      "model_version": "1",
+      "input_ids": [],
+      "seed": 7,
+      "source_reference": "Internal deterministic engineering fixture",
+      "transforms": [],
+      "rights": "internal_derived",
+      "validation_status": "engineering_verified"
+    }
+  ]
+}

@@ -1,0 +1,626 @@
+{
+  "cases": [
+    {
+      "kind": "PublicArtifact",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 2,
+          "start_ms": 0,
+          "duration_ms": 1000
+        },
+        "byte_length": 8,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "kind": "PublicArtifact",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 2,
+          "start_ms": 0,
+          "duration_ms": 1000
+        },
+        "byte_length": 4,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": false
+    },
+    {
+      "kind": "PublicArtifact",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 1,
+          "start_ms": 0,
+          "duration_ms": 1000
+        },
+        "byte_length": 8,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": false
+    },
+    {
+      "kind": "PublicArtifact",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 2,
+          "start_ms": 0,
+          "duration_ms": 1000
+        },
+        "byte_length": 8,
+        "sha256": null
+      },
+      "valid": false
+    },
+    {
+      "kind": "PublicArtifact",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "byte_length": 8,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": false
+    },
+    {
+      "kind": "PublicProjection",
+      "value": {
+        "schema_version": 1,
+        "encounter_id": "enc-1",
+        "revision": 2,
+        "time_ms": 1000,
+        "status": "active",
+        "observations": [],
+        "artifacts": [
+          {
+            "artifact_id": "art-1",
+            "modality": "waveform",
+            "format": "f32le",
+            "shape": [
+              2,
+              1
+            ],
+            "channels": [
+              {
+                "code": "wave-a",
+                "label": "Wave A",
+                "unit": "mV",
+                "scale": 1,
+                "offset": 0
+              }
+            ],
+            "sampling": {
+              "sample_rate_hz": 2,
+              "start_ms": 0,
+              "duration_ms": 1000
+            },
+            "byte_length": 8,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "orders": [
+          {
+            "order_id": "one",
+            "investigation_id": "wave",
+            "status": "released",
+            "ordered_at_ms": 0
+          }
+        ],
+        "allowed_actions": []
+      },
+      "valid": true
+    },
+    {
+      "kind": "PublicProjection",
+      "value": {
+        "schema_version": 1,
+        "encounter_id": "enc-1",
+        "revision": 2,
+        "time_ms": 1000,
+        "status": "active",
+        "observations": [],
+        "artifacts": [
+          {
+            "artifact_id": "art-1",
+            "modality": "waveform",
+            "format": "f32le",
+            "shape": [
+              2,
+              1
+            ],
+            "channels": [
+              {
+                "code": "wave-a",
+                "label": "Wave A",
+                "unit": "mV",
+                "scale": 1,
+                "offset": 0
+              }
+            ],
+            "sampling": {
+              "sample_rate_hz": 2,
+              "start_ms": 0,
+              "duration_ms": 1000
+            },
+            "byte_length": 8,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "orders": [
+          {
+            "order_id": "one",
+            "investigation_id": "wave",
+            "status": "released",
+            "ordered_at_ms": 0
+          },
+          {
+            "order_id": "one",
+            "investigation_id": "wave",
+            "status": "released",
+            "ordered_at_ms": 0
+          }
+        ],
+        "allowed_actions": []
+      },
+      "valid": false
+    },
+    {
+      "kind": "PublicProjection",
+      "value": {
+        "schema_version": 1,
+        "encounter_id": "enc-1",
+        "revision": 2,
+        "time_ms": 1000,
+        "status": "active",
+        "observations": [],
+        "artifacts": [
+          {
+            "artifact_id": "art-1",
+            "modality": "waveform",
+            "format": "f32le",
+            "shape": [
+              2,
+              1
+            ],
+            "channels": [
+              {
+                "code": "wave-a",
+                "label": "Wave A",
+                "unit": "mV",
+                "scale": 1,
+                "offset": 0
+              }
+            ],
+            "sampling": {
+              "sample_rate_hz": 2,
+              "start_ms": 0,
+              "duration_ms": 1000
+            },
+            "byte_length": 4,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "orders": [
+          {
+            "order_id": "one",
+            "investigation_id": "wave",
+            "status": "released",
+            "ordered_at_ms": 0
+          }
+        ],
+        "allowed_actions": []
+      },
+      "valid": false
+    },
+    {
+      "kind": "ArtifactManifest",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 2,
+          "start_ms": 0,
+          "duration_ms": 1000
+        },
+        "byte_length": 8,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schema_version": 1,
+        "encounter_id": "enc-1",
+        "acquisition_id": "acq-1",
+        "source_revision": 2,
+        "acquired_at_ms": 1000,
+        "released_at_ms": null,
+        "provenance_id": "prov-1",
+        "visibility": "private"
+      },
+      "valid": true
+    },
+    {
+      "kind": "PublicArtifact",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 1,
+            "offset": 0
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "kind": "PublicArtifact",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 0,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 2,
+          "start_ms": 0,
+          "duration_ms": 1000
+        },
+        "byte_length": 8,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": false
+    },
+    {
+      "kind": "ArtifactManifest",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 0,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 2,
+          "start_ms": 0,
+          "duration_ms": 1000
+        },
+        "byte_length": 8,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schema_version": 1,
+        "encounter_id": "enc-1",
+        "acquisition_id": "acq-1",
+        "source_revision": 2,
+        "acquired_at_ms": 1000,
+        "released_at_ms": null,
+        "provenance_id": "prov-1",
+        "visibility": "private"
+      },
+      "valid": false
+    },
+    {
+      "kind": "ArtifactManifest",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 1,
+          "start_ms": 0,
+          "duration_ms": 1000
+        },
+        "byte_length": 8,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schema_version": 1,
+        "encounter_id": "enc-1",
+        "acquisition_id": "acq-1",
+        "source_revision": 2,
+        "acquired_at_ms": 1000,
+        "released_at_ms": null,
+        "provenance_id": "prov-1",
+        "visibility": "private"
+      },
+      "valid": false
+    },
+    {
+      "kind": "ArtifactManifest",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 2,
+          "start_ms": 1,
+          "duration_ms": 1000
+        },
+        "byte_length": 8,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schema_version": 1,
+        "encounter_id": "enc-1",
+        "acquisition_id": "acq-1",
+        "source_revision": 2,
+        "acquired_at_ms": 1000,
+        "released_at_ms": null,
+        "provenance_id": "prov-1",
+        "visibility": "private"
+      },
+      "valid": false
+    },
+    {
+      "kind": "ArtifactManifest",
+      "value": {
+        "artifact_id": "art-1",
+        "modality": "waveform",
+        "format": "f32le",
+        "shape": [
+          2,
+          1
+        ],
+        "channels": [
+          {
+            "code": "wave-a",
+            "label": "Wave A",
+            "unit": "mV",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 2,
+          "start_ms": 0,
+          "duration_ms": 1000
+        },
+        "byte_length": 8,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schema_version": 1,
+        "encounter_id": "enc-1",
+        "acquisition_id": "acq-1",
+        "source_revision": 2,
+        "acquired_at_ms": 1000,
+        "released_at_ms": 1000,
+        "provenance_id": "prov-1",
+        "visibility": "private"
+      },
+      "valid": false
+    },
+    {
+      "kind": "PublicProjection",
+      "value": {
+        "schema_version": 1,
+        "encounter_id": "enc-1",
+        "revision": 2,
+        "time_ms": 1000,
+        "status": "active",
+        "observations": [],
+        "artifacts": [
+          {
+            "artifact_id": "art-1",
+            "modality": "waveform",
+            "format": "f32le",
+            "shape": [
+              2,
+              1
+            ],
+            "channels": [
+              {
+                "code": "wave-a",
+                "label": "Wave A",
+                "unit": "mV",
+                "scale": 1,
+                "offset": 0
+              }
+            ],
+            "sampling": {
+              "sample_rate_hz": 2,
+              "start_ms": 1,
+              "duration_ms": 1000
+            },
+            "byte_length": 8,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "orders": [
+          {
+            "order_id": "one",
+            "investigation_id": "wave",
+            "status": "released",
+            "ordered_at_ms": 0
+          }
+        ],
+        "allowed_actions": []
+      },
+      "valid": false
+    }
+  ],
+  "request": {
+    "schema_version": 1,
+    "encounter_id": "enc-1",
+    "source_revision": 3,
+    "source_time_ms": 1200,
+    "profile_id": "engineering-rest",
+    "profile_version": "1",
+    "seed": 7,
+    "investigation_id": "vital_snapshot",
+    "investigation_version": "1",
+    "provider_id": "fixture-vitals",
+    "provider_version": "1",
+    "acquisition_id": "acq-614791fcabd7edae2c360503893b4ce922c68797b068d219b43d178958c4d7c5",
+    "order_id": "order-1"
+  },
+  "identity_vector": {
+    "schema_version": 1,
+    "encounter_id": "enc-1",
+    "acquisition_id": "acq-0e51b97e94e57e64b8ca8c00158e3d111da1f0fcdf592b5c6853a0256ebabcae",
+    "source_revision": 3,
+    "modality": "waveform",
+    "format": "f32le",
+    "byte_length": 8,
+    "sha256": "15579baaa55437dd53993e34118a14dd4b9ae8357e8eb764f5aead059fa110ad",
+    "shape": [
+      2,
+      1
+    ],
+    "channels": [
+      {
+        "code": "heart_rate",
+        "label": "Heart rate",
+        "unit": "1/min",
+        "scale": 1,
+        "offset": 0
+      }
+    ],
+    "sampling": {
+      "sample_rate_hz": 2,
+      "start_ms": 200,
+      "duration_ms": 1000
+    },
+    "acquired_at_ms": 1200,
+    "released_at_ms": null,
+    "provenance_id": "prov-fixture",
+    "visibility": "private",
+    "artifact_id": "art-9ab73ca04ff0a05c843925ebd13ef6c1ba9f9fd451474f55e4d82e2dee5e3e78"
+  }
+}

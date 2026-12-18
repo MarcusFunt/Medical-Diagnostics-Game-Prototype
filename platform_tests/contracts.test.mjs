@@ -40,3 +40,27 @@ test("acquisition identity and provider binding match the Python fixture", async
     profile_id:request.profile_id,profile_version:request.profile_version,seed:8,source_time_ms:request.source_time_ms};
   await assert.rejects(validateProviderResult(wrongCheckpoint,request,manifest,definition));
 });
+test("waveform public contracts and order-bound acquisition match Python", async () => {
+  const {cases, request} = read("waveform-contract-v1.json");
+  for (const c of cases) assert.equal(validate(c.kind, c.value).length === 0, c.valid);
+  assert.equal(await acquisitionId(request), request.acquisition_id);
+  assert.notEqual(await acquisitionId({...request, order_id:"order-2"}), request.acquisition_id);
+});
+test("failed provider results cannot carry artifact manifests", async () => {
+  const {request, result, manifest, definition} = read("acquisition-binding-v1.json");
+  const failed = {...result, status:"unavailable", observations:[], artifact_ids:[]};
+  delete failed.checkpoint;
+  await assert.rejects(validateProviderResult(failed, request, manifest, definition, {unexpected:{}}));
+});
+test("waveform result binds calibration to the artifact identity", async () => {
+  const {request, result, manifest, definition} = read("acquisition-binding-v1.json");
+  const artifact = read("waveform-contract-v1.json").identity_vector;
+  const waveform = {...result, observations:[], artifact_ids:[artifact.artifact_id]};
+  const investigation = {...definition, result_schema:"ArtifactManifest"};
+  const artifacts = {[artifact.artifact_id]:artifact};
+  await validateProviderResult(waveform, request, manifest, investigation, artifacts);
+  const limited = {...manifest, resource_limits:{...manifest.resource_limits, max_samples:1}};
+  await assert.rejects(validateProviderResult(waveform, request, limited, investigation, artifacts));
+  artifact.channels[0].scale = 2;
+  await assert.rejects(validateProviderResult(waveform, request, manifest, investigation, artifacts));
+});
