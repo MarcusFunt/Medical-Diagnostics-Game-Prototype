@@ -17,6 +17,16 @@ await page.addInitScript(()=>{
   }});
 });
 async function check(name,fn){try{await fn();results[name]='PASS';}catch(e){results[name]='FAIL: '+e.message;console.error(name,e.message);}await fs.writeFile(out+'/results.json',JSON.stringify({results,errors,violations},null,2));}
+async function committedMonitor(){
+  const play=new URL(page.url()).searchParams.get('play');
+  const response=await page.request.get(base+'/api/bootstrap?play='+encodeURIComponent(play||''));
+  const projection=(await response.json()).projection;
+  assert(projection?.data?.monitor,'committed monitor packet required');
+  const source=projection.data.monitor.source_time_ms;
+  await page.locator('#physiology-monitor[data-monitor-state="ready"][data-revision="'+projection.revision+
+    '"][data-source-ms="'+source+'"][aria-busy="false"]').waitFor({timeout:30000});
+  return page.evaluate(async()=> (await window.__testMonitor.snapshot()).tick);
+}
 try{
  await page.goto(base);
  await check('local_bundle_and_csp',async()=>{
@@ -57,7 +67,7 @@ try{
  });
  await check('idle_frozen',async()=>{
    const before=await page.locator('#monitor-status').innerText();
-   const tick=await page.evaluate(async()=> (await window.__testMonitor.snapshot()).tick);
+   const tick=await committedMonitor();
    await page.waitForTimeout(1500);
    assert.equal(await page.locator('#monitor-status').innerText(),before);
    assert.equal(await page.evaluate(async()=> (await window.__testMonitor.snapshot()).tick),tick);
@@ -67,7 +77,7 @@ try{
  await check('committed_wait_and_release',async()=>{
    await page.locator('#order-t').click();
    await page.waitForFunction(()=>document.querySelector('#orders').textContent.includes('T'));
-   const tick=await page.evaluate(async()=> (await window.__testMonitor.snapshot()).tick);
+   const tick=await committedMonitor();
    await page.locator('#wait-1').click();
    await page.locator('#physiology-monitor[data-source-ms="1000"][data-monitor-state="ready"]').waitFor({timeout:30000});
    assert.equal(await page.evaluate(async()=> (await window.__testMonitor.snapshot()).tick),tick+50);
@@ -75,6 +85,11 @@ try{
    await page.locator('#physiology-monitor[data-source-ms="9000"][data-monitor-state="ready"]').waitFor({timeout:30000});
    await page.getByRole('button',{name:/Inspect.*T/i}).click();
    await page.locator('#artifact').waitFor({state:'visible'});
+   await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Saved: open artifact') &&
+     document.querySelector('#physiology-monitor').getAttribute('aria-busy')==='false' &&
+     sessionStorage.getItem('medical-game.pending.v1')===null,{},{timeout:30000});
+   assert.match(await page.locator('#sessions .active small').innerText(),/9\.0 s/);
+   assert.match(await page.locator('#sessions .active button').getAttribute('aria-label'),/9\.0 s/);
    await page.screenshot({path:out+'/nine-seconds.png',fullPage:true});
  });
  await check('reload_and_switch',async()=>{

@@ -28,11 +28,17 @@ def digest(data):
 
 def finite_values(values):
     return isinstance(values, list) and len(values)==4 and all(
-        type(v) in (int,float) and math.isfinite(v) and 0 <= v <= 1000 for v in values)
+        type(v) in (int,float) and 0 <= v <= 1000 and math.isfinite(v) for v in values)
 
 def valid_checkpoint(meta, blob, play):
     try:
-        return (meta["profile"] == PROFILE and meta["engine_pin"] == PIN and
+        fields = {"schema","profile","engine_pin","adapter_version","format","playthrough_id","case_version_id",
+                  "revision","gate_time_ms","source_time_ms","step_ms","origin_ms","remainder_ms","values","state_sha256"}
+        integers = ("revision","gate_time_ms","source_time_ms","step_ms","origin_ms","remainder_ms")
+        return (isinstance(meta,dict) and set(meta)==fields and meta["schema"]=="pulse-continuation/1" and
+                all(type(meta[k]) is int and meta[k]>=0 for k in integers) and
+                type(play["revision"]) is int and type(play["elapsed_ms"]) is int and
+                meta["profile"] == PROFILE and meta["engine_pin"] == PIN and
                 meta["adapter_version"] == VERSION and meta["format"] == "protobuf-binary" and
                 meta["playthrough_id"] == play["playthrough_id"] and
                 meta["case_version_id"] == play["case_version_id"] and

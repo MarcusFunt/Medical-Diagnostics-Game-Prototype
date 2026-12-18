@@ -149,8 +149,9 @@ class NativeIntegration(unittest.TestCase):
             result=subprocess.run([sys.executable,str(backend)],input=json.dumps(req)+"\n",capture_output=True,text=True,env=env,timeout=60)
             self.assertEqual(result.returncode,0,result.stderr)
             return json.loads(result.stdout)["data"]
-        first=call({"op":"bootstrap","playthrough_id":"p"})["projection"]
-        result=call({"op":"command","playthrough_id":"p","kind":"wait","payload":{"duration_ms":2000},"command_id":"restart","expected_revision":first["revision"]})
+        bootstrap=call({"op":"bootstrap","playthrough_id":"p"})
+        first=bootstrap["projection"]
+        result=call({"op":"command","database_id":bootstrap["database_id"],"playthrough_id":"p","kind":"wait","payload":{"duration_ms":2000},"command_id":"restart","expected_revision":first["revision"]})
         self.assertEqual(result["receipt"]["status"],"committed")
         reopened=call({"op":"bootstrap","playthrough_id":"p"})["projection"]
         self.assertEqual(reopened,result["projection"])

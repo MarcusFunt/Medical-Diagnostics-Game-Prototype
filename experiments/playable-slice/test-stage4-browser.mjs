@@ -164,6 +164,32 @@ try{
    await page.keyboard.press("Enter");await ready(0);await page.unroute("**/api/start");
    assert.deepEqual(retry,sent);assert.equal((await bootstrap()).sessions.length,old+1);
  });
+ await check("stale_and_unreadable_pending_recovery",async()=>{
+   const before=await bootstrap(), key="medical-game.pending.v1";
+   const wrong=before.database_id[0]==="a"?"b":"a";
+   const other=wrong+before.database_id.slice(1);
+   const body={command_id:crypto.randomUUID(),case_id:"Fixture-A",database_id:other};
+   const raw=JSON.stringify({version:2,databaseId:other,path:"/api/start",body});
+   await page.evaluate(({key,raw})=>sessionStorage.setItem(key,raw),{key,raw});
+   await page.reload();
+   const discard=page.locator("#retry-command");
+   await page.getByRole("button",{name:"Discard saved request"}).waitFor();
+   await page.screenshot({path:path.join(out,"stale-request.png"),fullPage:true});
+   assert(await page.locator("#wait-1").isDisabled());
+   assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),key),raw);
+   const rejected=await page.request.post(base+"/api/start",{headers:{origin:base,"x-local-request":before.csrf},data:body});
+   assert.equal((await rejected.json()).status,"database_mismatch");
+   assert.equal((await bootstrap()).sessions.length,before.sessions.length);
+   await discard.click();
+   assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),key),null);
+   await page.evaluate(key=>sessionStorage.setItem(key,"{broken"),key);
+   await page.reload();
+   await page.getByText("The saved request is unreadable.",{exact:false}).waitFor();
+   assert(await page.locator("#wait-1").isDisabled());
+   await page.locator("#retry-command").click();
+   assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),key),null);
+   await page.waitForFunction(()=>!document.querySelector("#wait-1").disabled);
+ });
  await check("learner_network_and_inspector_boundary",async()=>{
    const b=await bootstrap();assert.deepEqual(b.catalog.data.playable_case_ids,["Fixture-A"]);
    const serialized=JSON.stringify(b.projection);
@@ -173,7 +199,7 @@ try{
  });
  await check("long_advance_and_render_responsive",async()=>{
    const b=await bootstrap();const begin=performance.now();
-   const response=await page.request.post(base+"/api/action",{headers:{origin:base,"x-local-request":b.csrf},data:{playthrough_id:selected(),kind:"wait",payload:{duration_ms:900000},command_id:"stage4-long-"+Date.now(),expected_revision:b.projection.revision},timeout:130000});
+   const response=await page.request.post(base+"/api/action",{headers:{origin:base,"x-local-request":b.csrf},data:{database_id:b.database_id,playthrough_id:selected(),kind:"wait",payload:{duration_ms:900000},command_id:"stage4-long-"+Date.now(),expected_revision:b.projection.revision},timeout:130000});
    const result=await response.json();assert.equal(result.receipt.status,"committed");
    measurements.native_900s_http_seconds=(performance.now()-begin)/1000;
    const before=performance.now();await page.reload();await ready(900000);

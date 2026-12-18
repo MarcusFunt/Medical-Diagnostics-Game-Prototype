@@ -76,3 +76,11 @@ Gate A contract remains for engineering regression tests only.
 GitHub CI checks the non-native contract and Node suites; native Windows
 and PME browser verification are separate local gates. See
 [reconciliation record](docs/RECONCILIATION-2026-12-14.md).
+
+
+## Platform engineering packet
+
+The initial contracts, shell comparison and read-only Pulse findings are recorded
+in the [platform engineering records](docs/platform/README.md).
+The [validation report](docs/platform/VALIDATION-2026-12-16.md) lists the
+checks and remaining integration work.

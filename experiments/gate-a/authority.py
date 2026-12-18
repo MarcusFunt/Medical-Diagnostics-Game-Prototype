@@ -99,6 +99,7 @@ class SQLiteAuthority:
         physiology=None,
         demo_release=False,
         player_safe=False,
+        expected_database_id=None,
     ):
         self.db_path = Path(db_path).resolve()
         self.worker = worker or StubWorker()
@@ -108,6 +109,7 @@ class SQLiteAuthority:
         self.demo_release = demo_release
         # Raw Gate A mode exists only for historical fixture contract tests.
         self.player_safe = player_safe
+        self.expected_database_id = expected_database_id
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as connection:
             connection.execute(
@@ -166,6 +168,15 @@ class SQLiteAuthority:
         try:
             connection = self._connect()
             connection.execute("BEGIN IMMEDIATE")
+            if self.expected_database_id is not None:
+                exists = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_database_identity'"
+                ).fetchone()
+                row = (connection.execute("SELECT instance_id FROM local_database_identity WHERE singleton=1").fetchone()
+                       if exists else None)
+                if row is None or row[0] != self.expected_database_id:
+                    connection.rollback()
+                    return Receipt("database_mismatch", target_id)
             state = self._load_state(connection)
 
             if not self._authorized_command(state, actor, command):
@@ -311,7 +322,11 @@ class SQLiteAuthority:
         if time_ms//20*20 == play["physiology"]["source_time_ms"] and "_pulse_session" not in play:
             return
         if "_pulse_session" not in play:
-            play["_pulse_session"] = self.physiology.open(play["_pulse_blob"],play["physiology"]["source_time_ms"])
+            session = self.physiology.open(play["_pulse_blob"],play["physiology"]["source_time_ms"])
+            if not all(math.isclose(a,b,rel_tol=1e-8,abs_tol=1e-6)
+                       for a,b in zip(session.values,play["physiology"]["values"])):
+                raise PhysiologyError("restore_blocked")
+            play["_pulse_session"] = session
         play["_pulse_session"].advance(time_ms,event)
 
     @staticmethod

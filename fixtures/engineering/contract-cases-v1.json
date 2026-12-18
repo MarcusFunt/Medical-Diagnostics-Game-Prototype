@@ -1,0 +1,2133 @@
+[
+  {
+    "name": "valid-PatientProfile-0",
+    "kind": "PatientProfile",
+    "value": {
+      "schema_version": 1,
+      "profile_id": "engineering-rest",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 35,
+        "sex": "male"
+      },
+      "initial_parameters": [
+        {
+          "code": "heart_rate",
+          "unit": "1/min",
+          "value": 72
+        },
+        {
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]",
+          "value": 120
+        },
+        {
+          "code": "respiratory_rate",
+          "unit": "1/min",
+          "value": 14
+        },
+        {
+          "code": "diastolic_pressure",
+          "unit": "mm[Hg]",
+          "value": 78
+        }
+      ],
+      "context": "Synthetic engineering profile",
+      "provenance_id": "prov-fixture",
+      "allowed_capabilities": [
+        "fixture-vitals",
+        "fixture-respiratory"
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-PatientProfile-1",
+    "kind": "PatientProfile",
+    "value": {
+      "schema_version": 1,
+      "profile_id": "engineering-respiratory",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 52,
+        "sex": "female"
+      },
+      "initial_parameters": [
+        {
+          "code": "respiratory_rate",
+          "unit": "1/min",
+          "value": 18
+        }
+      ],
+      "context": "Synthetic engineering profile",
+      "provenance_id": "prov-fixture",
+      "allowed_capabilities": [
+        "fixture-respiratory"
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-CapabilityManifest-2",
+    "kind": "CapabilityManifest",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "pin": "local-fixture-1",
+      "domain": "systemic",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "heart_rate",
+          "unit": "1/min",
+          "min": 30,
+          "max": 200,
+          "mutable": true
+        },
+        {
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]",
+          "min": 50,
+          "max": 220,
+          "mutable": true
+        },
+        {
+          "code": "diastolic_pressure",
+          "unit": "mm[Hg]",
+          "min": 30,
+          "max": 150,
+          "mutable": true
+        }
+      ],
+      "outputs": [
+        {
+          "code": "heart_rate",
+          "unit": "1/min"
+        },
+        {
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]"
+        },
+        {
+          "code": "diastolic_pressure",
+          "unit": "mm[Hg]"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 10000
+      },
+      "validation_scope": "Constant synthetic values for contract testing only"
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-CapabilityManifest-3",
+    "kind": "CapabilityManifest",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-respiratory",
+      "provider_version": "1",
+      "pin": "local-fixture-1",
+      "domain": "respiratory",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "respiratory_rate",
+          "unit": "1/min",
+          "min": 4,
+          "max": 60,
+          "mutable": true
+        }
+      ],
+      "outputs": [
+        {
+          "code": "respiratory_rate",
+          "unit": "1/min"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 10000
+      },
+      "validation_scope": "Constant synthetic values for contract testing only"
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-InvestigationDefinition-4",
+    "kind": "InvestigationDefinition",
+    "value": {
+      "schema_version": 1,
+      "investigation_id": "vital_snapshot",
+      "version": "1",
+      "label": "Heart rate snapshot",
+      "specimen": "",
+      "method": "Synthetic fixture",
+      "requirements": [
+        {
+          "provider_id": "fixture-vitals",
+          "code": "heart_rate",
+          "unit": "1/min"
+        }
+      ],
+      "collection_delay_ms": 100,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "Observation",
+      "failure_disposition": "unavailable"
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-InvestigationDefinition-5",
+    "kind": "InvestigationDefinition",
+    "value": {
+      "schema_version": 1,
+      "investigation_id": "respiratory_snapshot",
+      "version": "1",
+      "label": "Respiratory rate snapshot",
+      "specimen": "",
+      "method": "Synthetic fixture",
+      "requirements": [
+        {
+          "provider_id": "fixture-respiratory",
+          "code": "respiratory_rate",
+          "unit": "1/min"
+        }
+      ],
+      "collection_delay_ms": 500,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "Observation",
+      "failure_disposition": "unavailable"
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-Configuration-6",
+    "kind": "Configuration",
+    "value": {
+      "schema_version": 1,
+      "configuration_id": "combined-1",
+      "profile_id": "engineering-rest",
+      "profile_version": "1",
+      "providers": [
+        {
+          "provider_id": "fixture-vitals",
+          "provider_version": "1"
+        },
+        {
+          "provider_id": "fixture-respiratory",
+          "provider_version": "1"
+        }
+      ],
+      "owners": [
+        {
+          "provider_id": "fixture-vitals",
+          "code": "heart_rate",
+          "unit": "1/min"
+        },
+        {
+          "provider_id": "fixture-vitals",
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]"
+        },
+        {
+          "provider_id": "fixture-respiratory",
+          "code": "respiratory_rate",
+          "unit": "1/min"
+        },
+        {
+          "provider_id": "fixture-vitals",
+          "code": "diastolic_pressure",
+          "unit": "mm[Hg]"
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-Configuration-7",
+    "kind": "Configuration",
+    "value": {
+      "schema_version": 1,
+      "configuration_id": "respiratory-1",
+      "profile_id": "engineering-respiratory",
+      "profile_version": "1",
+      "providers": [
+        {
+          "provider_id": "fixture-respiratory",
+          "provider_version": "1"
+        }
+      ],
+      "owners": [
+        {
+          "provider_id": "fixture-respiratory",
+          "code": "respiratory_rate",
+          "unit": "1/min"
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-Observation-8",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "observation_id": "obs-001",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": 72,
+      "unit": "1/min",
+      "observed_at_ms": 1000,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "status": "available",
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "1/min",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-ArtifactManifest-9",
+    "kind": "ArtifactManifest",
+    "value": {
+      "schema_version": 1,
+      "artifact_id": "artifact-001",
+      "encounter_id": "engineering-001",
+      "acquisition_id": "acq-001",
+      "source_revision": 4,
+      "modality": "ecg",
+      "format": "f32le",
+      "byte_length": 16,
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "shape": [
+        4,
+        1
+      ],
+      "channels": [
+        {
+          "code": "lead-I",
+          "label": "Lead I",
+          "unit": "mV",
+          "scale": 1,
+          "offset": 0
+        }
+      ],
+      "sampling": {
+        "sample_rate_hz": 100,
+        "start_ms": 1000,
+        "duration_ms": 40
+      },
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "provenance_id": "prov-fixture",
+      "visibility": "released"
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-Provenance-10",
+    "kind": "Provenance",
+    "value": {
+      "schema_version": 1,
+      "provenance_id": "prov-fixture",
+      "source_kind": "simulated",
+      "model_id": "fixture-vitals",
+      "model_version": "1",
+      "input_ids": [],
+      "seed": 7,
+      "source_reference": "Synthetic engineering fixture",
+      "transforms": [],
+      "rights": "internal_derived",
+      "validation_status": "engineering_verified"
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-EncounterState-11",
+    "kind": "EncounterState",
+    "value": {
+      "schema_version": 1,
+      "encounter_id": "engineering-001",
+      "profile_id": "engineering-rest",
+      "profile_version": "1",
+      "revision": 4,
+      "time_ms": 1000,
+      "configuration_id": "combined-1",
+      "status": "active",
+      "checkpoints": [
+        {
+          "provider_id": "fixture-vitals",
+          "provider_version": "1",
+          "kind": "serialized",
+          "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source_time_ms": 1000,
+          "seed": 7,
+          "encounter_id": "engineering-001",
+          "profile_id": "engineering-rest",
+          "profile_version": "1",
+          "source_revision": 4
+        }
+      ],
+      "seed": 7
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-ProviderResult-12",
+    "kind": "ProviderResult",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "source_time_ms": 1000,
+      "status": "available",
+      "observations": [
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "engineering-001",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": null,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "acq-001"
+        }
+      ],
+      "artifact_ids": [],
+      "checkpoint": {
+        "provider_id": "fixture-vitals",
+        "provider_version": "1",
+        "kind": "serialized",
+        "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_time_ms": 1000,
+        "seed": 7,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "source_revision": 4
+      },
+      "warnings": [],
+      "acquisition_id": "acq-001"
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-PublicProjection-13",
+    "kind": "PublicProjection",
+    "value": {
+      "schema_version": 1,
+      "encounter_id": "engineering-001",
+      "revision": 4,
+      "time_ms": 2000,
+      "status": "active",
+      "observations": [
+        {
+          "observation_id": "obs-001",
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": 2000,
+          "status": "available",
+          "quality": "engineering_only"
+        }
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "artifact-001",
+          "modality": "ecg",
+          "format": "f32le",
+          "shape": [
+            4,
+            1
+          ],
+          "channels": [
+            {
+              "code": "lead-I",
+              "label": "Lead I",
+              "unit": "mV",
+              "scale": 1,
+              "offset": 0
+            }
+          ]
+        }
+      ],
+      "orders": [
+        {
+          "investigation_id": "vital_snapshot",
+          "status": "released",
+          "ordered_at_ms": 0
+        }
+      ],
+      "allowed_actions": [
+        "order_tests",
+        "wait"
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "valid-DeveloperProjection-14",
+    "kind": "DeveloperProjection",
+    "value": {
+      "schema_version": 1,
+      "state": {
+        "schema_version": 1,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "revision": 4,
+        "time_ms": 1000,
+        "configuration_id": "combined-1",
+        "status": "active",
+        "checkpoints": [
+          {
+            "provider_id": "fixture-vitals",
+            "provider_version": "1",
+            "kind": "serialized",
+            "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_time_ms": 1000,
+            "seed": 7,
+            "encounter_id": "engineering-001",
+            "profile_id": "engineering-rest",
+            "profile_version": "1",
+            "source_revision": 4
+          }
+        ],
+        "seed": 7
+      },
+      "provenance_ids": [
+        "prov-fixture"
+      ],
+      "diagnostics": []
+    },
+    "valid": true
+  },
+  {
+    "name": "unknown-version",
+    "kind": "PatientProfile",
+    "value": {
+      "schema_version": 2,
+      "profile_id": "engineering-rest",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 35,
+        "sex": "male"
+      },
+      "initial_parameters": [
+        {
+          "code": "heart_rate",
+          "unit": "1/min",
+          "value": 72
+        },
+        {
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]",
+          "value": 120
+        },
+        {
+          "code": "respiratory_rate",
+          "unit": "1/min",
+          "value": 14
+        }
+      ],
+      "context": "Synthetic engineering profile",
+      "provenance_id": "prov-fixture",
+      "allowed_capabilities": [
+        "fixture-vitals",
+        "fixture-respiratory"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "unknown-field",
+    "kind": "PatientProfile",
+    "value": {
+      "schema_version": 1,
+      "profile_id": "engineering-rest",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 35,
+        "sex": "male"
+      },
+      "initial_parameters": [
+        {
+          "code": "heart_rate",
+          "unit": "1/min",
+          "value": 72
+        },
+        {
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]",
+          "value": 120
+        },
+        {
+          "code": "respiratory_rate",
+          "unit": "1/min",
+          "value": 14
+        }
+      ],
+      "context": "Synthetic engineering profile",
+      "provenance_id": "prov-fixture",
+      "allowed_capabilities": [
+        "fixture-vitals",
+        "fixture-respiratory"
+      ],
+      "diagnosis": "private"
+    },
+    "valid": false
+  },
+  {
+    "name": "unknown-unit",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "observation_id": "obs-001",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": 72,
+      "unit": "beats per minute",
+      "observed_at_ms": 1000,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "status": "available",
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "1/min",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "missing-id",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": 72,
+      "unit": "1/min",
+      "observed_at_ms": 1000,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "status": "available",
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "1/min",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "wrong-type",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "observation_id": "obs-001",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": "72",
+      "unit": "1/min",
+      "observed_at_ms": 1000,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "status": "available",
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "1/min",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "status-value",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "observation_id": "obs-001",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": 72,
+      "unit": "1/min",
+      "observed_at_ms": 1000,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "status": "unavailable",
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "1/min",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "zero-is-valid",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "observation_id": "obs-001",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": 0,
+      "unit": "1/min",
+      "observed_at_ms": 1000,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "status": "available",
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "1/min",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": true
+  },
+  {
+    "name": "future-observation",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "observation_id": "obs-001",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": 72,
+      "unit": "1/min",
+      "observed_at_ms": 1001,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "status": "available",
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "1/min",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "early-release",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "observation_id": "obs-001",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": 72,
+      "unit": "1/min",
+      "observed_at_ms": 1000,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 999,
+      "status": "available",
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "1/min",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "reference-unit",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "observation_id": "obs-001",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": 72,
+      "unit": "1/min",
+      "observed_at_ms": 1000,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "status": "available",
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "mm[Hg]",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "duplicate-parameters",
+    "kind": "PatientProfile",
+    "value": {
+      "schema_version": 1,
+      "profile_id": "engineering-rest",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 35,
+        "sex": "male"
+      },
+      "initial_parameters": [
+        {
+          "code": "heart_rate",
+          "unit": "1/min",
+          "value": 72
+        },
+        {
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]",
+          "value": 120
+        },
+        {
+          "code": "respiratory_rate",
+          "unit": "1/min",
+          "value": 14
+        },
+        {
+          "code": "heart_rate",
+          "unit": "1/min",
+          "value": 72
+        }
+      ],
+      "context": "Synthetic engineering profile",
+      "provenance_id": "prov-fixture",
+      "allowed_capabilities": [
+        "fixture-vitals",
+        "fixture-respiratory"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "reversed-range",
+    "kind": "CapabilityManifest",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "pin": "local-fixture-1",
+      "domain": "systemic",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "heart_rate",
+          "unit": "1/min",
+          "min": 201,
+          "max": 200,
+          "mutable": true
+        },
+        {
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]",
+          "min": 50,
+          "max": 220,
+          "mutable": true
+        }
+      ],
+      "outputs": [
+        {
+          "code": "heart_rate",
+          "unit": "1/min"
+        },
+        {
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 10000
+      },
+      "validation_scope": "Constant synthetic values for contract testing only"
+    },
+    "valid": false
+  },
+  {
+    "name": "duplicate-owner-output",
+    "kind": "CapabilityManifest",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "pin": "local-fixture-1",
+      "domain": "systemic",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "heart_rate",
+          "unit": "1/min",
+          "min": 30,
+          "max": 200,
+          "mutable": true
+        },
+        {
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]",
+          "min": 50,
+          "max": 220,
+          "mutable": true
+        }
+      ],
+      "outputs": [
+        {
+          "code": "heart_rate",
+          "unit": "1/min"
+        },
+        {
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]"
+        },
+        {
+          "code": "heart_rate",
+          "unit": "1/min"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 10000
+      },
+      "validation_scope": "Constant synthetic values for contract testing only"
+    },
+    "valid": false
+  },
+  {
+    "name": "future-checkpoint",
+    "kind": "EncounterState",
+    "value": {
+      "schema_version": 1,
+      "encounter_id": "engineering-001",
+      "profile_id": "engineering-rest",
+      "profile_version": "1",
+      "revision": 4,
+      "time_ms": 1000,
+      "configuration_id": "combined-1",
+      "status": "active",
+      "checkpoints": [
+        {
+          "provider_id": "fixture-vitals",
+          "provider_version": "1",
+          "kind": "serialized",
+          "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source_time_ms": 1001,
+          "seed": 7,
+          "encounter_id": "engineering-001",
+          "profile_id": "engineering-rest",
+          "profile_version": "1",
+          "source_revision": 4
+        }
+      ],
+      "seed": 7
+    },
+    "valid": false
+  },
+  {
+    "name": "mismatched-patient",
+    "kind": "ProviderResult",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "source_time_ms": 1000,
+      "status": "available",
+      "observations": [
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "other",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": null,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "acq-001"
+        }
+      ],
+      "artifact_ids": [],
+      "checkpoint": {
+        "provider_id": "fixture-vitals",
+        "provider_version": "1",
+        "kind": "serialized",
+        "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_time_ms": 1000,
+        "seed": 7,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "source_revision": 4
+      },
+      "warnings": [],
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "partial-failure",
+    "kind": "ProviderResult",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "source_time_ms": 1000,
+      "status": "processing_failed",
+      "observations": [
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "engineering-001",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": null,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "acq-001"
+        }
+      ],
+      "artifact_ids": [],
+      "checkpoint": {
+        "provider_id": "fixture-vitals",
+        "provider_version": "1",
+        "kind": "serialized",
+        "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_time_ms": 1000,
+        "seed": 7,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "source_revision": 4
+      },
+      "warnings": [],
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "bad-byte-length",
+    "kind": "ArtifactManifest",
+    "value": {
+      "schema_version": 1,
+      "artifact_id": "artifact-001",
+      "encounter_id": "engineering-001",
+      "acquisition_id": "acq-001",
+      "source_revision": 4,
+      "modality": "ecg",
+      "format": "f32le",
+      "byte_length": 12,
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "shape": [
+        4,
+        1
+      ],
+      "channels": [
+        {
+          "code": "lead-I",
+          "label": "Lead I",
+          "unit": "mV",
+          "scale": 1,
+          "offset": 0
+        }
+      ],
+      "sampling": {
+        "sample_rate_hz": 100,
+        "start_ms": 1000,
+        "duration_ms": 40
+      },
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "provenance_id": "prov-fixture",
+      "visibility": "released"
+    },
+    "valid": false
+  },
+  {
+    "name": "unreleased-projection",
+    "kind": "PublicProjection",
+    "value": {
+      "schema_version": 1,
+      "encounter_id": "engineering-001",
+      "revision": 4,
+      "time_ms": 1999,
+      "status": "active",
+      "observations": [
+        {
+          "observation_id": "obs-001",
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": 2000,
+          "status": "available",
+          "quality": "engineering_only"
+        }
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "artifact-001",
+          "modality": "ecg",
+          "format": "f32le",
+          "shape": [
+            4,
+            1
+          ],
+          "channels": [
+            {
+              "code": "lead-I",
+              "label": "Lead I",
+              "unit": "mV",
+              "scale": 1,
+              "offset": 0
+            }
+          ]
+        }
+      ],
+      "orders": [
+        {
+          "investigation_id": "vital_snapshot",
+          "status": "released",
+          "ordered_at_ms": 0
+        }
+      ],
+      "allowed_actions": [
+        "order_tests",
+        "wait"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "private-field",
+    "kind": "PublicProjection",
+    "value": {
+      "schema_version": 1,
+      "encounter_id": "engineering-001",
+      "revision": 4,
+      "time_ms": 2000,
+      "status": "active",
+      "observations": [
+        {
+          "observation_id": "obs-001",
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": 2000,
+          "status": "available",
+          "quality": "engineering_only"
+        }
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "artifact-001",
+          "modality": "ecg",
+          "format": "f32le",
+          "shape": [
+            4,
+            1
+          ],
+          "channels": [
+            {
+              "code": "lead-I",
+              "label": "Lead I",
+              "unit": "mV",
+              "scale": 1,
+              "offset": 0
+            }
+          ]
+        }
+      ],
+      "orders": [
+        {
+          "investigation_id": "vital_snapshot",
+          "status": "released",
+          "ordered_at_ms": 0
+        }
+      ],
+      "allowed_actions": [
+        "order_tests",
+        "wait"
+      ],
+      "hidden_diagnosis": "secret"
+    },
+    "valid": false
+  },
+  {
+    "name": "missing-value",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "observation_id": "obs-001",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": null,
+      "unit": "1/min",
+      "observed_at_ms": 1000,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "status": "available",
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "1/min",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "missing-status",
+    "kind": "Observation",
+    "value": {
+      "schema_version": 1,
+      "observation_id": "obs-001",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "code": {
+        "system": "local",
+        "code": "heart_rate"
+      },
+      "value": 72,
+      "unit": "1/min",
+      "observed_at_ms": 1000,
+      "acquired_at_ms": 1000,
+      "released_at_ms": 2000,
+      "quality": "engineering_only",
+      "provenance_id": "prov-fixture",
+      "uncertainty": null,
+      "reference_interval": {
+        "low": 60,
+        "high": 100,
+        "unit": "1/min",
+        "context": "Illustrative fixture interval"
+      },
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "provider-future-acquisition",
+    "kind": "ProviderResult",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "source_time_ms": 1000,
+      "status": "available",
+      "observations": [
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "engineering-001",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1100,
+          "released_at_ms": null,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "acq-001"
+        }
+      ],
+      "artifact_ids": [],
+      "checkpoint": {
+        "provider_id": "fixture-vitals",
+        "provider_version": "1",
+        "kind": "serialized",
+        "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_time_ms": 1000,
+        "seed": 7,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "source_revision": 4
+      },
+      "warnings": [],
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "provider-releases-result",
+    "kind": "ProviderResult",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "source_time_ms": 1000,
+      "status": "available",
+      "observations": [
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "engineering-001",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": 2000,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "acq-001"
+        }
+      ],
+      "artifact_ids": [],
+      "checkpoint": {
+        "provider_id": "fixture-vitals",
+        "provider_version": "1",
+        "kind": "serialized",
+        "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_time_ms": 1000,
+        "seed": 7,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "source_revision": 4
+      },
+      "warnings": [],
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "duplicate-observation",
+    "kind": "ProviderResult",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "source_time_ms": 1000,
+      "status": "available",
+      "observations": [
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "engineering-001",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": null,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "acq-001"
+        },
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "engineering-001",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": null,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "acq-001"
+        }
+      ],
+      "artifact_ids": [],
+      "checkpoint": {
+        "provider_id": "fixture-vitals",
+        "provider_version": "1",
+        "kind": "serialized",
+        "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_time_ms": 1000,
+        "seed": 7,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "source_revision": 4
+      },
+      "warnings": [],
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "future-order",
+    "kind": "PublicProjection",
+    "value": {
+      "schema_version": 1,
+      "encounter_id": "engineering-001",
+      "revision": 4,
+      "time_ms": 2000,
+      "status": "active",
+      "observations": [
+        {
+          "observation_id": "obs-001",
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": 2000,
+          "status": "available",
+          "quality": "engineering_only"
+        }
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "artifact-001",
+          "modality": "ecg",
+          "format": "f32le",
+          "shape": [
+            4,
+            1
+          ],
+          "channels": [
+            {
+              "code": "lead-I",
+              "label": "Lead I",
+              "unit": "mV",
+              "scale": 1,
+              "offset": 0
+            }
+          ]
+        }
+      ],
+      "orders": [
+        {
+          "investigation_id": "vital_snapshot",
+          "status": "released",
+          "ordered_at_ms": 2001
+        }
+      ],
+      "allowed_actions": [
+        "order_tests",
+        "wait"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "nested-developer-state-future-checkpoint",
+    "kind": "DeveloperProjection",
+    "value": {
+      "schema_version": 1,
+      "state": {
+        "schema_version": 1,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "revision": 4,
+        "time_ms": 1000,
+        "configuration_id": "combined-1",
+        "status": "active",
+        "checkpoints": [
+          {
+            "provider_id": "fixture-vitals",
+            "provider_version": "1",
+            "kind": "serialized",
+            "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_time_ms": 1001,
+            "seed": 7,
+            "encounter_id": "engineering-001",
+            "profile_id": "engineering-rest",
+            "profile_version": "1",
+            "source_revision": 4
+          }
+        ],
+        "seed": 7
+      },
+      "provenance_ids": [
+        "prov-fixture"
+      ],
+      "diagnostics": []
+    },
+    "valid": false
+  },
+  {
+    "name": "nested-developer-state-wrong-seed",
+    "kind": "DeveloperProjection",
+    "value": {
+      "schema_version": 1,
+      "state": {
+        "schema_version": 1,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "revision": 4,
+        "time_ms": 1000,
+        "configuration_id": "combined-1",
+        "status": "active",
+        "checkpoints": [
+          {
+            "provider_id": "fixture-vitals",
+            "provider_version": "1",
+            "kind": "serialized",
+            "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_time_ms": 1000,
+            "seed": 8,
+            "encounter_id": "engineering-001",
+            "profile_id": "engineering-rest",
+            "profile_version": "1",
+            "source_revision": 4
+          }
+        ],
+        "seed": 7
+      },
+      "provenance_ids": [
+        "prov-fixture"
+      ],
+      "diagnostics": []
+    },
+    "valid": false
+  },
+  {
+    "name": "nested-developer-state-wrong-profile",
+    "kind": "DeveloperProjection",
+    "value": {
+      "schema_version": 1,
+      "state": {
+        "schema_version": 1,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "revision": 4,
+        "time_ms": 1000,
+        "configuration_id": "combined-1",
+        "status": "active",
+        "checkpoints": [
+          {
+            "provider_id": "fixture-vitals",
+            "provider_version": "1",
+            "kind": "serialized",
+            "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_time_ms": 1000,
+            "seed": 7,
+            "encounter_id": "engineering-001",
+            "profile_id": "engineering-rest",
+            "profile_version": "2",
+            "source_revision": 4
+          }
+        ],
+        "seed": 7
+      },
+      "provenance_ids": [
+        "prov-fixture"
+      ],
+      "diagnostics": []
+    },
+    "valid": false
+  },
+  {
+    "name": "nested-checkpoint-bad-reference",
+    "kind": "ProviderResult",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "source_time_ms": 1000,
+      "status": "available",
+      "observations": [
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "engineering-001",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": null,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "acq-001"
+        }
+      ],
+      "artifact_ids": [],
+      "checkpoint": {
+        "provider_id": "fixture-vitals",
+        "provider_version": "1",
+        "kind": "serialized",
+        "reference": "wrong",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_time_ms": 1000,
+        "seed": 7,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "source_revision": 4
+      },
+      "warnings": [],
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "nested-observation-wrong-acquisition",
+    "kind": "ProviderResult",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "source_time_ms": 1000,
+      "status": "available",
+      "observations": [
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "engineering-001",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": null,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "other"
+        }
+      ],
+      "artifact_ids": [],
+      "checkpoint": {
+        "provider_id": "fixture-vitals",
+        "provider_version": "1",
+        "kind": "serialized",
+        "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_time_ms": 1000,
+        "seed": 7,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "source_revision": 4
+      },
+      "warnings": [],
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "nested-observation-wrong-acquisition-time",
+    "kind": "ProviderResult",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "source_time_ms": 1000,
+      "status": "available",
+      "observations": [
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "engineering-001",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 999,
+          "released_at_ms": null,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "acq-001"
+        }
+      ],
+      "artifact_ids": [],
+      "checkpoint": {
+        "provider_id": "fixture-vitals",
+        "provider_version": "1",
+        "kind": "serialized",
+        "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_time_ms": 1000,
+        "seed": 7,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "source_revision": 4
+      },
+      "warnings": [],
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "nested-result-checkpoint-wrong-revision",
+    "kind": "ProviderResult",
+    "value": {
+      "schema_version": 1,
+      "provider_id": "fixture-vitals",
+      "provider_version": "1",
+      "encounter_id": "engineering-001",
+      "source_revision": 4,
+      "source_time_ms": 1000,
+      "status": "available",
+      "observations": [
+        {
+          "schema_version": 1,
+          "observation_id": "obs-001",
+          "encounter_id": "engineering-001",
+          "source_revision": 4,
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": null,
+          "status": "available",
+          "quality": "engineering_only",
+          "provenance_id": "prov-fixture",
+          "uncertainty": null,
+          "reference_interval": {
+            "low": 60,
+            "high": 100,
+            "unit": "1/min",
+            "context": "Illustrative fixture interval"
+          },
+          "acquisition_id": "acq-001"
+        }
+      ],
+      "artifact_ids": [],
+      "checkpoint": {
+        "provider_id": "fixture-vitals",
+        "provider_version": "1",
+        "kind": "serialized",
+        "reference": "cp-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_time_ms": 1000,
+        "seed": 7,
+        "encounter_id": "engineering-001",
+        "profile_id": "engineering-rest",
+        "profile_version": "1",
+        "source_revision": 3
+      },
+      "warnings": [],
+      "acquisition_id": "acq-001"
+    },
+    "valid": false
+  },
+  {
+    "name": "duplicate-configuration-owner",
+    "kind": "Configuration",
+    "value": {
+      "schema_version": 1,
+      "configuration_id": "combined-1",
+      "profile_id": "engineering-rest",
+      "profile_version": "1",
+      "providers": [
+        {
+          "provider_id": "fixture-vitals",
+          "provider_version": "1"
+        },
+        {
+          "provider_id": "fixture-respiratory",
+          "provider_version": "1"
+        }
+      ],
+      "owners": [
+        {
+          "provider_id": "fixture-vitals",
+          "code": "heart_rate",
+          "unit": "1/min"
+        },
+        {
+          "provider_id": "fixture-vitals",
+          "code": "systolic_pressure",
+          "unit": "mm[Hg]"
+        },
+        {
+          "provider_id": "fixture-respiratory",
+          "code": "respiratory_rate",
+          "unit": "1/min"
+        },
+        {
+          "provider_id": "fixture-vitals",
+          "code": "diastolic_pressure",
+          "unit": "mm[Hg]"
+        },
+        {
+          "provider_id": "fixture-vitals",
+          "code": "heart_rate",
+          "unit": "1/min"
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "duplicate-investigation-requirement",
+    "kind": "InvestigationDefinition",
+    "value": {
+      "schema_version": 1,
+      "investigation_id": "vital_snapshot",
+      "version": "1",
+      "label": "Heart rate snapshot",
+      "specimen": "",
+      "method": "Synthetic fixture",
+      "requirements": [
+        {
+          "provider_id": "fixture-vitals",
+          "code": "heart_rate",
+          "unit": "1/min"
+        },
+        {
+          "provider_id": "fixture-vitals",
+          "code": "heart_rate",
+          "unit": "1/min"
+        }
+      ],
+      "collection_delay_ms": 100,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "Observation",
+      "failure_disposition": "unavailable"
+    },
+    "valid": false
+  },
+  {
+    "name": "nested-public-artifact-duplicate-channel",
+    "kind": "PublicProjection",
+    "value": {
+      "schema_version": 1,
+      "encounter_id": "engineering-001",
+      "revision": 4,
+      "time_ms": 2000,
+      "status": "active",
+      "observations": [
+        {
+          "observation_id": "obs-001",
+          "code": {
+            "system": "local",
+            "code": "heart_rate"
+          },
+          "value": 72,
+          "unit": "1/min",
+          "observed_at_ms": 1000,
+          "acquired_at_ms": 1000,
+          "released_at_ms": 2000,
+          "status": "available",
+          "quality": "engineering_only"
+        }
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "artifact-001",
+          "modality": "ecg",
+          "format": "f32le",
+          "shape": [
+            4,
+            1
+          ],
+          "channels": [
+            {
+              "code": "lead-I",
+              "label": "Lead I",
+              "unit": "mV",
+              "scale": 1,
+              "offset": 0
+            },
+            {
+              "code": "lead-I",
+              "label": "Lead I",
+              "unit": "mV",
+              "scale": 1,
+              "offset": 0
+            }
+          ]
+        }
+      ],
+      "orders": [
+        {
+          "investigation_id": "vital_snapshot",
+          "status": "released",
+          "ordered_at_ms": 0
+        }
+      ],
+      "allowed_actions": [
+        "order_tests",
+        "wait"
+      ]
+    },
+    "valid": false
+  }
+]

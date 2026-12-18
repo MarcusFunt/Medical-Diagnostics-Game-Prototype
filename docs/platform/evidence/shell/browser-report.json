@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "pme_available": true,
+  "browser": "159.0.8154.59",
+  "viewport": "1280x800",
+  "frameworks": [
+    {
+      "name": "vanilla",
+      "timings": [
+        {
+          "dom_ms": 19,
+          "script_bytes": 20341
+        },
+        {
+          "dom_ms": 13,
+          "script_bytes": 20341
+        },
+        {
+          "dom_ms": 12,
+          "script_bytes": 20341
+        }
+      ],
+      "keyboard_skip": true,
+      "narrow_320": true,
+      "width_640": true,
+      "sandbox_controls": true,
+      "monitor_disposed": true,
+      "missing_targets": true,
+      "page_errors": 0
+    },
+    {
+      "name": "react",
+      "timings": [
+        {
+          "dom_ms": 39,
+          "script_bytes": 240121
+        },
+        {
+          "dom_ms": 17,
+          "script_bytes": 240121
+        },
+        {
+          "dom_ms": 16,
+          "script_bytes": 240121
+        }
+      ],
+      "keyboard_skip": true,
+      "narrow_320": true,
+      "width_640": true,
+      "sandbox_controls": true,
+      "monitor_disposed": true,
+      "missing_targets": true,
+      "page_errors": 0
+    }
+  ]
+}

@@ -1,0 +1,780 @@
+{
+  "schema_version": 1,
+  "scope": "engineering_only",
+  "scout": {
+    "status": "inspected",
+    "native_assessment_methods": [],
+    "wrapper_assessment_methods": [],
+    "condition_constructors": [
+      "get_acute_respiratory_distress_syndrome",
+      "get_chronic_anemia",
+      "get_chronic_obstructive_pulmonary_disease",
+      "get_chronic_pericardial_effusion",
+      "get_chronic_renal_stenosis",
+      "get_chronic_ventricular_systolic_dysfunction",
+      "get_dehydration",
+      "get_impaired_alveolar_exchange",
+      "get_initial_environmental_conditions",
+      "get_pneumonia",
+      "get_pulmonary_fibrosis",
+      "get_pulmonary_shunt",
+      "get_sepsis"
+    ],
+    "native_methods": [
+      "advance_timestep",
+      "clear",
+      "get_initial_patient",
+      "get_timestep",
+      "initialize_engine",
+      "is_valid_patient",
+      "keep_log_messages",
+      "log_to_console",
+      "process_actions",
+      "pull_active_events",
+      "pull_data",
+      "pull_event_changes",
+      "pull_log_messages",
+      "serialize_from_file",
+      "serialize_from_string",
+      "serialize_to_file",
+      "serialize_to_string",
+      "set_configuration_override",
+      "set_log_filename"
+    ],
+    "runtime_hash": "a1b46e0",
+    "initial_sha256": "796bf4253381c249ea8d0a1e15f106024a7a321c76495ecbeda0a6b93949ab91"
+  },
+  "signals": [
+    {
+      "kind": "physiology",
+      "name": "HeartRate",
+      "substance": null,
+      "unit": "FrequencyUnit.Per_min",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 72.0454577124082,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 72.04553310872066,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "SystolicArterialPressure",
+      "substance": null,
+      "unit": "PressureUnit.mmHg",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 114.19550699504595,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 114.19435996388475,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "DiastolicArterialPressure",
+      "substance": null,
+      "unit": "PressureUnit.mmHg",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 73.50702929101185,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 73.50664772123612,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "RespirationRate",
+      "substance": null,
+      "unit": "FrequencyUnit.Per_min",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 11.904761904761866,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 11.904761904761866,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "MeanArterialPressure",
+      "substance": null,
+      "unit": "PressureUnit.mmHg",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 95.25416913867527,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 95.25327388368612,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "OxygenSaturation",
+      "substance": null,
+      "unit": null,
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 0.9755025143262274,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 0.9754670733904965,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "PulseOximetry",
+      "substance": null,
+      "unit": null,
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 0.9757832452450098,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 0.9757795510937719,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "SkinTemperature",
+      "substance": null,
+      "unit": "TemperatureUnit.C",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 32.35529594542652,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 32.35265639166266,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "EndTidalCarbonDioxidePressure",
+      "substance": null,
+      "unit": "PressureUnit.mmHg",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 36.37283979447852,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 36.37283979447852,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "CardiacOutput",
+      "substance": null,
+      "unit": "VolumePerTimeUnit.L_Per_min",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 5.779018300327443,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 5.778929790239152,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "BloodVolume",
+      "substance": null,
+      "unit": "VolumeUnit.mL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 5487.287409375633,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 5487.326548060467,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "BloodPH",
+      "substance": null,
+      "unit": null,
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 7.40807630919172,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 7.407713526108709,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "ArterialOxygenPressure",
+      "substance": null,
+      "unit": "PressureUnit.mmHg",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 91.3552944104093,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 91.33725738901727,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "ArterialCarbonDioxidePressure",
+      "substance": null,
+      "unit": "PressureUnit.mmHg",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 37.80294472347342,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 37.837650895957815,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "Hematocrit",
+      "substance": null,
+      "unit": null,
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 0.4644806973923871,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 0.4644773853080945,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "HemoglobinContent",
+      "substance": null,
+      "unit": "MassUnit.g",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 821.2603710919834,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 821.2603725985525,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "RedBloodCellCount",
+      "substance": null,
+      "unit": "AmountPerVolumeUnit.ct_Per_uL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 5160896.63769319,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 5160859.8367566075,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "WhiteBloodCellCount",
+      "substance": null,
+      "unit": "AmountPerVolumeUnit.ct_Per_uL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 7000.0,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 7000.0,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "BloodUreaNitrogenConcentration",
+      "substance": null,
+      "unit": "MassPerVolumeUnit.mg_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 13.677228787052707,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 13.677866230918532,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "TotalProteinConcentration",
+      "substance": null,
+      "unit": "MassPerVolumeUnit.g_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 5.906074787913426,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 5.906029325608323,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "UrineSpecificGravity",
+      "substance": null,
+      "unit": null,
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 1.0580176942528414,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 1.0577127964933963,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "UrineOsmolality",
+      "substance": null,
+      "unit": "OsmolalityUnit.mOsm_Per_kg",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 1005.2402375438895,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 999.5045601291805,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "UrineProductionRate",
+      "substance": null,
+      "unit": "VolumePerTimeUnit.mL_Per_min",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 0.9286530109532882,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 0.9285475446502746,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "substance",
+      "name": "BloodConcentration",
+      "substance": "Albumin",
+      "unit": "MassPerVolumeUnit.mg_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 3691.296742445891,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 3691.2683285052017,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "substance",
+      "name": "BloodConcentration",
+      "substance": "Calcium",
+      "unit": "MassPerVolumeUnit.mg_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 4.817812324769178,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 4.817961009214837,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "substance",
+      "name": "BloodConcentration",
+      "substance": "Creatinine",
+      "unit": "MassPerVolumeUnit.mg_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 1.5799111098552476,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 1.5799137203186988,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "substance",
+      "name": "BloodConcentration",
+      "substance": "Glucose",
+      "unit": "MassPerVolumeUnit.mg_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 94.41451268161222,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 94.56137318247069,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "substance",
+      "name": "BloodConcentration",
+      "substance": "Sodium",
+      "unit": "MassPerVolumeUnit.mg_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 329.6920280186424,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 329.7023580685157,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "substance",
+      "name": "BloodConcentration",
+      "substance": "Potassium",
+      "unit": "MassPerVolumeUnit.mg_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 15.639681561718252,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 15.63956322482992,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "substance",
+      "name": "BloodConcentration",
+      "substance": "Chloride",
+      "unit": "MassPerVolumeUnit.mg_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 362.6853113359615,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 362.68148388117675,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "substance",
+      "name": "BloodConcentration",
+      "substance": "Bicarbonate",
+      "unit": "MassPerVolumeUnit.mg_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 159.74662284851502,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 159.7326611791368,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "substance",
+      "name": "BloodConcentration",
+      "substance": "Hemoglobin",
+      "unit": "MassPerVolumeUnit.mg_Per_dL",
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": 14966.60024931025,
+          "status": "finite_candidate"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": 14966.49352659416,
+          "status": "finite_candidate"
+        }
+      ]
+    },
+    {
+      "kind": "physiology",
+      "name": "NoSuchEngineeringSignal",
+      "substance": null,
+      "unit": null,
+      "status": "sampled",
+      "samples": [
+        {
+          "time_s": 0.0,
+          "value": null,
+          "status": "nonfinite_or_missing"
+        },
+        {
+          "time_s": 1.0000000000000004,
+          "value": null,
+          "status": "nonfinite_or_missing"
+        }
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "name": "StandardMale",
+      "status": "sampled",
+      "initial_sha256": "796bf4253381c249ea8d0a1e15f106024a7a321c76495ecbeda0a6b93949ab91",
+      "initial": [
+        0.0,
+        72.0454577124082,
+        114.19550699504595,
+        73.50702929101185,
+        11.904761904761866
+      ],
+      "one_second": [
+        1.0000000000000004,
+        72.04553310872066,
+        114.19435996388475,
+        73.50664772123612,
+        11.904761904761866
+      ],
+      "restored": [
+        1.0000000000000004,
+        72.04553310872066,
+        114.19435996388475,
+        73.50664772123612,
+        11.904761904761866
+      ],
+      "partition_restore_match": true,
+      "signals": [
+        "time_s",
+        "hr",
+        "sbp",
+        "dbp",
+        "rr"
+      ]
+    },
+    {
+      "name": "StandardFemale",
+      "status": "sampled",
+      "initial_sha256": "b68fc43b59faaeb7656ac9d2b33dd7562ec31b4381e1c46b4c103d26d5b6fb13",
+      "initial": [
+        0.0,
+        72.03666284588071,
+        114.26836957449775,
+        73.57644489451017,
+        11.857707509881383
+      ],
+      "one_second": [
+        1.0000000000000004,
+        72.03626170412548,
+        114.26679477537981,
+        73.57542717255747,
+        11.857707509881383
+      ],
+      "restored": [
+        1.0000000000000004,
+        72.03626170412548,
+        114.26679477537981,
+        73.57542717255747,
+        11.857707509881383
+      ],
+      "partition_restore_match": true,
+      "signals": [
+        "time_s",
+        "hr",
+        "sbp",
+        "dbp",
+        "rr"
+      ]
+    },
+    {
+      "name": "Bradycardic",
+      "status": "sampled",
+      "initial_sha256": "10de68bf8bb27af84338aa8655769787f68aa384e6387a5530e8ca91c35c29f1",
+      "initial": [
+        0.0,
+        50.026017864698574,
+        114.38315071665849,
+        73.58593297354155,
+        7.999999999999959
+      ],
+      "one_second": [
+        1.0000000000000004,
+        50.02635407226696,
+        114.38516953696843,
+        73.58679520004793,
+        7.999999999999959
+      ],
+      "restored": [
+        1.0000000000000004,
+        50.02635407226696,
+        114.38516953696843,
+        73.58679520004793,
+        7.999999999999959
+      ],
+      "partition_restore_match": true,
+      "signals": [
+        "time_s",
+        "hr",
+        "sbp",
+        "dbp",
+        "rr"
+      ]
+    }
+  ]
+}

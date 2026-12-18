@@ -68,9 +68,29 @@ class Stage4(unittest.TestCase):
         self.assertEqual(inspect(self.db,"p")["status"],"restore_blocked")
         self.assertEqual(self.wait().status,"restore_blocked")
         self.assertEqual(tampered,self.contents())
+    def test_unknown_checkpoint_schema_and_native_value_mismatch(self):
+        with closing(sqlite3.connect(self.db,isolation_level=None)) as c:
+            original=json.loads(c.execute("SELECT payload FROM authority_state").fetchone()[0])
+            for change in ("schema","values"):
+                state=json.loads(json.dumps(original))
+                play=state["plays"]["p"]
+                if change=="schema":
+                    play["physiology"]["schema"]="pulse-continuation/2"
+                else:
+                    play["physiology"]["values"][0]+=1
+                self.a._update_continuation(play)
+                c.execute("UPDATE authority_state SET payload=?",(_canonical_json(state),))
+                before=self.contents()
+                self.assertEqual(self.wait().status,"restore_blocked")
+                self.assertEqual(before,self.contents())
     def test_start_retry_api(self):
         env={**os.environ,"GAME_DB_PATH":str(self.db)}
-        req={"op":"start","case_id":"Fixture-A","command_id":"4f28e33d-67ae-4ed8-a3ce-3211b0ea5152"}
+        import backend
+        # This test's database is explicit; obtain the same identity as bootstrap.
+        with patch.object(backend,"DB",self.db):
+            backend.sessions_table()
+            database_id=backend.database_identity()
+        req={"op":"start","case_id":"Fixture-A","command_id":"4f28e33d-67ae-4ed8-a3ce-3211b0ea5152","database_id":database_id}
         def call():
             p=subprocess.run([sys.executable,str(HERE/"backend.py")],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,timeout=30)
             self.assertEqual(p.returncode,0,p.stderr);return json.loads(p.stdout)["data"]

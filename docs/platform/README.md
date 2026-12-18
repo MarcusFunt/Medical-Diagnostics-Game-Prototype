@@ -1,0 +1,11 @@
+# Platform engineering records
+
+- [Baseline and fresh regression results](BASELINE.md)
+- [Shared contracts and state ownership](ADR-001-contracts-and-state.md)
+- [Clinical shell framework decision](ADR-002-shell-framework.md)
+- [First work packet validation](VALIDATION-2026-12-16.md)
+- [Pulse capability report](../../research/platform-components/2026-12-16-pulse-capabilities.md)
+
+The records describe the initial engineering packet. The existing player
+remains the production entry point. The shell spike is an isolated preview.
+- [Gap closure and verification](GAP-CLOSURE-2026-12-16.md)
