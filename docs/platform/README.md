@@ -9,3 +9,6 @@
 The records describe the initial engineering packet. The existing player
 remains the production entry point. The shell spike is an isolated preview.
 - [Gap closure and verification](GAP-CLOSURE-2026-12-16.md)
+
+- [Provider dispatch and waveform storage](ADR-003-provider-dispatch-and-waveforms.md)
+- [Waveform candidate evaluation](../../research/platform-components/2026-12-18-waveform-candidates.md)

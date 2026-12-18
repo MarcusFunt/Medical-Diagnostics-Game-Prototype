@@ -8,13 +8,21 @@ import math
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+import sys
 from typing import Any, Mapping, Sequence
+
+# Gate A is also launched directly from the playable slice directory.
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from port import Actor, ArtifactAccess, ClinicalEvent, Command, Projection, Receipt
 from luna import LunaStub
 from scheduler import EventScheduler, ScheduleError
 from workers import StubWorker, WorkerCandidate
 from player_contract import public_projection, public_receipt
+from waveform_store import create_tables as create_waveform_tables, put as put_waveform, get as get_waveform, public_manifest
+from contracts.platform_v1 import require_valid
 from pulse_adapter import (PhysiologyError, PROFILE, MAX_WAIT_MS, valid_checkpoint, metadata, monitor_packet, patient_context)
 
 MAX_CLINICAL_TIME_MS = 2**31 - 1
@@ -100,6 +108,7 @@ class SQLiteAuthority:
         demo_release=False,
         player_safe=False,
         expected_database_id=None,
+        provider_dispatch=None,
     ):
         self.db_path = Path(db_path).resolve()
         self.worker = worker or StubWorker()
@@ -110,6 +119,7 @@ class SQLiteAuthority:
         # Raw Gate A mode exists only for historical fixture contract tests.
         self.player_safe = player_safe
         self.expected_database_id = expected_database_id
+        self.provider_dispatch = provider_dispatch
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as connection:
             connection.execute(
@@ -125,6 +135,7 @@ class SQLiteAuthority:
             )
             connection.execute("CREATE TABLE IF NOT EXISTS physiology_checkpoints (playthrough_id TEXT PRIMARY KEY, snapshot BLOB NOT NULL)")
             connection.execute("CREATE TABLE IF NOT EXISTS physiology_observations (playthrough_id TEXT NOT NULL, source_time_ms INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(playthrough_id,source_time_ms))")
+            create_waveform_tables(connection)
             if self.demo_release:
                 connection.execute("CREATE TABLE IF NOT EXISTS local_sessions (playthrough_id TEXT PRIMARY KEY, case_id TEXT NOT NULL)")
             connection.execute(
@@ -228,6 +239,16 @@ class SQLiteAuthority:
                 if blob is None or self.physiology is None:
                     raise PhysiologyError("restore_blocked")
                 play["_pulse_blob"] = blob
+            if play is not None and "platform" in play:
+                try:
+                    if self.provider_dispatch is None:
+                        raise ValueError("provider runtime unavailable")
+                    play["_provider_state"] = self.provider_dispatch.restore(
+                        play["platform"], play["playthrough_id"], play["revision"], play["elapsed_ms"])
+                except (ValueError, KeyError, TypeError) as exc:
+                    raise PhysiologyError("restore_blocked") from exc
+                play["_provider_pending"] = {}
+                play["_provider_connection"] = connection
             receipt, changed = self._dispatch(state, actor, command)
             if changed and command.kind == "start_playthrough":
                 started = state["plays"][receipt.data["playthrough_id"]]
@@ -235,9 +256,19 @@ class SQLiteAuthority:
                     session = self.physiology.open()
                     self._persist_pulse(connection, started, session, session.snapshot())
                     self._update_continuation(started)
+                if self.provider_dispatch is not None and started["case_id"] == "Fixture-A":
+                    started["platform"] = self.provider_dispatch.initialize(started["playthrough_id"], started["revision"])
+                    self._update_continuation(started)
                 if self.demo_release:
                     connection.execute("INSERT INTO local_sessions VALUES (?,?)",(started["playthrough_id"],started["case_id"]))
             if play is not None:
+                provider_state = play.pop("_provider_state", None)
+                pending = play.pop("_provider_pending", {})
+                play.pop("_provider_connection", None)
+                if changed and provider_state is not None:
+                    self.provider_dispatch.checkpoint(play["platform"], provider_state, play["playthrough_id"], play["revision"])
+                    for manifest, payload in pending.values():
+                        put_waveform(connection, manifest, payload)
                 session = play.pop("_pulse_session", None)
                 blob = play.pop("_pulse_blob", None)
                 if changed and "physiology" in play:
@@ -352,7 +383,7 @@ class SQLiteAuthority:
         play = state["plays"].get(command.target_id)
         if play is None:
             return False
-        if command.kind in {"release_result", "record_processing_failure"}:
+        if command.kind in {"release_result", "record_processing_failure", "release_platform_result"}:
             return actor.role == "authority"
         if actor.role == "authority":
             return False
@@ -373,6 +404,10 @@ class SQLiteAuthority:
             return Receipt("encounter_complete", command.target_id, play["revision"]), False
         if play["status"] == "active" and command.kind in review_commands:
             return Receipt("review_not_available", command.target_id, play["revision"]), False
+        if command.kind == "order_platform_investigation":
+            return self._order_platform(play, command)
+        if command.kind == "release_platform_result":
+            return self._release_platform(play, command)
         if command.kind == "order_tests":
             return self._order_tests(play, command)
         if command.kind == "wait":
@@ -535,6 +570,111 @@ class SQLiteAuthority:
             True,
         )
 
+    def _order_platform(self, play, command):
+        if "platform" not in play or self.provider_dispatch is None:
+            return Receipt("unsupported_command", command.target_id, play["revision"]), False
+        payload = command.payload
+        if set(payload) != {"order_id", "investigation_id", "version"}:
+            return Receipt("invalid_command", command.target_id, play["revision"]), False
+        order_id, investigation, version = (payload[k] for k in ("order_id", "investigation_id", "version"))
+        for value in (order_id, investigation, version):
+            require_valid("Identifier", value)
+        platform = play["platform"]
+        if order_id in platform["orders"]:
+            return Receipt("order_exists", command.target_id, play["revision"]), False
+        if len(platform["orders"]) >= 64:
+            return Receipt("capacity_exceeded", command.target_id, play["revision"]), False
+        definition = self.provider_dispatch.definition(investigation, version)
+        if definition is None:
+            return Receipt("unsupported_investigation", command.target_id, play["revision"]), False
+        now = play["elapsed_ms"]
+        capture = now + definition["collection_delay_ms"]
+        process = capture + definition["processing_delay_ms"]
+        release = process + definition["release_delay_ms"]
+        if release > MAX_CLINICAL_TIME_MS:
+            return Receipt("clock_overflow", command.target_id, play["revision"]), False
+        platform["orders"][order_id] = {"investigation_id": investigation, "version": version,
+            "ordered_at_ms": now, "capture_at_ms": capture, "process_at_ms": process,
+            "release_at_ms": release, "status": "ordered", "validated": False,
+            "result": None, "manifests": {}}
+        self._append_event(play, now, 2, "provider_ordered", order_id,
+                           {"investigation_id": investigation, "version": version})
+        self._schedule(play, capture, 3, "provider_capture", order_id, {})
+        self._schedule(play, process, 4, "provider_process", order_id, {})
+        if definition["release_policy"] == "automatic":
+            self._schedule(play, release, 5, "provider_release", order_id, {})
+        play["revision"] += 1
+        return Receipt("committed", command.target_id, play["revision"], {"order_id": order_id}), True
+
+    def _provider_boundary(self, play, target_ms):
+        if "platform" not in play:
+            return
+        state = play["_provider_state"]
+        provider = self.provider_dispatch.provider
+        limit = self.provider_dispatch.manifest["resource_limits"]["max_advance_ms"]
+        while state.time_ms < target_ms:
+            state = provider.propose_advance(state, min(target_ms, state.time_ms + limit))
+        if state.time_ms != target_ms:
+            raise ValueError("provider clock moved backwards")
+        play["_provider_state"] = state
+
+    def _process_provider_event(self, play, kind, order_id, time_ms):
+        order = play["platform"]["orders"].get(order_id)
+        if order is None or order["status"] == "cancelled":
+            return True
+        if kind == "provider_capture":
+            if order["status"] != "ordered":
+                raise ValueError("provider capture out of sequence")
+            definition = self.provider_dispatch.definition(order["investigation_id"], order["version"])
+            if definition is None:
+                raise PhysiologyError("restore_blocked")
+            request, result, artifacts = self.provider_dispatch.acquire(
+                play["_provider_state"], definition, play["playthrough_id"], play["revision"] + 1, order_id)
+            if result["status"] != "available":
+                raise ValueError("provider did not return an available result")
+            order["request"] = request
+            order["result"] = result
+            order["manifests"] = {key: pair[0] for key, pair in artifacts.items()}
+            play["_provider_pending"].update(artifacts)
+            order["status"] = "processing"
+            self._append_event(play, time_ms, 3, "provider_acquired", order_id,
+                               {"acquisition_id": request["acquisition_id"]})
+        elif kind == "provider_process":
+            if order["status"] != "processing":
+                raise ValueError("provider processing out of sequence")
+            order["validated"] = True
+            self._append_event(play, time_ms, 4, "provider_validated", order_id,
+                               {"acquisition_id": order["request"]["acquisition_id"]})
+        else:
+            self._commit_platform_release(play, order_id, order, time_ms)
+        return True
+
+    def _commit_platform_release(self, play, order_id, order, time_ms):
+        if not order["validated"]:
+            raise ValueError("provider result has not been validated")
+        for key, manifest in order["manifests"].items():
+            if key not in play["_provider_pending"]:
+                try:
+                    get_waveform(play["_provider_connection"], manifest)
+                except ValueError as exc:
+                    raise PhysiologyError("corrupt_artifact") from exc
+        self.provider_dispatch.release(order, time_ms)
+        self._append_event(play, time_ms, 5, "provider_released", order_id,
+                           {"acquisition_id": order["request"]["acquisition_id"]})
+
+    def _release_platform(self, play, command):
+        if "platform" not in play or set(command.payload) != {"order_id"}:
+            return Receipt("invalid_command", command.target_id, play["revision"]), False
+        order_id = command.payload["order_id"]
+        require_valid("Identifier", order_id)
+        order = play["platform"]["orders"].get(order_id)
+        if (order is None or order["status"] != "processing" or not order["validated"]
+                or play["elapsed_ms"] < order["release_at_ms"]):
+            return Receipt("release_not_eligible", command.target_id, play["revision"]), False
+        self._commit_platform_release(play, order_id, order, play["elapsed_ms"])
+        play["revision"] += 1
+        return Receipt("committed", command.target_id, play["revision"], {"order_id": order_id}), True
+
     def _order_tests(
         self, play: dict[str, Any], command: Command
     ) -> tuple[Receipt, bool]:
@@ -673,6 +813,7 @@ class SQLiteAuthority:
                 last_time = scheduled["time_ms"]
                 count_at_timestamp = 1
             self.scheduler.check_chain(count_at_timestamp)
+            self._provider_boundary(play, scheduled["time_ms"])
             self._pulse_boundary(play,scheduled["time_ms"],scheduled)
             play["elapsed_ms"] = scheduled["time_ms"]
             play["_scheduler_cursor"] = {
@@ -685,6 +826,7 @@ class SQLiteAuthority:
                 play.pop("_scheduler_cursor", None)
             if not processed:
                 return False
+        self._provider_boundary(play, target_ms)
         self._pulse_boundary(play,target_ms)
         play["elapsed_ms"] = target_ms
         return True
@@ -694,6 +836,8 @@ class SQLiteAuthority:
         kind = str(scheduled["kind"])
         subject_id = str(scheduled["subject_id"])
         payload = dict(scheduled["payload"])
+        if kind in {"provider_capture", "provider_process", "provider_release"}:
+            return self._process_provider_event(play, kind, subject_id, time_ms)
         if kind == "disease_transition":
             play["state"].update(payload)
             self._append_event(play, time_ms, 1, kind, subject_id, payload)
@@ -1174,6 +1318,14 @@ class SQLiteAuthority:
             "interpretation_aids": [dict(aid) for aid in play["interpretation_aids"] if aid["delivered_at_ms"] <= submitted_at],
         }
 
+        # No pending provider result may be released after submission.
+        if "platform" in play:
+            for order_id, order in play["platform"]["orders"].items():
+                if order["status"] in {"ordered", "processing"}:
+                    order["status"] = "cancelled"
+                    play["schedule"] = [event for event in play["schedule"] if not (
+                        event["subject_id"] == order_id and event["kind"] in
+                        {"provider_capture", "provider_process", "provider_release"})]
         # Freeze adjudication inputs before changing any outstanding order states.
         play["submission"] = submission
         play["debrief"] = self._build_debrief(play, case, submission, accessible_evidence)
@@ -1438,6 +1590,7 @@ class SQLiteAuthority:
             "private_case_sha256": _sha256(play["_private_case"]),
             "random_stream_state": {"fixture": "Fixture-A:stable-v1"},
             **({"physiology": dict(play["physiology"])} if "physiology" in play else {}),
+            **({"platform": dict(play["platform"])} if "platform" in play else {}),
         }
 
     def _update_continuation(self, play: dict[str, Any]) -> None:
@@ -1578,6 +1731,49 @@ class SQLiteAuthority:
                 "review": play.get("review") or ({"status": "prompted"} if play["status"] == "encounter_complete" else None),
             },
         )
+
+    def _platform_read(self, connection, actor, playthrough_id):
+        state = self._load_state(connection)
+        play = state["plays"].get(playthrough_id)
+        if play is None:
+            return "not_found", None
+        if actor.role != "learner" or actor.actor_id != play["owner_id"]:
+            return "forbidden", None
+        if "platform" not in play:
+            return "unavailable", None
+        if self.provider_dispatch is None or not self._continuation_available(play):
+            return "restore_blocked", None
+        try:
+            self.provider_dispatch.restore(play["platform"], playthrough_id, play["revision"], play["elapsed_ms"])
+        except (ValueError, KeyError, TypeError):
+            return "restore_blocked", None
+        return "available", play
+
+    def project_platform(self, actor, playthrough_id):
+        """Read the closed engineering projection; no private candidates are included."""
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
+            status, play = self._platform_read(connection, actor, playthrough_id)
+            if status != "available":
+                raise PermissionError(status)
+            return self.provider_dispatch.projection(play["platform"], playthrough_id,
+                play["revision"], play["elapsed_ms"], play["status"])
+
+    def read_waveform(self, actor, playthrough_id, artifact_id):
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
+            status, play = self._platform_read(connection, actor, playthrough_id)
+            if status != "available":
+                return ArtifactAccess(status)
+            for order in play["platform"]["orders"].values():
+                manifest = order["manifests"].get(artifact_id)
+                if manifest is not None and order["status"] == "released" and manifest["visibility"] == "released":
+                    try:
+                        data = get_waveform(connection, manifest)
+                        return ArtifactAccess("available", {"manifest": public_manifest(manifest), "data": data})
+                    except (ValueError, TypeError, KeyError):
+                        return ArtifactAccess("corrupt_artifact")
+            return ArtifactAccess("unavailable")
 
     def read_artifact(self, actor: Actor, playthrough_id: str, artifact_id: str) -> ArtifactAccess:
         with closing(self._connect()) as connection:

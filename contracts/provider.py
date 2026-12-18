@@ -43,12 +43,14 @@ def acquisition_id(fields):
     return "acq-" + canonical_sha256(data)
 
 
-def make_acquisition_request(state, definition, encounter_id, source_revision):
+def make_acquisition_request(state, definition, encounter_id, source_revision, order_id=None):
     fields = {"schema_version": 1, "encounter_id": encounter_id, "source_revision": source_revision,
               "source_time_ms": state.time_ms, "profile_id": state.profile_id,
               "profile_version": state.profile_version, "seed": state.seed,
               "investigation_id": definition["investigation_id"], "investigation_version": definition["version"],
               "provider_id": state.provider_id, "provider_version": state.provider_version}
+    if order_id is not None:
+        fields["order_id"] = order_id
     return {**fields, "acquisition_id": acquisition_id(fields)}
 
 

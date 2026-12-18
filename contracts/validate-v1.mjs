@@ -101,6 +101,12 @@ function semantics(kind, v) {
     if (!unique(v.channels, "code")) errors.push("$:duplicate_channel");
     if (v.format === "f32le" && (v.shape.length !== 2 || v.shape[1] !== v.channels.length))
       errors.push("$:array_layout");
+    const metadata = ["sampling", "byte_length", "sha256"].filter(k => Object.hasOwn(v, k));
+    if (metadata.length && metadata.length !== 3) errors.push("$:waveform_metadata");
+    if (v.format === "f32le" && metadata.length === 3 && v.shape.length === 2 &&
+      (v.shape[0] * v.shape[1] * 4 !== v.byte_length ||
+      Math.abs(v.shape[0] - v.sampling.duration_ms * v.sampling.sample_rate_hz / 1000) > 0.000001))
+      errors.push("$:array_layout");
   }
   if (kind === "Configuration" && (!unique(v.owners, "code") || !unique(v.providers, "provider_id")))
     errors.push("$:duplicate_owner_or_provider");
@@ -124,6 +130,8 @@ function semantics(kind, v) {
   if (kind === "PublicProjection") {
     if (!unique(v.observations, "observation_id") || !unique(v.artifacts, "artifact_id")) errors.push("$:duplicate_id");
     if (v.orders.some(order => order.ordered_at_ms > v.time_ms)) errors.push("$:future_order");
+    const orderIds = v.orders.filter(order => Object.hasOwn(order, "order_id")).map(order => order.order_id);
+    if (new Set(orderIds).size !== orderIds.length) errors.push("$:duplicate_order");
     for (const obs of v.observations) {
       if (obs.released_at_ms === null || obs.released_at_ms > v.time_ms) errors.push("$:unreleased");
     }

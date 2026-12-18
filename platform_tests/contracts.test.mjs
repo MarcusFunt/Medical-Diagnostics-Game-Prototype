@@ -40,3 +40,9 @@ test("acquisition identity and provider binding match the Python fixture", async
     profile_id:request.profile_id,profile_version:request.profile_version,seed:8,source_time_ms:request.source_time_ms};
   await assert.rejects(validateProviderResult(wrongCheckpoint,request,manifest,definition));
 });
+test("waveform public contracts and order-bound acquisition match Python", async () => {
+  const {cases, request} = read("waveform-contract-v1.json");
+  for (const c of cases) assert.equal(validate(c.kind, c.value).length === 0, c.valid);
+  assert.equal(await acquisitionId(request), request.acquisition_id);
+  assert.notEqual(await acquisitionId({...request, order_id:"order-2"}), request.acquisition_id);
+});

@@ -163,6 +163,14 @@ def _semantics(kind, value):
             errors.append("$:duplicate_channel")
         if value["format"] == "f32le" and (len(value["shape"]) != 2 or value["shape"][1] != len(value["channels"])):
             errors.append("$:array_layout")
+        metadata = {"sampling", "byte_length", "sha256"} & value.keys()
+        if metadata and len(metadata) != 3:
+            errors.append("$:waveform_metadata")
+        if value["format"] == "f32le" and len(metadata) == 3 and len(value["shape"]) == 2:
+            sampling = value["sampling"]
+            if (math.prod(value["shape"]) * 4 != value["byte_length"] or
+                    abs(value["shape"][0] - sampling["duration_ms"] * sampling["sample_rate_hz"] / 1000) > 0.000001):
+                errors.append("$:array_layout")
     if kind == "Configuration":
         if not _unique(value["owners"], "code") or not _unique(value["providers"], "provider_id"):
             errors.append("$:duplicate_owner_or_provider")
@@ -194,6 +202,9 @@ def _semantics(kind, value):
             errors.append("$:duplicate_id")
         if any(order["ordered_at_ms"] > value["time_ms"] for order in value["orders"]):
             errors.append("$:future_order")
+        order_ids = [order["order_id"] for order in value["orders"] if "order_id" in order]
+        if len(order_ids) != len(set(order_ids)):
+            errors.append("$:duplicate_order")
         for obs in value["observations"]:
             if obs["released_at_ms"] is None or obs["released_at_ms"] > value["time_ms"]:
                 errors.append("$:unreleased")
