@@ -1,0 +1,55 @@
+[
+  {
+    "value": null,
+    "sha256": "3dc3df41f354cf31193b8b25276760191321f4661a8ce158d5675a7420488d9b"
+  },
+  {
+    "value": true,
+    "sha256": "0dbefb4639551bc45eb8fd259a34cf1ca856f1fca6ae929eb0f876c4afc5831a"
+  },
+  {
+    "value": 0,
+    "sha256": "6014279b9355c903f14b887e6b0cbb73d30e93edba6c279aefe217b61c2e9281"
+  },
+  {
+    "value": -0.0,
+    "sha256": "6014279b9355c903f14b887e6b0cbb73d30e93edba6c279aefe217b61c2e9281"
+  },
+  {
+    "value": 1.25,
+    "sha256": "2aa753c04884885878867a2b056aa7b2a4a55c99029a58a7a114af44d95479b2"
+  },
+  {
+    "value": 0.1,
+    "sha256": "84427ed6d52b74437bcc5c6b6034d22e1b0f7d2d3da9e1c61a9d324ddbc56fc6"
+  },
+  {
+    "value": 9007199254740991,
+    "sha256": "30f5187a44c7da4e0832ae8c4fca855d28c347d9b15e49b02d82cf8a376e2342"
+  },
+  {
+    "value": {
+      "z": 1,
+      "a": [
+        false,
+        null,
+        3.141592653589793
+      ],
+      "é": "line\nquote\"",
+      "😀": "astral",
+      "": "sort"
+    },
+    "sha256": "6c7905f20ba12a17362ba815f217e9f147e54d8b5865f44f408f57c15240ee4a"
+  },
+  {
+    "value": [
+      "1",
+      1,
+      true,
+      {
+        "nested": []
+      }
+    ],
+    "sha256": "7a7859cf81eb83b5b76a6cde39b17dfcc76904f9f0ccfc51bea2efbb64e50b84"
+  }
+]

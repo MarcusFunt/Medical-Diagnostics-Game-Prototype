@@ -1,0 +1,138 @@
+{
+  "request": {
+    "schema_version": 1,
+    "encounter_id": "enc-1",
+    "source_revision": 3,
+    "source_time_ms": 1200,
+    "profile_id": "engineering-rest",
+    "profile_version": "1",
+    "seed": 7,
+    "investigation_id": "vital_snapshot",
+    "investigation_version": "1",
+    "provider_id": "fixture-vitals",
+    "provider_version": "1",
+    "acquisition_id": "acq-0e51b97e94e57e64b8ca8c00158e3d111da1f0fcdf592b5c6853a0256ebabcae"
+  },
+  "result": {
+    "schema_version": 1,
+    "provider_id": "fixture-vitals",
+    "provider_version": "1",
+    "acquisition_id": "acq-0e51b97e94e57e64b8ca8c00158e3d111da1f0fcdf592b5c6853a0256ebabcae",
+    "encounter_id": "enc-1",
+    "source_revision": 3,
+    "source_time_ms": 1200,
+    "status": "available",
+    "observations": [
+      {
+        "schema_version": 1,
+        "observation_id": "obs-c57bbb08bff3fa14825f90c916119a3e",
+        "acquisition_id": "acq-0e51b97e94e57e64b8ca8c00158e3d111da1f0fcdf592b5c6853a0256ebabcae",
+        "encounter_id": "enc-1",
+        "source_revision": 3,
+        "code": {
+          "system": "local",
+          "code": "heart_rate"
+        },
+        "value": 72,
+        "unit": "1/min",
+        "observed_at_ms": 1200,
+        "acquired_at_ms": 1200,
+        "released_at_ms": null,
+        "status": "available",
+        "quality": "engineering_only",
+        "provenance_id": "prov-fixture",
+        "uncertainty": null
+      }
+    ],
+    "artifact_ids": [],
+    "warnings": []
+  },
+  "manifest": {
+    "schema_version": 1,
+    "provider_id": "fixture-vitals",
+    "provider_version": "1",
+    "pin": "local-fixture-1",
+    "domain": "systemic",
+    "kind": "continuous",
+    "inputs": [
+      {
+        "code": "heart_rate",
+        "unit": "1/min",
+        "min": 30,
+        "max": 200,
+        "mutable": true
+      },
+      {
+        "code": "systolic_pressure",
+        "unit": "mm[Hg]",
+        "min": 50,
+        "max": 220,
+        "mutable": true
+      },
+      {
+        "code": "diastolic_pressure",
+        "unit": "mm[Hg]",
+        "min": 30,
+        "max": 150,
+        "mutable": true
+      }
+    ],
+    "outputs": [
+      {
+        "code": "heart_rate",
+        "unit": "1/min"
+      },
+      {
+        "code": "systolic_pressure",
+        "unit": "mm[Hg]"
+      },
+      {
+        "code": "diastolic_pressure",
+        "unit": "mm[Hg]"
+      }
+    ],
+    "dependencies": [],
+    "step_ms": null,
+    "restore": "serialized",
+    "resource_limits": {
+      "max_advance_ms": 900000,
+      "max_samples": 10000
+    },
+    "validation_scope": "Constant synthetic values for contract testing only"
+  },
+  "definition": {
+    "schema_version": 1,
+    "investigation_id": "vital_snapshot",
+    "version": "1",
+    "label": "Heart rate snapshot",
+    "specimen": "",
+    "method": "Synthetic fixture",
+    "requirements": [
+      {
+        "provider_id": "fixture-vitals",
+        "code": "heart_rate",
+        "unit": "1/min"
+      }
+    ],
+    "collection_delay_ms": 100,
+    "processing_delay_ms": 1000,
+    "release_delay_ms": 1000,
+    "release_policy": "automatic",
+    "result_schema": "Observation",
+    "failure_disposition": "unavailable"
+  },
+  "descriptor": {
+    "provider_id": "fixture-vitals",
+    "provider_version": "1",
+    "kind": "serialized",
+    "reference": "cp-02cccb97c4e2eff5e34f7f2a86ae9859f1c39e9146bb471b76716611bdf8866f",
+    "sha256": "02cccb97c4e2eff5e34f7f2a86ae9859f1c39e9146bb471b76716611bdf8866f",
+    "source_time_ms": 1200,
+    "seed": 7,
+    "encounter_id": "enc-1",
+    "source_revision": 3,
+    "profile_id": "engineering-rest",
+    "profile_version": "1"
+  },
+  "blob_hex": "7b2262696e64696e67223a7b22656e636f756e7465725f6964223a22656e632d31222c2270726f66696c655f6964223a22656e67696e656572696e672d72657374222c2270726f66696c655f76657273696f6e223a2231222c2270726f76696465725f6964223a22666978747572652d766974616c73222c2270726f76696465725f76657273696f6e223a2231222c2273656564223a372c22736f757263655f7265766973696f6e223a332c22736f757263655f74696d655f6d73223a313230307d2c22736368656d61223a22666978747572652d636865636b706f696e742f31222c227374617465223a7b227061796c6f6164223a7b2270726f66696c655f6964223a22656e67696e656572696e672d72657374222c2270726f66696c655f76657273696f6e223a2231222c2270726f76696465725f6964223a22666978747572652d766974616c73222c2270726f76696465725f76657273696f6e223a2231222c227175616e746974696573223a5b7b22636f6465223a2264696173746f6c69635f7072657373757265222c22756e6974223a226d6d5b48675d222c2276616c7565223a37387d2c7b22636f6465223a2268656172745f72617465222c22756e6974223a22312f6d696e222c2276616c7565223a37327d2c7b22636f6465223a22737973746f6c69635f7072657373757265222c22756e6974223a226d6d5b48675d222c2276616c7565223a3132307d5d2c2273656564223a372c2274696d655f6d73223a313230307d2c22736861323536223a2232396265343366613039366566376463656234666339313962366432666666636131633633383561363537356161333332393334396438346630343733306238227d7d"
+}

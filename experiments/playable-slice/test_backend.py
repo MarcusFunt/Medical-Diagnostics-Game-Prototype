@@ -17,8 +17,11 @@ class AppSliceTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.env = {**os.environ, "GAME_DB_PATH": str(Path(self.tmp.name) / "game.sqlite3")}
         self.play = None
+        self.database_id = None
 
     def run_backend(self, request, model=None):
+        if request["op"] in {"start", "command"}:
+            request = {**request, "database_id": self.database_id}
         p = subprocess.Popen([sys.executable, str(BACKEND)], stdin=subprocess.PIPE,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              text=True, env=self.env)
@@ -34,6 +37,8 @@ class AppSliceTests(unittest.TestCase):
                 self.assertEqual(p.wait(timeout=15), 0)
                 p.stdout.close()
                 p.stderr.close()
+                if request["op"] == "bootstrap":
+                    self.database_id = event["data"]["database_id"]
                 return event["data"]
             self.assertEqual(event["type"], "model_request")
             result = (model(event) if callable(model) else model) or {"status": "unavailable"}

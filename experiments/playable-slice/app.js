@@ -4,9 +4,13 @@ import { resolveSessionSelection, sessionNotice, renderDebriefHtml, inspectionAr
 
 const $=id=>document.getElementById(id);
 const monitor=createMonitorPanel({panel:$("physiology-monitor"),screen:$("pme-screen"),values:$("pulse-values"),status:$("monitor-status"),measurements:$("pme-measurements"),rendererStatus:$("pme-renderer-status")});
-let csrf="",playId="",projection=null,auth=false,locked=false,pending=null,databaseId="";
+let csrf="",playId="",projection=null,auth=false,locked=false,pending=null,databaseId="",initialized=false,recoveryIssue="";
 let recovered=null;
-try{recovered=parsePending(sessionStorage.getItem(PENDING_KEY));}catch{/* Mutation is blocked if storage is unavailable. */}
+try{
+  const raw=sessionStorage.getItem(PENDING_KEY);
+  recovered=parsePending(raw);
+  if(raw!==null&&!recovered)recoveryIssue="unreadable";
+}catch{recoveryIssue="storage_unavailable";}
 const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const seconds=v=>(v/1000).toFixed(1)+" s";
 function note(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" error":"");}
@@ -28,14 +32,15 @@ async function post(path,data={}){
   return r.json();
 }
 async function busy(fn,retry=false,activity=null){
-  if(locked||pending&&!retry)return;
+  if(locked||!initialized||recoveryIssue||pending&&!retry)return;
   const focusBefore=document.activeElement;
   const activityRegion=activity?$("physiology-monitor"):null;
   if(activity){note(activity);activityRegion?.setAttribute("aria-busy","true");}
   locked=true;updateEnabled();
   try{await fn();}catch(e){
-    note(pending?"Response uncertain. Retry the same request; no new action will be sent.":"Operation blocked: "+e.message,true);
-  }finally{locked=false;activityRegion?.setAttribute("aria-busy","false");updateEnabled();if(pending)$("retry-command").focus();else if(document.activeElement===document.body&&focusBefore?.isConnected&&!focusBefore.disabled&&!focusBefore.closest("[hidden]"))focusBefore.focus();}
+    note(recoveryIssue==="different_database"?"The database changed. Check the encounter before discarding the saved request.":
+      pending?"Response uncertain. Retry the same request; no new action will be sent.":"Operation blocked: "+e.message,true);
+  }finally{locked=false;activityRegion?.setAttribute("aria-busy","false");updateEnabled();if(pending||recoveryIssue&&recoveryIssue!=="storage_unavailable")$("retry-command").focus();else if(document.activeElement===document.body&&focusBefore?.isConnected&&!focusBefore.disabled&&!focusBefore.closest("[hidden]"))focusBefore.focus();}
 }
 async function sendMutation(path,body){
   // Persist before sending, so refresh after a lost response cannot create a new command.
@@ -47,14 +52,30 @@ async function sendMutation(path,body){
 async function retryMutation(){
   const request=pending;
   if(!request)return;
+  if(request.databaseId!==databaseId){
+    pending=null;recoveryIssue="different_database";
+    throw Error("database_mismatch");
+  }
   const response=await post(request.path,request.body);
+  if(response.status==="database_mismatch"){
+    pending=null;recoveryIssue="different_database";
+    throw Error("database_mismatch");
+  }
   // An HTTP/backend transport error is ambiguous. Keep original request identity.
   if(response.status==="internal_error"||response.status==="invalid_request")throw Error("backend_response_uncertain");
   await finishMutation(request.path,request.body,response);
   sessionStorage.removeItem(PENDING_KEY);
   pending=null;
 }
-$("retry-command").addEventListener("click",()=>busy(retryMutation,true));
+$("retry-command").addEventListener("click",()=>{
+  if(recoveryIssue==="unreadable"||recoveryIssue==="different_database"){
+    try{sessionStorage.removeItem(PENDING_KEY);recoveryIssue="";recovered=null;updateEnabled();
+      note("Saved request discarded. Check the encounter before issuing another action.");}
+    catch{note("Saved request could not be removed. Actions remain blocked.",true);}
+    return;
+  }
+  void busy(retryMutation,true);
+});
 function setSelected(p){
   const nextPlayId=p?.target_id||"";
   resetSessionScopedDrafts(playId,nextPlayId,[$("ask-form"),$("diagnosis-form")]);
@@ -63,7 +84,7 @@ function setSelected(p){
 async function refresh(select=playId){
   const state=await get("/api/bootstrap"+(select?"?play="+encodeURIComponent(select):""));
   const selection=resolveSessionSelection(state,select);
-  if(state.status!=="ok"||typeof state.database_id!=="string")throw Error("backend_not_ready");
+  if(state.status!=="ok"||typeof state.database_id!=="string"||!/^[0-9a-f]{32}$/.test(state.database_id))throw Error("backend_not_ready");
   databaseId=state.database_id;
   csrf=state.csrf;auth=state.auth.connected;
   $("auth-status").textContent=auth?"Connected to "+state.auth.model+" (session memory only)":"Not signed in. New patient turns are unavailable.";
@@ -79,8 +100,9 @@ async function refresh(select=playId){
 function current(){return projection?.data||{};}
 function updateEnabled(){
   const active=!!projection&&projection.status==="active"&&current().continuation_status!=="restore_blocked";
-  const blocked=locked||!!pending;
-  $("retry-command").hidden=!pending;
+  const blocked=!initialized||locked||!!pending||!!recoveryIssue;
+  $("retry-command").hidden=!pending&&(!recoveryIssue||recoveryIssue==="storage_unavailable");
+  $("retry-command").textContent=recoveryIssue?"Discard saved request":"Retry same request";
   $("retry-command").disabled=locked;
   for(const c of document.querySelectorAll("#catalog button,#sessions button,#connect,#disconnect,#orders button,#review-form button,#review-form input,#review-form select,#review-form textarea"))c.disabled=blocked;
   for(const id of ["ask-form","diagnosis-form"]){const e=$(id);for(const c of e.querySelectorAll("input,button,select,textarea"))c.disabled=blocked||!active||(id==="ask-form"&&!auth);}
@@ -93,6 +115,15 @@ function updateEnabled(){
 function show(){
   void monitor.update(projection);
   const d=current(),orders=d.orders||{},results=d.released_results||{};
+  for(const [index,button] of [...document.querySelectorAll("#sessions [data-play]")].entries()){
+    const item=button.closest(".library-item"),selected=button.dataset.play===playId;
+    item.classList.toggle("active",selected);
+    if(selected&&projection){
+      const elapsed=seconds(projection.elapsed_ms),caseId=d.case_id||item.querySelector("strong").textContent;
+      item.querySelector("small").textContent=elapsed+" · "+projection.status;
+      button.setAttribute("aria-label",savedSessionAriaLabel(caseId,projection.status,elapsed,index));
+    }
+  }
   $("encounter-meta").textContent=projection?d.case_id+" · "+projection.status+" · revision "+projection.revision:"Choose a saved encounter or create a new playthrough.";
   $("clock").textContent="t = "+seconds(projection?.elapsed_ms||0);
   const history=d.dialogue_history||[];
@@ -277,13 +308,18 @@ $("diagnosis-form").addEventListener("submit",e=>{e.preventDefault();const a=$("
 });
 const initialPlay=recovered?.path==="/api/action"?recovered.body.playthrough_id:(new URLSearchParams(location.search).get("play")||"");
 refresh(initialPlay).then(selection=>{
+  initialized=true;
   if(recovered&&recovered.databaseId===databaseId){
     pending=recovered;updateEnabled();note("An unresolved request was recovered. Retry the same request; no new action will be sent.",true);$("retry-command").focus();
   }else if(recovered){
-    sessionStorage.removeItem(PENDING_KEY);
-    note("The saved request belongs to a different local database and was not replayed.",true);
+    recoveryIssue="different_database";
+    note("The saved request belongs to a different local database. Check the encounter before discarding it.",true);
+  }else if(recoveryIssue){
+    note(recoveryIssue==="unreadable"?"The saved request is unreadable. Check the encounter before discarding it.":
+      "Session storage is unavailable. Actions remain blocked.",true);
   }else{
     const message=sessionNotice(selection);if(message)note(message);
   }
-  recovered=null;
+  recovered=null;updateEnabled();
 }).catch(e=>note("Cannot load local backend: "+e.message,true));
+updateEnabled();

@@ -73,7 +73,12 @@ try{
     }
     # Unit suites each allocate their own temporary DB.
     Push-Location $Root
-    try{Run-Checked $Python @('-m','unittest','discover','-s','experiments/gate-a','-v')}finally{Pop-Location}
+    try{
+        Run-Checked $Python @('-m','unittest','discover','-s','experiments/gate-a','-v')
+        Run-Checked $Python @('contracts/generate_types.py','--check')
+        Run-Checked $Python @('-m','unittest','discover','-s','platform_tests','-v')
+        Run-Checked $Node @('--test','platform_tests/contracts.test.mjs')
+    }finally{Pop-Location}
     Push-Location $App
     try{
         Run-Checked $Python @('-m','unittest','discover','-p','test_*.py','-v')

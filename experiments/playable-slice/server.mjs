@@ -291,10 +291,10 @@ async function handle(req,res) {
     const body=await readBody(req);
     if (u.pathname==="/api/auth/start") return reply(res,200,await startAuth());
     if (u.pathname==="/api/auth/logout") {await logout();return reply(res,200,{connected:false});}
-    if (u.pathname==="/api/start") return reply(res,200,await queuedPython({op:"start",case_id:body.case_id,command_id:body.command_id}));
+    if (u.pathname==="/api/start") return reply(res,200,await queuedPython({op:"start",case_id:body.case_id,command_id:body.command_id,database_id:body.database_id}));
     if (u.pathname==="/api/action") return reply(res,200,await queuedPython({
       op:"command",playthrough_id:body.playthrough_id,kind:body.kind,payload:body.payload,
-      command_id:body.command_id,expected_revision:body.expected_revision}));
+      command_id:body.command_id,expected_revision:body.expected_revision,database_id:body.database_id}));
     if (u.pathname==="/api/asset" || u.pathname==="/api/metadata")
       return reply(res,200,await queuedPython({
         op:u.pathname==="/api/asset"?"asset":"metadata",

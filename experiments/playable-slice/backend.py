@@ -10,6 +10,7 @@ import os
 import sqlite3
 import sys
 import uuid
+from contextlib import closing
 from dataclasses import asdict
 from pathlib import Path
 
@@ -61,13 +62,12 @@ def sessions_table():
 
 
 def database_identity():
-    from contextlib import closing
     with closing(sqlite3.connect(DB)) as con:
         return con.execute("SELECT instance_id FROM local_database_identity WHERE singleton=1").fetchone()[0]
 
 
 def session_ids():
-    with sqlite3.connect(DB) as con:
+    with closing(sqlite3.connect(DB)) as con:
         return list(con.execute("SELECT playthrough_id, case_id FROM local_sessions ORDER BY rowid DESC"))
 
 
@@ -86,8 +86,11 @@ def ensure_fixture(authority):
             "demo-fixture-create", "catalog", None, "generate_case",
             {"case_id": "Fixture-A", "mandatory_evidence": True},
         ))
+        if result.status == "database_mismatch":
+            return False
         if result.status not in ("committed", "case_exists"):
             raise RuntimeError("fixture_creation_failed_" + result.status)
+    return True
 
 
 def handle(request):
@@ -95,10 +98,16 @@ def handle(request):
     if op not in {"bootstrap", "start", "command", "asset", "metadata"}:
         return {"status": "unsupported_operation"}
     sessions_table()
+    # A recovered browser command must never mutate a replacement database.
+    # Check before creating the fixture or dispatching any user command.
+    if op in {"start", "command"} and request.get("database_id") != database_identity():
+        return {"status": "database_mismatch"}
     install = os.environ.get("GAME_PULSE_INSTALL")
     authority = SQLiteAuthority(DB, worker=StubWorker(auto_prepare=True), luna=LunaPipe(),
-                                physiology=NativePulseRuntime(install) if install else None, demo_release=True, player_safe=True)
-    ensure_fixture(authority)
+                                physiology=NativePulseRuntime(install) if install else None, demo_release=True, player_safe=True,
+                                expected_database_id=request.get("database_id") if op in {"start", "command"} else None)
+    if not ensure_fixture(authority):
+        return {"status": "database_mismatch"}
     if op == "bootstrap":
         cases = authority.project(LEARNER, "catalog")
         entries = []
@@ -128,6 +137,8 @@ def handle(request):
             "start-" + play_id, "case:Fixture-A", None,
             "start_playthrough", {"playthrough_id": play_id},
         ))
+        if result.status == "database_mismatch":
+            return {"status": "database_mismatch"}
         if result.status != "committed":
             return to_dict(result)
         return {"status": "committed", "playthrough_id": play_id,
@@ -159,6 +170,8 @@ def handle(request):
     if not isinstance(revision, int) or isinstance(revision, bool) or revision < 0:
         return {"status": "invalid_command"}
     result = authority.execute(LEARNER, Command(command_id, play_id, revision, kind, data))
+    if result.status == "database_mismatch":
+        return {"status": "database_mismatch"}
     return {"receipt": to_dict(result),
             "projection": to_dict(authority.project(LEARNER, play_id))}
 

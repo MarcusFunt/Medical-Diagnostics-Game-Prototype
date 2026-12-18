@@ -1,0 +1,37 @@
+name: Platform contracts and shell spike
+on:
+  push:
+    branches: [main, 'feat/general-medical-simulation-platform']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONNOUSERSITE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check generated types and fixtures
+        run: python contracts/generate_types.py --check
+      - name: Python contract and Gate A bridge tests
+        run: python -m unittest discover -s platform_tests -v
+      - name: JavaScript contract tests
+        run: node --test platform_tests/contracts.test.mjs
+      - name: Install pinned shell spike dependencies
+        working-directory: experiments/platform-shell-spike
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck and build shell spike
+        working-directory: experiments/platform-shell-spike
+        run: npm run build
+      - name: Shell model tests
+        working-directory: experiments/platform-shell-spike
+        run: npm test

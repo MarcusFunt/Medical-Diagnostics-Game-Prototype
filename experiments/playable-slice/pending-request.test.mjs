@@ -2,14 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {parsePending,encodePending} from "./pending-request.mjs";
 const db="a".repeat(32), command_id="4f28e33d-67ae-4ed8-a3ce-3211b0ea5152";
+const body={command_id,playthrough_id:"p",expected_revision:2,kind:"ask_patient",payload:{question:"Prior episode?"}};
 test("reload preserves the exact command and database identity",()=>{
-  const body={command_id,playthrough_id:"p",expected_revision:2,kind:"ask_patient",payload:{question:"Prior episode?"}};
   const restored=parsePending(encodePending(db,"/api/action",body));
-  assert.deepEqual(restored.body,body);assert.equal(restored.databaseId,db);
+  assert.deepEqual(restored.body,{...body,database_id:db});assert.equal(restored.databaseId,db);
 });
-test("only known mutation envelopes can be recovered",()=>{
+test("legacy pending requests are upgraded without changing command identity",()=>{
+  const restored=parsePending(JSON.stringify({version:1,databaseId:db,path:"/api/action",body}));
+  assert.equal(restored.version,2);assert.deepEqual(restored.body,{...body,database_id:db});
+});
+test("only complete, correctly bound mutation envelopes are recoverable",()=>{
   assert.equal(parsePending("bad"),null);
   assert.throws(()=>encodePending(db,"/api/auth/logout",{command_id}));
   assert.throws(()=>encodePending(db,"/api/start",{case_id:"Fixture-A"}));
-  assert.throws(()=>encodePending(db,"/api/action",{command_id,playthrough_id:"p",kind:"wait",expected_revision:-1,payload:{}}));
+  assert.throws(()=>encodePending(db,"/api/action",{...body,expected_revision:-1}));
+  assert.throws(()=>encodePending(db,"/api/action",{...body,kind:"unknown"}));
+  assert.throws(()=>encodePending(db,"/api/action",{...body,payload:[]}));
+  const raw=JSON.parse(encodePending(db,"/api/action",body));
+  raw.body.database_id="b".repeat(32);
+  assert.equal(parsePending(JSON.stringify(raw)),null);
+  raw.body.database_id=db;raw.version=99;
+  assert.equal(parsePending(JSON.stringify(raw)),null);
+  assert.equal(parsePending(JSON.stringify({version:1,databaseId:[db],path:"/api/action",body})),null);
 });

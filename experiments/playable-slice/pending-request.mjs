@@ -1,20 +1,35 @@
-// One tab's unresolved mutation. No credentials. No automatic replay.
+// One tab's unresolved mutation. The stable storage key also reads v1 envelopes.
 export const PENDING_KEY="medical-game.pending.v1";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const database=/^[0-9a-f]{32}$/;
+const identifier=/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
+const kinds=new Set(["order_tests","wait","ask_patient","open_artifact","request_interpretation","submit_diagnosis","review_case","skip_review"]);
+const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
+const matches=(pattern,v)=>typeof v==="string"&&pattern.test(v);
+const keys=(v,expected)=>object(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
 export function parsePending(raw){
   if(typeof raw!=="string"||raw.length>32000)return null;
   try{
-    const r=JSON.parse(raw), b=r?.body;
-    if(r?.version!==1||!(/^[0-9a-f]{32}$/).test(r.databaseId)||!b||!uuid.test(b.command_id))return null;
-    if(r.path==="/api/start"&&typeof b.case_id==="string")return r;
-    if(r.path==="/api/action"&&typeof b.playthrough_id==="string"&&typeof b.kind==="string"&&
-       Number.isSafeInteger(b.expected_revision)&&b.expected_revision>=0&&b.payload&&
-       typeof b.payload==="object"&&!Array.isArray(b.payload))return r;
+    const r=JSON.parse(raw);
+    if(!keys(r,["version","databaseId","path","body"])||![1,2].includes(r.version)||!matches(database,r.databaseId)||!object(r.body))return null;
+    const b=r.body;
+    if(!matches(uuid,b.command_id))return null;
+    const legacy=r.version===1;
+    if(!legacy&&b.database_id!==r.databaseId)return null;
+    const extra=legacy?[]:["database_id"];
+    if(r.path==="/api/start"&&keys(b,["case_id","command_id",...extra])&&matches(identifier,b.case_id)){
+      return {...r,version:2,body:{...b,database_id:r.databaseId}};
+    }
+    if(r.path==="/api/action"&&keys(b,["playthrough_id","kind","expected_revision","payload","command_id",...extra])&&
+       matches(identifier,b.playthrough_id)&&kinds.has(b.kind)&&Number.isSafeInteger(b.expected_revision)&&
+       b.expected_revision>=0&&b.expected_revision<=2147483647&&object(b.payload)){
+      return {...r,version:2,body:{...b,database_id:r.databaseId}};
+    }
     return null;
   }catch{return null;}
 }
 export function encodePending(databaseId,path,body){
-  const raw=JSON.stringify({version:1,databaseId,path,body});
+  const raw=JSON.stringify({version:2,databaseId,path,body:{...body,database_id:databaseId}});
   if(!parsePending(raw))throw Error("Invalid pending request");
   return raw;
 }
