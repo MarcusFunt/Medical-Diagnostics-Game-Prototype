@@ -5,13 +5,15 @@ import hashlib
 import math
 import sqlite3
 import struct
+from copy import deepcopy
 
-from contracts.platform_v1 import canonical_sha256, require_valid
+from contracts.platform_v1 import require_valid
+from contracts.provider import waveform_artifact_id
 
 MAX_BYTES = 8_000_000
 
 
-def _layout(manifest):
+def validate_waveform_manifest(manifest):
     private = "schema_version" in manifest
     require_valid("ArtifactManifest" if private else "PublicArtifact", manifest)
     if not {"byte_length", "sha256", "sampling"} <= manifest.keys():
@@ -28,11 +30,13 @@ def _layout(manifest):
             any(c["scale"] == 0 for c in manifest["channels"]) or
             (private and manifest["visibility"] == "private" and manifest["released_at_ms"] is not None)):
         raise ValueError("invalid waveform timing or calibration")
+    if private and manifest["artifact_id"] != waveform_artifact_id(manifest):
+        raise ValueError("waveform identity does not match metadata")
     return frames, channels
 
 
 def verify_waveform(manifest, data):
-    frames, channels = _layout(manifest)
+    frames, channels = validate_waveform_manifest(manifest)
     if (type(data) is not bytes or len(data) != manifest["byte_length"] or
             hashlib.sha256(data).hexdigest() != manifest["sha256"] or
             any(not math.isfinite(v[0]) for v in struct.iter_unpack("<f", data))):
@@ -51,7 +55,11 @@ def encode_waveform(rows, channels, *, request, sampling, provenance_id, modalit
         if not isinstance(row, (list, tuple)) or len(row) != len(channels):
             raise ValueError("inconsistent channel count")
         for value in row:
-            if type(value) not in (int, float) or not math.isfinite(value):
+            try:
+                finite = type(value) in (int, float) and math.isfinite(value)
+            except OverflowError:
+                finite = False
+            if not finite:
                 raise ValueError("nonfinite waveform sample")
             try:
                 data.extend(struct.pack("<f", value))
@@ -61,13 +69,13 @@ def encode_waveform(rows, channels, *, request, sampling, provenance_id, modalit
     digest = hashlib.sha256(payload).hexdigest()
     manifest = {
         "schema_version": 1,
-        "artifact_id": "art-" + canonical_sha256([request["acquisition_id"], digest]),
         "encounter_id": request["encounter_id"], "acquisition_id": request["acquisition_id"],
         "source_revision": request["source_revision"], "modality": modality, "format": "f32le",
         "byte_length": len(payload), "sha256": digest, "shape": [len(rows), len(channels)],
-        "channels": channels, "sampling": sampling, "acquired_at_ms": request["source_time_ms"],
+        "channels": deepcopy(channels), "sampling": deepcopy(sampling), "acquired_at_ms": request["source_time_ms"],
         "released_at_ms": None, "provenance_id": provenance_id, "visibility": "private",
     }
+    manifest["artifact_id"] = waveform_artifact_id(manifest)
     verify_waveform(manifest, payload)
     return manifest, payload
 
@@ -107,7 +115,7 @@ def get(connection: sqlite3.Connection, manifest):
 
 
 def public_manifest(manifest):
-    require_valid("ArtifactManifest", manifest)
+    validate_waveform_manifest(manifest)
     if manifest["visibility"] != "released":
         raise ValueError("private waveform")
     return require_valid("PublicArtifact", {key: manifest[key] for key in

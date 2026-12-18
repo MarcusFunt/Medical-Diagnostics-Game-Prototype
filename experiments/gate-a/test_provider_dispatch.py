@@ -119,6 +119,28 @@ class ProviderDispatchTests(unittest.TestCase):
         self.assertEqual(p["observations"][0]["released_at_ms"], 3000)
         self.assertEqual(p["artifacts"], [])
 
+    def test_unavailable_provider_result_terminates_order_and_recovers(self):
+        original = self.dispatch.provider.acquire_bundle
+        def unavailable(*args):
+            result, _ = original(*args)
+            return {**result, "status": "unavailable", "observations": [], "artifact_ids": []}, {}
+        self.dispatch.provider.acquire_bundle = unavailable
+        self.assertEqual(self.order().status, "committed")
+        self.assertEqual(self.wait(3000).status, "committed")
+        self.assertEqual(self.projection()["orders"][0]["status"], "failed")
+        self.assertEqual(self.projection()["artifacts"], [])
+        self.a = self.factory(self.db)
+        self.assertEqual(self.wait(1).status, "committed")
+        self.assertEqual(self.projection()["orders"][0]["status"], "failed")
+
+    def test_zero_delay_investigation_processes_at_order_time(self):
+        definition = self.dispatch.registry.investigations[("engineering_snapshot", "1")]
+        definition.update(collection_delay_ms=0, processing_delay_ms=0, release_delay_ms=0)
+        self.assertEqual(self.order("immediate", "engineering_snapshot").status, "committed")
+        projection = self.projection()
+        self.assertEqual(projection["orders"][0]["status"], "released")
+        self.assertEqual(projection["observations"][0]["released_at_ms"], 0)
+
     def test_process_crash_after_blob_write_recovers_atomically(self):
         self.order()
         before = self.projection()
@@ -174,6 +196,19 @@ a.execute(Actor('learner-1'), Command('crash-wait', 'play-1', int(sys.argv[3]), 
             c.execute("UPDATE authority_state SET payload=?", (json.dumps(state),))
         self.a = self.factory(self.db)
         self.assertEqual(self.wait(1).status, "restore_blocked")
+
+    def test_changed_waveform_calibration_blocks_recovery(self):
+        self.order()
+        self.wait(1000)
+        with closing(sqlite3.connect(self.db)) as c, c:
+            state = json.loads(c.execute("SELECT payload FROM authority_state").fetchone()[0])
+            play = state["plays"][self.pid]
+            manifest = next(iter(play["platform"]["orders"]["wave-1"]["manifests"].values()))
+            manifest["channels"][0]["scale"] = 2
+            self.a._update_continuation(play)
+            c.execute("UPDATE authority_state SET payload=?", (json.dumps(state),))
+        self.a = self.factory(self.db)
+        self.assertEqual(self.wait(2000).status, "restore_blocked")
 
     def test_missing_runtime_and_wrong_provider_result_fail_closed(self):
         self.order()

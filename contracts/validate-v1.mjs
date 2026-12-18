@@ -93,9 +93,13 @@ function semantics(kind, v) {
   if (kind === "ArtifactManifest") {
     if (!unique(v.channels, "code")) errors.push("$:duplicate_channel");
     if ((v.visibility === "released" && v.released_at_ms === null)
+      || (v.visibility === "private" && v.released_at_ms !== null)
       || (v.released_at_ms !== null && v.released_at_ms < v.acquired_at_ms)) errors.push("$:release_time");
     if (v.format === "f32le" && (v.shape.length !== 2 || v.shape[1] !== v.channels.length
       || v.shape.reduce((a, b) => a * b, 1) * 4 !== v.byte_length || !v.sampling)) errors.push("$:array_layout");
+    else if (v.format === "f32le" && (Math.abs(v.shape[0] - v.sampling.duration_ms * v.sampling.sample_rate_hz / 1000) > 0.000001
+      || v.sampling.start_ms + v.sampling.duration_ms > v.acquired_at_ms)) errors.push("$:sampling_window");
+    if (v.format === "f32le" && v.channels.some(c => c.scale === 0)) errors.push("$:calibration");
   }
   if (kind === "PublicArtifact") {
     if (!unique(v.channels, "code")) errors.push("$:duplicate_channel");
@@ -103,6 +107,8 @@ function semantics(kind, v) {
       errors.push("$:array_layout");
     const metadata = ["sampling", "byte_length", "sha256"].filter(k => Object.hasOwn(v, k));
     if (metadata.length && metadata.length !== 3) errors.push("$:waveform_metadata");
+    if (v.format === "f32le" && metadata.length !== 3) errors.push("$:waveform_metadata");
+    if (v.format === "f32le" && v.channels.some(c => c.scale === 0)) errors.push("$:calibration");
     if (v.format === "f32le" && metadata.length === 3 && v.shape.length === 2 &&
       (v.shape[0] * v.shape[1] * 4 !== v.byte_length ||
       Math.abs(v.shape[0] - v.sampling.duration_ms * v.sampling.sample_rate_hz / 1000) > 0.000001))
@@ -135,6 +141,9 @@ function semantics(kind, v) {
     for (const obs of v.observations) {
       if (obs.released_at_ms === null || obs.released_at_ms > v.time_ms) errors.push("$:unreleased");
     }
+    for (const artifact of v.artifacts)
+      if (artifact.format === "f32le" && artifact.sampling &&
+          artifact.sampling.start_ms + artifact.sampling.duration_ms > v.time_ms) errors.push("$:future_waveform");
   }
   return errors;
 }
@@ -189,12 +198,20 @@ function tag(v) {
 }
 export function canonicalText(value) { return JSON.stringify(tag(value)); }
 
-// The authority issues this ID. Web Crypto keeps the encoding portable to browsers.
+// Web Crypto keeps canonical hashes portable to browsers.
+async function canonicalDigest(data) {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonicalText(data)));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
 export async function acquisitionId(fields) {
   const {acquisition_id: ignored, ...data} = fields;
   requireValid("AcquisitionRequest", {...data, acquisition_id:"pending"});
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonicalText(data)));
-  return "acq-" + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  return "acq-" + await canonicalDigest(data);
+}
+export async function waveformArtifactId(manifest) {
+  const fields = ["encounter_id", "acquisition_id", "source_revision", "modality", "format", "byte_length",
+    "sha256", "shape", "channels", "sampling", "acquired_at_ms", "provenance_id"];
+  return "art-" + await canonicalDigest(Object.fromEntries(fields.map(key => [key, manifest[key]])));
 }
 
 export async function validateProviderResult(result, request, manifest, definition, artifacts) {
@@ -208,7 +225,10 @@ export async function validateProviderResult(result, request, manifest, definiti
     throw Error("acquisition binding mismatch");
   for (const k of ["acquisition_id","encounter_id","source_revision","source_time_ms","provider_id","provider_version"])
     if (result[k] !== request[k]) throw Error("provider result binding mismatch: " + k);
-  if (result.status !== "available") return result;
+  if (result.status !== "available") {
+    if (artifacts && Object.keys(artifacts).length) throw Error("failed result has artifacts");
+    return result;
+  }
   const expected = new Map(definition.requirements.filter(r => r.provider_id === request.provider_id).map(r => [r.code,r.unit]));
   const outputs = new Map(manifest.outputs.map(o => [o.code,o.unit]));
   if (!expected.size || [...expected].some(([code,unit]) => outputs.get(code) !== unit)) throw Error("unavailable output");
@@ -224,6 +244,7 @@ export async function validateProviderResult(result, request, manifest, definiti
         result.artifact_ids.some(id => !Object.hasOwn(artifacts,id))) throw Error("artifact manifests required");
     for (const [id,a] of Object.entries(artifacts)) {
       requireValid("ArtifactManifest",a);
+      if (a.format === "f32le" && id !== await waveformArtifactId(a)) throw Error("waveform identity mismatch");
       if (a.artifact_id !== id || a.visibility !== "private" || a.released_at_ms !== null ||
           ["acquisition_id","encounter_id","source_revision"].some(k => a[k] !== request[k]) ||
           a.acquired_at_ms !== request.source_time_ms) throw Error("artifact binding mismatch");

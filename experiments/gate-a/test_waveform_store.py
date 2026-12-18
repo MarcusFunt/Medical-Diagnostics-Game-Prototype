@@ -33,7 +33,7 @@ class WaveformStoreTests(unittest.TestCase):
 
     def test_reject_invalid_samples_timing_and_corruption(self):
         for rows in ([[float("nan"), 1], [1, 2]], [[float("inf"), 1], [1, 2]], [[True, 1], [1, 2]],
-                     [[1], [1, 2]], [[1e100, 1], [1, 2]]):
+                     [[1], [1, 2]], [[1e100, 1], [1, 2]], [[10**400, 1], [1, 2]]):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 encode_waveform(rows, self.channels, request=self.request, sampling=self.sampling, provenance_id="prov-1")
         for patch in ({"sha256":"0"*64}, {"byte_length":12}, {"sampling":{**self.sampling, "duration_ms":500}},
@@ -58,3 +58,16 @@ class WaveformStoreTests(unittest.TestCase):
                 get(c, self.manifest)
             with self.assertRaises(ValueError):
                 put(c, self.manifest, self.data)
+
+    def test_artifact_identity_binds_calibration_and_provenance(self):
+        channels = [dict(c) for c in self.channels]
+        channels[0]["scale"] = 3
+        other, data = encode_waveform([[1, 2], [-3, 4]], channels,
+            request=self.request, sampling=self.sampling, provenance_id="prov-1")
+        self.assertEqual(data, self.data)
+        self.assertNotEqual(other["artifact_id"], self.manifest["artifact_id"])
+        changed_provenance, _ = encode_waveform([[1, 2], [-3, 4]], self.channels,
+            request=self.request, sampling=self.sampling, provenance_id="prov-2")
+        self.assertNotEqual(changed_provenance["artifact_id"], self.manifest["artifact_id"])
+        with self.assertRaises(ValueError):
+            verify_waveform({**self.manifest, "channels": channels}, self.data)

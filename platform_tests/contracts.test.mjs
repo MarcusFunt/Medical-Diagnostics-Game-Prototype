@@ -46,3 +46,19 @@ test("waveform public contracts and order-bound acquisition match Python", async
   assert.equal(await acquisitionId(request), request.acquisition_id);
   assert.notEqual(await acquisitionId({...request, order_id:"order-2"}), request.acquisition_id);
 });
+test("failed provider results cannot carry artifact manifests", async () => {
+  const {request, result, manifest, definition} = read("acquisition-binding-v1.json");
+  const failed = {...result, status:"unavailable", observations:[], artifact_ids:[]};
+  delete failed.checkpoint;
+  await assert.rejects(validateProviderResult(failed, request, manifest, definition, {unexpected:{}}));
+});
+test("waveform result binds calibration to the artifact identity", async () => {
+  const {request, result, manifest, definition} = read("acquisition-binding-v1.json");
+  const artifact = read("waveform-contract-v1.json").identity_vector;
+  const waveform = {...result, observations:[], artifact_ids:[artifact.artifact_id]};
+  const investigation = {...definition, result_schema:"ArtifactManifest"};
+  const artifacts = {[artifact.artifact_id]:artifact};
+  await validateProviderResult(waveform, request, manifest, investigation, artifacts);
+  artifact.channels[0].scale = 2;
+  await assert.rejects(validateProviderResult(waveform, request, manifest, investigation, artifacts));
+});

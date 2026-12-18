@@ -22,6 +22,9 @@ The scheduler captures at the configured collection time, validates at the
 processing time and releases at the eligible time. Manual release requires an
 authority actor. Each acquisition identity includes the encounter, order,
 source revision and time, profile, seed, provider and investigation versions.
+An investigation with zero delay is processed at the current clock boundary.
+An unavailable provider result terminates the order using the investigation's
+failure disposition and removes its remaining scheduled events.
 The provider supplies candidates and cannot release them. The dispatcher
 checks bindings and output ownership before accepting a candidate. The
 read-only engineering projection and waveform read API enforce encounter
@@ -41,9 +44,16 @@ fields, sampling, length and checksum.
 The `waveform_blobs` table stores immutable content-addressed bytes.
 Manifest, checkpoint, receipt and blob are committed in the same SQLite
 transaction. Reads and releases verify the bytes again. Identical payloads
-share a blob; separate acquisitions retain separate identities. No automatic
-deletion is implemented. A retention and garbage-collection policy is needed
-before production use.
+share a blob; separate acquisitions retain separate identities. Waveform identity
+covers immutable manifest fields, including calibration, sampling, provenance
+and acquisition binding. Release state is excluded. Recovery verifies the
+identity before continuing. No automatic deletion is implemented. A retention
+and garbage-collection policy is needed before production use.
+
+Earlier revisions of this experimental PR used a different waveform identity
+scheme. Isolated engineering databases created with those revisions require
+recreation before using this version. Existing encounters without the
+opt-in platform dispatcher are unaffected.
 
 ## Recovery
 

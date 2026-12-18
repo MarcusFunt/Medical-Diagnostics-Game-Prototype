@@ -10,7 +10,7 @@ from pathlib import Path
 from contracts.platform_v1 import canonical_sha256, require_valid
 from contracts.provider import ConstantFixtureProvider, make_acquisition_request, validate_provider_result
 from contracts.registry import Registry
-from waveform_store import encode_waveform, public_manifest, verify_waveform
+from waveform_store import encode_waveform, public_manifest, validate_waveform_manifest, verify_waveform
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "engineering" / "provider-dispatch-v1.json"
 
@@ -98,7 +98,7 @@ class EngineeringDispatcher:
         for order_id, order in orders.items():
             require_valid("Identifier", order_id)
             definition = self.definition(order["investigation_id"], order["version"])
-            if definition is None or order["status"] not in {"ordered", "processing", "released", "cancelled"}:
+            if definition is None or order["status"] not in {"ordered", "processing", "released", "cancelled", "failed", "unavailable"}:
                 raise ValueError("unknown persisted investigation or status")
             start = order["ordered_at_ms"]
             capture = start + definition["collection_delay_ms"]
@@ -120,6 +120,12 @@ class EngineeringDispatcher:
                     request["investigation_id"] != definition["investigation_id"] or
                     request["investigation_version"] != definition["version"]):
                 raise ValueError("persisted acquisition binding mismatch")
+            if order["status"] in {"failed", "unavailable"}:
+                if (order["status"] != self.failure_status(definition) or order["validated"] or
+                        order["manifests"] or order["result"]["status"] == "available" or capture > time_ms):
+                    raise ValueError("persisted provider failure mismatch")
+                validate_provider_result(order["result"], request, self.manifest, definition, {})
+                continue
             if order["status"] == "ordered" or capture > time_ms:
                 raise ValueError("persisted acquisition is premature")
             result = deepcopy(order["result"])
@@ -137,12 +143,17 @@ class EngineeringDispatcher:
                 elif observation["released_at_ms"] is not None:
                     raise ValueError("private observation was released")
             for manifest in manifests.values():
+                validate_waveform_manifest(manifest)
                 if released:
                     if (manifest["visibility"] != "released" or manifest["released_at_ms"] is None or
                             not release <= manifest["released_at_ms"] <= time_ms):
                         raise ValueError("persisted waveform release mismatch")
                     manifest.update(visibility="private", released_at_ms=None)
             validate_provider_result(result, request, self.manifest, definition, manifests)
+
+    @staticmethod
+    def failure_status(definition):
+        return "failed" if definition["failure_disposition"] == "processing_failed" else "unavailable"
 
     def checkpoint(self, platform, state, encounter_id, revision):
         descriptor, blob = self.provider.pack_checkpoint(state, self._anchor_request(state, encounter_id, revision))

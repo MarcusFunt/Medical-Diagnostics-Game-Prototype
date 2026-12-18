@@ -603,6 +603,8 @@ class SQLiteAuthority:
         self._schedule(play, process, 4, "provider_process", order_id, {})
         if definition["release_policy"] == "automatic":
             self._schedule(play, release, 5, "provider_release", order_id, {})
+        if not self._advance(play, now):
+            return Receipt("processing_blocked", command.target_id, play["revision"], {"committed_time_ms": now}), False
         play["revision"] += 1
         return Receipt("committed", command.target_id, play["revision"], {"order_id": order_id}), True
 
@@ -620,7 +622,7 @@ class SQLiteAuthority:
 
     def _process_provider_event(self, play, kind, order_id, time_ms):
         order = play["platform"]["orders"].get(order_id)
-        if order is None or order["status"] == "cancelled":
+        if order is None or order["status"] in {"cancelled", "failed", "unavailable"}:
             return True
         if kind == "provider_capture":
             if order["status"] != "ordered":
@@ -630,10 +632,15 @@ class SQLiteAuthority:
                 raise PhysiologyError("restore_blocked")
             request, result, artifacts = self.provider_dispatch.acquire(
                 play["_provider_state"], definition, play["playthrough_id"], play["revision"] + 1, order_id)
-            if result["status"] != "available":
-                raise ValueError("provider did not return an available result")
             order["request"] = request
             order["result"] = result
+            if result["status"] != "available":
+                order["status"] = self.provider_dispatch.failure_status(definition)
+                play["schedule"] = [event for event in play["schedule"] if not (
+                    event["subject_id"] == order_id and event["kind"] in {"provider_process", "provider_release"})]
+                self._append_event(play, time_ms, 3, "provider_failed", order_id,
+                                   {"acquisition_id": request["acquisition_id"], "disposition": order["status"]})
+                return True
             order["manifests"] = {key: pair[0] for key, pair in artifacts.items()}
             play["_provider_pending"].update(artifacts)
             order["status"] = "processing"
