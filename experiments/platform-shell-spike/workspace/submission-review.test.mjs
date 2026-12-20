@@ -8,7 +8,7 @@ const projection = () => ({ target_id: "play-1", revision: 4, elapsed_ms: 9000, 
   data: { platform: {
     orders: [{ order_id: "order-1", investigation_id: "engineering_waveform", status: "released", artifact_ids: ["wave-1"] },
       { order_id: "order-2", investigation_id: "other", status: "processing" }],
-    artifacts: [{ artifact_id: "wave-1", modality: "waveform", acquired_at_ms: 1000, released_at_ms: 3000, sha256: "f".repeat(64) }],
+    artifacts: [{ artifact_id: "wave-1", modality: "waveform", format: "f32le", acquired_at_ms: 1000, released_at_ms: 3000, sha256: "f".repeat(64) }],
     observations: [],
   } } });
 
@@ -61,4 +61,15 @@ test("review intent is restored only for the same authority revision and draft",
   assert.equal(recoverReview(storage, db, projection(), { ...draft, reasoning: "Changed" }).stale, true);
   rememberReview(storage, review); forgetReview(storage);
   assert.equal(values.size, 0);
+});
+
+test("review accepts verified ECG waveforms and rejects invalid metadata", () => {
+  const p = projection();
+  p.data.platform.artifacts[0].modality = "ecg";
+  assert.equal(makeReview(db, p, draft).evidence[0].checksum, "f".repeat(64));
+  p.data.platform.artifacts[0].format = "image";
+  assert.throws(() => makeReview(db, p, draft), /evidence/i);
+  p.data.platform.artifacts[0].format = "f32le";
+  p.data.platform.artifacts[0].released_at_ms = p.elapsed_ms + 1;
+  assert.throws(() => makeReview(db, p, draft), /evidence/i);
 });

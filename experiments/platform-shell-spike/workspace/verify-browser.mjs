@@ -149,6 +149,48 @@ try {
   await page.reload();
   await page.getByRole("button", { name: "Reasoning", exact: true }).click();
   await page.getByText("Released waveform · engineering_waveform", { exact: true }).waitFor();
+  // The adapter configuration uses the generic viewer and the same evidence review.
+  await page.route("**/api/start", async route => {
+    const result = await route.fetch();
+    assert.equal((await result.json()).status, "committed");
+    await route.abort("failed");
+  }, { times: 1 });
+  await page.getByRole("button", { name: "New waveform adapter encounter" }).click();
+  await page.getByRole("button", { name: "Retry same request" }).waitFor();
+  const adapterStart = await page.evaluate(() => JSON.parse(sessionStorage.getItem("medical-game.pending.v1")));
+  assert.equal(adapterStart.body.provider_configuration, "waveform-adapters-1");
+  await page.reload();
+  await page.getByRole("button", { name: "Retry same request" }).click();
+  await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Investigations", exact: true }).click();
+  await page.getByRole("button", { name: "Order engineering_generated_leads" }).click();
+  await page.getByRole("button", { name: "Advance 10 s" }).click();
+  await page.getByRole("button", { name: "Advance 5 s" }).click();
+  await page.getByRole("button", { name: "Inspect engineering_generated_leads" }).click();
+  await page.getByLabel("Waveform channel").selectOption("11");
+  await page.getByRole("img", { name: /V6.*mV/i }).waitFor();
+  if (process.env.GAME_WFDB_PYTHON) {
+    await page.getByRole("button", { name: "Order engineering_recorded_leads" }).click();
+    await page.getByRole("button", { name: "Advance 5 s" }).click();
+    await page.getByRole("button", { name: "Inspect engineering_recorded_leads" }).click();
+    await page.getByLabel("Waveform channel").selectOption("1");
+    await page.getByRole("img", { name: /II.*mV/i }).waitFor();
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "Investigations", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect engineering_generated_leads" }).click();
+  await page.getByRole("heading", { name: "Calibrated waveform" }).waitFor();
+  await page.getByRole("button", { name: "Reasoning", exact: true }).click();
+  await page.getByRole("checkbox", { name: /Cite engineering_generated_leads/ }).check();
+  if (process.env.GAME_WFDB_PYTHON)
+    await page.getByRole("checkbox", { name: /Cite engineering_recorded_leads/ }).check();
+  await page.getByLabel("Leading diagnosis").selectOption("DX-A");
+  await page.getByRole("button", { name: "Review submission" }).click();
+  await page.getByRole("button", { name: "Confirm submission" }).click();
+  await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
+  await page.getByText("Released waveform · engineering_generated_leads", { exact: true }).waitFor();
+  if (process.env.GAME_WFDB_PYTHON)
+    await page.getByText("Released waveform · engineering_recorded_leads", { exact: true }).waitFor();
   const notices = await page.request.get(origin + "/workspace/workspace-third-party-notices.txt");
   assert.equal(notices.status(), 200);
   assert.match(await notices.text(), /MIT License/);

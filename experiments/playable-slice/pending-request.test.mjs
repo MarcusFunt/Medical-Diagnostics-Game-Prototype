@@ -34,3 +34,14 @@ test("blocked and failed storage responses remain unresolved at both response le
   assert.equal(isUncertainResponse({ receipt: { status: "revision_conflict" } }), false);
   assert.equal(isUncertainResponse({ receipt: { status: "committed" } }), false);
 });
+
+test("waveform adapter starts retain their exact configuration across reload", () => {
+  for (const provider_configuration of ["waveform-1", "waveform-adapters-1"]) {
+    const start = { case_id: "Fixture-A", command_id, provider_configuration };
+    const restored = parsePending(encodePending(db, "/api/start", start));
+    assert.deepEqual(restored.body, { ...start, database_id: db });
+  }
+  assert.throws(() => encodePending(db, "/api/start", {
+    case_id: "Fixture-A", command_id, provider_configuration: "unregistered"
+  }));
+});

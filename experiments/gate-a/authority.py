@@ -245,7 +245,7 @@ class SQLiteAuthority:
                 try:
                     if self.provider_dispatch is None:
                         raise ValueError("provider runtime unavailable")
-                    play["_provider_state"] = self.provider_dispatch.restore(
+                    play["_provider_state"] = self._platform_dispatch(play).restore(
                         play["platform"], play["playthrough_id"], play["revision"], play["elapsed_ms"])
                 except Exception as exc:
                     raise PhysiologyError("restore_blocked") from exc
@@ -260,7 +260,8 @@ class SQLiteAuthority:
                     self._update_continuation(started)
                 if self.provider_dispatch is not None and started["case_id"] == "Fixture-A":
                     try:
-                        started["platform"] = self.provider_dispatch.initialize(started["playthrough_id"], started["revision"])
+                        dispatch = self.provider_dispatch.for_configuration(command.payload.get("provider_configuration") or "waveform-1")
+                        started["platform"] = dispatch.initialize(started["playthrough_id"], started["revision"])
                     except Exception as exc:
                         raise ProviderRuntimeError() from exc
                     self._update_continuation(started)
@@ -272,7 +273,7 @@ class SQLiteAuthority:
                 play.pop("_provider_connection", None)
                 if changed and provider_state is not None:
                     try:
-                        self.provider_dispatch.checkpoint(play["platform"], provider_state, play["playthrough_id"], play["revision"])
+                        self._platform_dispatch(play).checkpoint(play["platform"], provider_state, play["playthrough_id"], play["revision"])
                     except Exception as exc:
                         raise ProviderRuntimeError() from exc
                     for manifest, payload in pending.values():
@@ -524,10 +525,13 @@ class SQLiteAuthority:
         case_id = command.target_id.removeprefix("case:")
         playthrough_id = command.payload.get("playthrough_id", "")
         configuration = command.payload.get("provider_configuration")
-        if configuration is not None and (
-            configuration != "waveform-1" or self.provider_dispatch is None or case_id != "Fixture-A"
-        ):
-            return Receipt("invalid_command", command.target_id), False
+        if configuration is not None:
+            if self.provider_dispatch is None or case_id != "Fixture-A":
+                return Receipt("invalid_command", command.target_id), False
+            try:
+                self.provider_dispatch.for_configuration(configuration)
+            except (ValueError, TypeError):
+                return Receipt("invalid_command", command.target_id), False
         if (
             not isinstance(playthrough_id, str)
             or not playthrough_id
@@ -591,6 +595,11 @@ class SQLiteAuthority:
             True,
         )
 
+    def _platform_dispatch(self, play):
+        if self.provider_dispatch is None:
+            raise ValueError("provider runtime unavailable")
+        return self.provider_dispatch.for_configuration(play["platform"]["configuration_id"])
+
     def _order_platform(self, play, command):
         if "platform" not in play or self.provider_dispatch is None:
             return Receipt("unsupported_command", command.target_id, play["revision"]), False
@@ -605,7 +614,7 @@ class SQLiteAuthority:
             return Receipt("order_exists", command.target_id, play["revision"]), False
         if len(platform["orders"]) >= 64:
             return Receipt("capacity_exceeded", command.target_id, play["revision"]), False
-        definition = self.provider_dispatch.definition(investigation, version)
+        definition = self._platform_dispatch(play).definition(investigation, version)
         if definition is None:
             return Receipt("unsupported_investigation", command.target_id, play["revision"]), False
         now = play["elapsed_ms"]
@@ -688,8 +697,9 @@ class SQLiteAuthority:
         if "platform" not in play:
             return
         state = play["_provider_state"]
-        provider = self.provider_dispatch.provider
-        limit = self.provider_dispatch.manifest["resource_limits"]["max_advance_ms"]
+        dispatcher = self._platform_dispatch(play)
+        provider = dispatcher.provider
+        limit = dispatcher.manifest["resource_limits"]["max_advance_ms"]
         try:
             if limit <= 0 or state.time_ms > target_ms:
                 raise ValueError("invalid provider clock")
@@ -711,15 +721,15 @@ class SQLiteAuthority:
         if kind == "provider_capture":
             if order["status"] != "ordered":
                 raise ValueError("provider capture out of sequence")
-            definition = self.provider_dispatch.definition(order["investigation_id"], order["version"])
+            definition = self._platform_dispatch(play).definition(order["investigation_id"], order["version"])
             if definition is None:
                 raise PhysiologyError("restore_blocked")
-            request, result, artifacts = self.provider_dispatch.acquire(
+            request, result, artifacts = self._platform_dispatch(play).acquire(
                 play["_provider_state"], definition, play["playthrough_id"], play["revision"] + 1, order_id)
             order["request"] = request
             order["result"] = result
             if result["status"] != "available":
-                order["status"] = self.provider_dispatch.failure_status(definition)
+                order["status"] = self._platform_dispatch(play).failure_status(definition)
                 play["schedule"] = [event for event in play["schedule"] if not (
                     event["subject_id"] == order_id and event["kind"] in {"provider_process", "provider_release"})]
                 self._append_event(play, time_ms, 3, "provider_failed", order_id,
@@ -749,7 +759,7 @@ class SQLiteAuthority:
                     get_waveform(play["_provider_connection"], manifest)
                 except ValueError as exc:
                     raise PhysiologyError("corrupt_artifact") from exc
-        self.provider_dispatch.release(order, time_ms)
+        self._platform_dispatch(play).release(order, time_ms)
         self._append_event(play, time_ms, 5, "provider_released", order_id,
                            {"acquisition_id": order["request"]["acquisition_id"]})
 
@@ -808,7 +818,8 @@ class SQLiteAuthority:
                     "investigation_id": order["investigation_id"], "investigation_version": order["version"],
                     "acquisition_id": request["acquisition_id"], "source_revision": request["source_revision"],
                     "acquired_at_ms": manifest["acquired_at_ms"], "released_at_ms": manifest["released_at_ms"],
-                    "sha256": manifest["sha256"]})
+                    "sha256": manifest["sha256"], "provenance_id": manifest["provenance_id"],
+                    "provider_id": request["provider_id"], "provider_version": request["provider_version"]})
             for observation in order["result"]["observations"]:
                 if observation["released_at_ms"] is None or observation["released_at_ms"] > play["elapsed_ms"]:
                     raise ValueError("unreleased platform observation")
@@ -1978,9 +1989,10 @@ class SQLiteAuthority:
                 try:
                     if self.provider_dispatch is None:
                         raise ValueError("provider runtime unavailable")
-                    self.provider_dispatch.restore(candidate["platform"], playthrough_id,
-                                                   candidate["revision"], candidate["elapsed_ms"])
-                    platform_projection = self.provider_dispatch.projection(
+                    dispatch = self._platform_dispatch(candidate)
+                    dispatch.restore(candidate["platform"], playthrough_id,
+                                     candidate["revision"], candidate["elapsed_ms"])
+                    platform_projection = dispatch.projection(
                         candidate["platform"], playthrough_id, candidate["revision"],
                         candidate["elapsed_ms"], candidate["status"])
                 except (ValueError, KeyError, TypeError):
@@ -2048,7 +2060,8 @@ class SQLiteAuthority:
                 **({"monitor": monitor, "continuation_status": continuation_status} if monitor is not None else {}),
                 "orders": public_orders,
                 "released_results": released_results,
-                **({"platform": platform_projection} if platform_projection is not None else {}),
+                **({"platform": platform_projection, "platform_configuration": play["platform"]["configuration_id"]}
+                   if platform_projection is not None else {}),
                 **({"laboratory": laboratory.projection(play, self.physiology is not None
                     and self.physiology.verify_available() and play["status"] == "active"
                     and continuation_status == "available")} if "physiology" in play else {}),
@@ -2080,7 +2093,7 @@ class SQLiteAuthority:
         if self.provider_dispatch is None or not self._continuation_available(play, connection, playthrough_id):
             return "restore_blocked", None
         try:
-            self.provider_dispatch.restore(play["platform"], playthrough_id, play["revision"], play["elapsed_ms"])
+            self._platform_dispatch(play).restore(play["platform"], playthrough_id, play["revision"], play["elapsed_ms"])
         except Exception:
             return "restore_blocked", None
         return "available", play
@@ -2092,7 +2105,7 @@ class SQLiteAuthority:
             status, play = self._platform_read(connection, actor, playthrough_id)
             if status != "available":
                 raise PermissionError(status)
-            return self.provider_dispatch.projection(play["platform"], playthrough_id,
+            return self._platform_dispatch(play).projection(play["platform"], playthrough_id,
                 play["revision"], play["elapsed_ms"], play["status"])
 
     def read_waveform(self, actor, playthrough_id, artifact_id):

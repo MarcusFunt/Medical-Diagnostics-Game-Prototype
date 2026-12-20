@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "schema_version": 1,
+      "profile_id": "engineering-adapters",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 35,
+        "sex": "unspecified"
+      },
+      "initial_parameters": [
+        {
+          "code": "trace-rate",
+          "unit": "1/min",
+          "value": 75
+        }
+      ],
+      "context": "Fictional waveform adapter engineering fixture",
+      "provenance_id": "prov-lead-generator",
+      "allowed_capabilities": [
+        "engineering-adapters"
+      ]
+    }
+  ],
+  "providers": [
+    {
+      "schema_version": 1,
+      "provider_id": "engineering-adapters",
+      "provider_version": "1",
+      "pin": "waveform-adapters-1",
+      "domain": "waveform",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "trace-rate",
+          "unit": "1/min",
+          "min": 40,
+          "max": 180,
+          "mutable": false
+        }
+      ],
+      "outputs": [
+        {
+          "code": "lead-i",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-ii",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-iii",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-avr",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-avl",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-avf",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v1",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v2",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v3",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v4",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v5",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v6",
+          "unit": "mV"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 60000
+      },
+      "validation_scope": "Fictional engineering signal adapters only"
+    }
+  ],
+  "investigations": [
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_generated_leads",
+      "version": "1",
+      "label": "Synthetic 12-lead waveform",
+      "specimen": "",
+      "method": "Pinned procedural generator",
+      "requirements": [
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-i",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-ii",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-iii",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-avr",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-avl",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-avf",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v1",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v2",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v3",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v4",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v5",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v6",
+          "unit": "mV"
+        }
+      ],
+      "collection_delay_ms": 10000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_recorded_leads",
+      "version": "1",
+      "label": "Synthetic WFDB record",
+      "specimen": "",
+      "method": "Pinned local WFDB reader",
+      "requirements": [
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-i",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-ii",
+          "unit": "mV"
+        }
+      ],
+      "collection_delay_ms": 1000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    }
+  ],
+  "configurations": [
+    {
+      "schema_version": 1,
+      "configuration_id": "waveform-adapters-1",
+      "profile_id": "engineering-adapters",
+      "profile_version": "1",
+      "providers": [
+        {
+          "provider_id": "engineering-adapters",
+          "provider_version": "1"
+        }
+      ],
+      "owners": [
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-i",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-ii",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-iii",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-avr",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-avl",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-avf",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v1",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v2",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v3",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v4",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v5",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-adapters",
+          "code": "lead-v6",
+          "unit": "mV"
+        }
+      ]
+    }
+  ],
+  "provenance": [
+    {
+      "schema_version": 1,
+      "provenance_id": "prov-lead-generator",
+      "source_kind": "procedural",
+      "model_id": "12-lead-generator",
+      "model_version": "0db754d5a30e826d7662d1ba76961e088a315a91",
+      "input_ids": [],
+      "seed": null,
+      "source_reference": "https://github.com/arpitre/12-Lead-Generator",
+      "transforms": [
+        "Host-controlled seed and rate; frame-major f32le in mV"
+      ],
+      "rights": "licensed",
+      "validation_status": "engineering_verified"
+    },
+    {
+      "schema_version": 1,
+      "provenance_id": "prov-synthetic-wfdb",
+      "source_kind": "recorded",
+      "model_id": "wfdb-python",
+      "model_version": "bb90e7a0945f373255217555acc5ee513f4691f9",
+      "input_ids": [],
+      "seed": null,
+      "source_reference": "Internal synthetic sine/cosine record SHA256 9adfae89a9740613ae04512b57cdfa534f7ae28ab4f64b4a02df0871526d6bc0",
+      "transforms": [
+        "WFDB physical expanded read; uniform single-rate channels; frame-major f32le in mV"
+      ],
+      "rights": "internal_derived",
+      "validation_status": "engineering_verified"
+    }
+  ]
+}

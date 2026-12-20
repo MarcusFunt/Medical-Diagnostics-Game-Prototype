@@ -51,6 +51,9 @@ function Sidebar({ state, section, navigate, select, start }: {
         <button disabled={!enabled} onClick={() => {
           start("Fixture-A", "waveform-1");
         }}>New provider encounter · Fixture-A</button>}
+      {state.platformCatalog.some(item => item.configuration_id === "waveform-adapters-1") &&
+        <button disabled={!enabled} onClick={() => start("Fixture-A", "waveform-adapters-1")}>
+          New waveform adapter encounter</button>}
     </div>
     <div className="work-side-group"><h2>Saved encounters</h2>
       {state.sessions.length ? state.sessions.map((session, index) =>
@@ -238,7 +241,9 @@ function PlatformInvestigations({ state }: { state: Snapshot }) {
   return <>
     <section className="work-card"><h2>Provider investigations</h2>
       <p className="work-muted">Fictional engineering data. Results appear after collection, processing and release.</p>
-      <ul className="work-list">{state.platformCatalog.map(definition =>
+      <ul className="work-list">{state.platformCatalog.filter(definition =>
+        (definition.configuration_id || "waveform-1") === (p.data.platform_configuration || "waveform-1")
+      ).map(definition =>
         <li key={definition.investigation_id + ":" + definition.version}>
           <div><strong>{definition.label}</strong><small>{definition.investigation_id} · v{definition.version}</small></div>
           <button disabled={disabled} onClick={() => void client.command("order_platform_investigation", {
@@ -248,6 +253,8 @@ function PlatformInvestigations({ state }: { state: Snapshot }) {
       <div className="work-actions" aria-label="Advance clinical time">
         <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 1000 })}>Advance 1 s</button>
         <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 5000 })}>Advance 5 s</button>
+        {p.data.platform_configuration === "waveform-adapters-1" &&
+          <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 10000 })}>Advance 10 s</button>}
       </div>
     </section>
     <section className="work-card"><h2>Ordered results</h2>

@@ -21,7 +21,7 @@ from authority import SQLiteAuthority
 from port import Actor, Command
 from workers import StubWorker
 from pulse_adapter import NativePulseRuntime
-from provider_dispatch import EngineeringDispatcher
+from provider_dispatch import WaveformDispatchers
 
 DB = Path(os.environ.get("GAME_DB_PATH", str(HERE / "local-demo.sqlite3"))).resolve()
 LEARNER = Actor("local-learner", "learner")
@@ -100,7 +100,7 @@ def handle(request):
     if op not in {"bootstrap", "start", "command", "asset", "metadata", "waveform"}:
         return {"status": "unsupported_operation"}
     configuration = request.get("provider_configuration") if op == "start" else None
-    if configuration is not None and configuration != "waveform-1":
+    if configuration is not None and configuration not in ("waveform-1", "waveform-adapters-1"):
         return {"status": "invalid_command"}
     sessions_table()
     # A recovered browser command must never mutate a replacement database.
@@ -110,7 +110,7 @@ def handle(request):
     install = os.environ.get("GAME_PULSE_INSTALL")
     # Existing root-player starts retain their original fixture. The workspace
     # explicitly opts in, and restored provider encounters always need the runtime.
-    dispatcher = EngineeringDispatcher() if op != "start" or configuration is not None else None
+    dispatcher = WaveformDispatchers() if op != "start" or configuration is not None else None
     authority = SQLiteAuthority(DB, worker=StubWorker(auto_prepare=True), luna=LunaPipe(),
                                 physiology=NativePulseRuntime(install) if install else None, demo_release=True, player_safe=True,
                                 provider_dispatch=dispatcher,

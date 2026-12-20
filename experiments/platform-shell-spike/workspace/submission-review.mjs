@@ -35,7 +35,12 @@ export function makeReview(databaseId, projection, draft) {
     for (const id of draft.cited) {
       const artifact = platform.artifacts.find(item => item.artifact_id === id);
       const order = platform.orders.find(item => item.status === "released" && item.artifact_ids?.includes(id));
-      if (!artifact || artifact.modality !== "waveform" || !order)
+      if (!artifact || artifact.format !== "f32le" ||
+          !["waveform", "ecg", "eeg", "emg", "spirometry"].includes(artifact.modality) || !order ||
+          !/^[0-9a-f]{64}$/.test(artifact.sha256 || "") ||
+          !Number.isSafeInteger(artifact.acquired_at_ms) || artifact.acquired_at_ms < 0 ||
+          !Number.isSafeInteger(artifact.released_at_ms) || artifact.released_at_ms < artifact.acquired_at_ms ||
+          artifact.released_at_ms > projection.elapsed_ms)
         throw Error("A selected evidence item is no longer released. Review the evidence selection.");
       evidence.push({ id, label: order.investigation_id, acquiredAt: artifact.acquired_at_ms ?? null,
         releasedAt: artifact.released_at_ms ?? null, checksum: artifact.sha256 ?? null });

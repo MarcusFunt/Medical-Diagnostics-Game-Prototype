@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/arpitre/12-Lead-Generator",
+  "commit": "0db754d5a30e826d7662d1ba76961e088a315a91",
+  "license": "MIT",
+  "files": {
+    "leads.js": "cd94f6e650779a8af0bd1690db802018412a5927503547d22df9e94270b97aa8",
+    "morphology.js": "f2654b7e80b3aa598ec23120a2fae624c1ad4b6680c962b525db17279fa79d99",
+    "rhythm.js": "6afaa2dd3d2e6ed6fd1c5f302013543c9e716f369e6540930af8aa51e5eef7d9",
+    "generator.js": "34a4a08df6cd5a934d92bde4d176882dedbdb216fa39bcd9d1afb2cda9521692",
+    "LICENSE": "1145b41c1751fab6ed1c42946bee3a049a7741fd8bfb7c360ae08abee4c815bb"
+  }
+}

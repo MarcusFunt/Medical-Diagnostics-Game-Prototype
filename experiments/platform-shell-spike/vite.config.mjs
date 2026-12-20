@@ -14,6 +14,8 @@ function workspaceNotices() {
         const license = readFileSync(here(base + (name === "vite" ? "LICENSE.md" : "LICENSE")), "utf8");
         return name + " " + pkg.version + "\n\n" + license;
       });
+      const generatorLicense = readFileSync(here("../../third_party/12-lead-generator/LICENSE"), "utf8");
+      notices.push("12-Lead Generator 0db754d5a30e826d7662d1ba76961e088a315a91\n\n" + generatorLicense);
       this.emitFile({ type: "asset", fileName: "workspace-third-party-notices.txt", source: notices.join("\n\n---\n\n") });
     },
   };

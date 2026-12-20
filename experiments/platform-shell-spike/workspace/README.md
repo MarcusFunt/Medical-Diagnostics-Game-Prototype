@@ -138,3 +138,11 @@ isolated database and a test-only deterministic dialogue double for successful
 and invalid responses. It also checks the real server's unauthenticated response,
 consent navigation, reload and retry after a committed response is lost. Live
 consent and model inference are not exercised by this offline test.
+
+## Waveform adapters
+
+Select **New waveform adapter encounter** for the versioned generator and
+optional local WFDB investigations. See
+[`ADR-004-waveform-adapters.md`](../../../docs/platform/ADR-004-waveform-adapters.md)
+for installation, source pins, restrictions and verification. The existing
+provider encounter and root player remain available.

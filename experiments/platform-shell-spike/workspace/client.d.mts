@@ -13,6 +13,7 @@ export interface PlatformProjection {
 }
 export interface PlatformDefinition {
   investigation_id: string; version: string; label: string; method: string; result_schema: string;
+  configuration_id?: string;
 }
 export interface LaboratoryOrder {
   order_id: string; panel_id: string; status: string; ordered_at_ms: number;
@@ -35,6 +36,7 @@ export interface Projection {
     orders?: Record<string, { status: string }>;
     released_results?: Record<string, Record<string, unknown>>;
     platform?: PlatformProjection;
+    platform_configuration?: string;
     laboratory?: LaboratoryProjection;
     dialogue_history?: PatientUtterance[];
     monitor?: unknown;

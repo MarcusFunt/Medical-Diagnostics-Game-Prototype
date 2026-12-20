@@ -47,15 +47,22 @@ class EngineeringWaveformProvider(ConstantFixtureProvider):
 
 class EngineeringDispatcher:
     """Trusted configuration only. All transitions are committed by Gate A."""
-    def __init__(self):
-        document = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    def __init__(self, *, fixture=FIXTURE, configuration_id="waveform-1",
+                 provider_class=EngineeringWaveformProvider, anchor=("engineering_snapshot", "1")):
+        self.configuration_id = configuration_id
+        document = json.loads(fixture.read_text(encoding="utf-8"))
         self.registry = Registry(document)
         self.identity = canonical_sha256(document)
-        compiled = self.registry.compile("waveform-1")
+        compiled = self.registry.compile(configuration_id)
         self.profile = compiled["profile"]
         self.manifest = compiled["providers"][0]
-        self.provider = EngineeringWaveformProvider(self.manifest)
-        self.anchor = self.registry.investigations[("engineering_snapshot", "1")]
+        self.provider = provider_class(self.manifest)
+        self.anchor = self.registry.investigations[anchor]
+
+    def for_configuration(self, configuration_id):
+        if configuration_id != self.configuration_id:
+            raise ValueError("unknown waveform configuration")
+        return self
 
     def _anchor_request(self, state, encounter_id, revision):
         return make_acquisition_request(state, self.anchor, encounter_id, revision)
@@ -63,7 +70,7 @@ class EngineeringDispatcher:
     def initialize(self, encounter_id, revision, seed=7):
         state = self.provider.initialize(self.profile, seed)
         descriptor, blob = self.provider.pack_checkpoint(state, self._anchor_request(state, encounter_id, revision))
-        return {"configuration_id": "waveform-1", "registry_sha256": self.identity, "seed": seed,
+        return {"configuration_id": self.configuration_id, "registry_sha256": self.identity, "seed": seed,
                 "checkpoints": {state.provider_id: self._packed(descriptor, blob)}, "orders": {}}
 
     @staticmethod
@@ -71,7 +78,7 @@ class EngineeringDispatcher:
         return {"descriptor": descriptor, "blob_b64": base64.b64encode(blob).decode("ascii")}
 
     def restore(self, platform, encounter_id, revision, time_ms):
-        if (platform["configuration_id"] != "waveform-1" or platform["registry_sha256"] != self.identity
+        if (platform["configuration_id"] != self.configuration_id or platform["registry_sha256"] != self.identity
                 or set(platform["checkpoints"]) != {self.manifest["provider_id"]}):
             raise ValueError("provider configuration changed")
         packed = platform["checkpoints"][self.manifest["provider_id"]]
@@ -150,6 +157,14 @@ class EngineeringDispatcher:
                         raise ValueError("persisted waveform release mismatch")
                     manifest.update(visibility="private", released_at_ms=None)
             validate_provider_result(result, request, self.manifest, definition, manifests)
+            self._validate_artifact_sources(definition, request, manifests)
+
+    def _validate_artifact_sources(self, definition, request, manifests):
+        check = getattr(self.provider, "validate_artifacts", None)
+        if check is not None:
+            check(definition, request, manifests)
+        if any((m["provenance_id"],) not in self.registry.provenance for m in manifests.values()):
+            raise ValueError("unregistered waveform provenance")
 
     @staticmethod
     def failure_status(definition):
@@ -161,7 +176,7 @@ class EngineeringDispatcher:
 
     def definition(self, investigation_id, version):
         definition = self.registry.investigations.get((investigation_id, version))
-        if (definition is None or self.registry.explain("waveform-1", investigation_id, version)["status"] != "available"
+        if (definition is None or self.registry.explain(self.configuration_id, investigation_id, version)["status"] != "available"
                 or {r["provider_id"] for r in definition["requirements"]} != {self.manifest["provider_id"]}):
             return None
         return definition
@@ -191,6 +206,8 @@ class EngineeringDispatcher:
             artifacts = {}
         validate_provider_result(result, request, self.manifest, definition,
                                  {key: pair[0] for key, pair in artifacts.items()})
+        if result["status"] == "available":
+            self._validate_artifact_sources(definition, request, {key: pair[0] for key, pair in artifacts.items()})
         for manifest, data in artifacts.values():
             verify_waveform(manifest, data)
         return request, result, artifacts
@@ -225,3 +242,32 @@ class EngineeringDispatcher:
         return require_valid("PublicProjection", {"schema_version": 1, "encounter_id": encounter_id,
             "revision": revision, "time_ms": time_ms, "status": "active" if status == "active" else "complete",
             "observations": observations, "artifacts": artifacts, "orders": orders, "allowed_actions": []})
+
+
+class WaveformDispatchers:
+    """Select a trusted, versioned dispatcher using the persisted configuration."""
+    def __init__(self):
+        from waveform_adapters import AdapterWaveformProvider
+        self.dispatchers = {
+            "waveform-1": EngineeringDispatcher(),
+            "waveform-adapters-1": EngineeringDispatcher(
+                fixture=FIXTURE.with_name("waveform-adapters-v1.json"),
+                configuration_id="waveform-adapters-1", provider_class=AdapterWaveformProvider,
+                anchor=("engineering_generated_leads", "1")),
+        }
+
+    def for_configuration(self, configuration_id):
+        if not isinstance(configuration_id, str) or configuration_id not in self.dispatchers:
+            raise ValueError("unknown waveform configuration")
+        return self.dispatchers[configuration_id]
+
+    def catalog(self):
+        import shutil
+        from waveform_adapters import wfdb_available
+        rows = self.dispatchers["waveform-1"].catalog()
+        for row in self.dispatchers["waveform-adapters-1"].catalog():
+            available = (shutil.which("node") is not None if row["investigation_id"] == "engineering_generated_leads"
+                         else wfdb_available())
+            if available:
+                rows.append({**row, "configuration_id": "waveform-adapters-1"})
+        return rows

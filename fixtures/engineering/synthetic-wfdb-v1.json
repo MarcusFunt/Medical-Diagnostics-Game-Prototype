@@ -1,0 +1,7 @@
+{
+  "schema": "synthetic-wfdb/1",
+  "writer_revision": "bb90e7a0945f373255217555acc5ee513f4691f9",
+  "header": "synthetic 2 100 100\nsynthetic.dat 16 32767.0(0)/mV 16 0 0 0 0 I\nsynthetic.dat 16 54611.66666666667(0)/mV 16 0 32767 0 0 II\n",
+  "data_base64": "AAD/fwkIvn8LEP1+/Be7fdUf+nuOJ7t5Hi8Cd4A20HOqPSpwlUQSbDxLjWeWUZ9in1dOXU5dn1efYpZRjWc8SxJslUQqcKo90HOANgJ3Hi+7eY4n+nvVH7t9/Bf9fgsQvn8JCP9/AAC+f/f3/X7177t9BOj6eyvgu3ly2AJ34tDQc4DJKnBWwhJsa7uNZ8S0n2Jqrk5dYaifV7KillFhnTxLc5iVRO6Tqj3Wj4A2MIweL/6IjidFhtUfBoT8F0WCCxADgQkIQoAAAAGA9/dCgPXvA4EE6EWCK+AGhHLYRYbi0P6IgMkwjFbC1o9ru+6TxLRzmGquYZ1hqLKisqJhqGGdaq5zmMS07pNru9aPVsIwjIDJ/oji0EWGctgGhCvgRYIE6AOB9e9CgPf3AYAAAEKACQgDgQsQRYL8FwaE1R9Fho4n/ogeLzCMgDbWj6o97pOVRHOYPEthnZZRsqKfV2GoTl1qrp9ixLSNZ2u7EmxWwipwgMnQc+LQAndy2Lt5K+D6ewTou3317/1+9/e+fw==",
+  "sha256": "9adfae89a9740613ae04512b57cdfa534f7ae28ab4f64b4a02df0871526d6bc0"
+}

@@ -64,6 +64,8 @@ def public_projection(projection):
     result = select(data, PROJECTION_FIELDS)
     if "platform" in data:
         result["platform"] = require_valid("PublicProjection", data["platform"])
+        if "platform_configuration" in data:
+            result["platform_configuration"] = require_valid("Identifier", data["platform_configuration"])
     if "laboratory" in data:
         # Constructed by pulse_laboratory.projection, which withholds private samples.
         result["laboratory"] = data["laboratory"]
