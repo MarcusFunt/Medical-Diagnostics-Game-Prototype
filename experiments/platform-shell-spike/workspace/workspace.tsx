@@ -6,6 +6,8 @@ import { WorkspaceClient } from "./client.mjs";
 import type { Projection, Snapshot } from "./client.mjs";
 import { formatTime, investigations, previewPoints } from "./view-model.mjs";
 import { WaveformViewer } from "./waveform-viewer";
+import { VolumeViewer } from "./volume-viewer";
+import { SpirometryViewer } from "./spirometry-viewer";
 import { DeveloperSandbox } from "./DeveloperSandbox";
 import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
 import type { Draft, DraftSnapshot } from "./drafts.mjs";
@@ -51,6 +53,9 @@ function Sidebar({ state, section, navigate, select, start }: {
         <button disabled={!enabled} onClick={() => {
           start("Fixture-A", "waveform-1");
         }}>New provider encounter · Fixture-A</button>}
+      {state.platformCatalog.some(item => item.configuration_id === "investigations-1") &&
+        <button disabled={!enabled} onClick={() => start("Fixture-A", "investigations-1")}>
+          New investigation fixture</button>}
       {state.platformCatalog.some(item => item.configuration_id === "waveform-adapters-1") &&
         <button disabled={!enabled} onClick={() => start("Fixture-A", "waveform-adapters-1")}>
           New waveform adapter encounter</button>}
@@ -208,16 +213,20 @@ function PulseLaboratory({ state }: { state: Snapshot }) {
     "blood-ph": "Blood pH", hematocrit: "Hematocrit", "red-blood-cells": "Red blood cells",
     "white-blood-cells": "White blood cells", "urea-nitrogen": "Urea nitrogen",
     glucose: "Glucose", creatinine: "Creatinine", hemoglobin: "Hemoglobin",
+    sodium: "Sodium", potassium: "Potassium", chloride: "Chloride", bicarbonate: "Bicarbonate",
+    albumin: "Albumin", "total-protein": "Total protein", "oxygen-saturation": "Oxygen saturation",
+    "arterial-oxygen-pressure": "Arterial oxygen pressure", "arterial-carbon-dioxide-pressure": "Arterial carbon dioxide pressure",
   };
   return <section className="work-card">
     <h2>Pulse laboratory</h2>
     <p className="work-muted">Bounded engineering measurements from the pinned Pulse runtime. No clinical reference intervals or interpretation are supplied.</p>
-    <button disabled={disabled} onClick={() => void client.command("order_pulse_laboratory", {
-      order_id: "lab-" + crypto.randomUUID(), panel_id: lab.panel_id,
-    })}>Order Pulse laboratory panel</button>
+    <div className="work-actions">{(lab.panels || [{ id: lab.panel_id, label: "Pulse laboratory panel" }]).map(panel =>
+      <button key={panel.id} disabled={disabled} onClick={() => void client.command("order_pulse_laboratory", {
+        order_id: "lab-" + crypto.randomUUID(), panel_id: panel.id,
+      })}>Order {panel.label}</button>)}</div>
     {!lab.available && <p role="status">Laboratory ordering is unavailable for this encounter.</p>}
     {lab.orders.length ? lab.orders.map(order => <article key={order.order_id} className="work-lab-result">
-      <h3>Laboratory panel · {order.status}</h3>
+      <h3>{lab.panels?.find(panel => panel.id === order.panel_id)?.label || "Laboratory panel"} · {order.status}</h3>
       <p>Ordered {formatTime(order.ordered_at_ms)}</p>
       {order.status === "released" && order.observations && <>
         <p>Source {formatTime(order.source_time_ms)} · released {formatTime(order.released_at_ms)} · revision {order.source_revision}</p>
@@ -266,12 +275,19 @@ function PlatformInvestigations({ state }: { state: Snapshot }) {
           })}
         </div><div className="work-actions">{order.artifact_ids?.map(id =>
           <button key={id} className="work-secondary" disabled={!client.canAct()}
-            onClick={() => void client.inspectWaveform(id)}>Inspect {order.investigation_id}</button>)}</div>
+            onClick={() => void (platform.artifacts.find(a => a.artifact_id === id)?.format === "u16le-volume"
+              ? client.inspectVolume(id) : client.inspectWaveform(id))}>Inspect {order.investigation_id}</button>)}</div>
         </li>)}</ul> : <p>No provider investigations ordered.</p>}
     </section>
+    {state.artifact?.volume && <section className="work-card" aria-label="Released image stack">
+      <div className="work-card-heading"><h2>Released image stack</h2>
+        <button className="work-secondary" onClick={() => client.closeArtifact()}>Close result</button></div>
+      <VolumeViewer key={state.artifact.item} volume={state.artifact.volume} />
+    </section>}
     {state.artifact?.waveform && <section className="work-card" aria-label="Released result">
       <div className="work-card-heading"><h2>Released waveform</h2>
         <button className="work-secondary" onClick={() => client.closeArtifact()}>Close result</button></div>
+      {state.artifact.waveform.manifest.modality === "spirometry" && <SpirometryViewer waveform={state.artifact.waveform} />}
       <WaveformViewer key={state.artifact.item} waveform={state.artifact.waveform} />
     </section>}
   </>;
@@ -379,13 +395,13 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
     <p className="work-muted">The current fixture uses fictional labels only.</p>
     <form className="work-form" onSubmit={event => { event.preventDefault(); startReview(); }}>
       <fieldset disabled={disabled}>
-        {p.data.platform && <fieldset className="work-evidence"><legend>Released waveform evidence</legend>
+        {p.data.platform && <fieldset className="work-evidence"><legend>Released artifact evidence</legend>
           {released.map(({ id, order }, index) =>
             <label key={id}><input type="checkbox" checked={draft.cited.includes(id)} onChange={event =>
               edit({ ...draft, cited: event.target.checked ? [...draft.cited, id] : draft.cited.filter(value => value !== id) })} />
               Cite {order.investigation_id} {index ? "(" + (index + 1) + ") " : ""}· {order.order_id.slice(-8)}
             </label>)}
-          {!released.length && <p>No waveform has been released.</p>}
+          {!released.length && <p>No artifact has been released.</p>}
           {missing.map(id => <label key={id}><input type="checkbox" checked onChange={() =>
             edit({ ...draft, cited: draft.cited.filter(value => value !== id) })} />Remove unavailable evidence {id}</label>)}
         </fieldset>}
@@ -418,7 +434,7 @@ function ReviewScreen({ review, current, busy, error, back, again, confirm }: {
     {review.evidence.length ? <ul className="work-list">{review.evidence.map(item =>
       <li key={item.id}><div><strong>{item.label}</strong><small>{item.id}</small>
         <small>Acquired {item.acquiredAt === null ? "unknown" : formatTime(item.acquiredAt)} · Released {item.releasedAt === null ? "unknown" : formatTime(item.releasedAt)}</small>
-        {item.checksum && <small className="work-checksum">SHA-256 {item.checksum}</small>}</div></li>)}</ul> : <p>No waveform selected.</p>}
+        {item.checksum && <small className="work-checksum">SHA-256 {item.checksum}</small>}</div></li>)}</ul> : <p>No artifact selected.</p>}
     {!!review.automaticEvidence.length && <><h3>Released fixture results</h3>
       <p>These results are included automatically by the authority.</p>
       <ul>{review.automaticEvidence.map(item => <li key={item.id}>{item.id}</li>)}</ul></>}

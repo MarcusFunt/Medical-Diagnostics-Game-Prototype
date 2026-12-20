@@ -1,6 +1,7 @@
 export interface WaveChannel { code: string; label: string; unit: string; scale: number; offset: number }
 export interface WaveManifest {
   artifact_id: string; format: string; shape: number[]; byte_length: number; sha256: string;
+  modality?: string; annotations?: { offset_ms: number; label: string }[];
   sampling: { sample_rate_hz: number; start_ms: number; duration_ms: number }; channels: WaveChannel[];
 }
 export interface DecodedWaveform {

@@ -1,4 +1,5 @@
 import type { DecodedWaveform } from "./waveform.mjs";
+import type { DecodedVolume } from "./volume.mjs";
 export interface PlatformArtifact {
   artifact_id: string; modality: string; format: string;
   acquired_at_ms?: number; released_at_ms?: number; sha256?: string;
@@ -21,7 +22,7 @@ export interface LaboratoryOrder {
   sha256?: string; adapter_version?: string; engine_pin?: string;
   observations?: { code: string; unit: string; value: number | null; status: string }[];
 }
-export interface LaboratoryProjection { panel_id: string; available: boolean; orders: LaboratoryOrder[] }
+export interface LaboratoryProjection { panel_id: string; panels?: { id: string; label: string }[]; available: boolean; orders: LaboratoryOrder[] }
 export interface PatientUtterance {
   question: string; answer: string; fact_refs: string[]; subjective_report: boolean; at_ms: number;
 }
@@ -57,7 +58,7 @@ export interface Snapshot {
   platformCatalog: PlatformDefinition[];
   sessions: Session[];
   projection: Projection | null;
-  artifact: { item: string; data: Record<string, unknown>; text: string; waveform?: DecodedWaveform } | null;
+  artifact: { item: string; data: Record<string, unknown>; text: string; waveform?: DecodedWaveform; volume?: DecodedVolume } | null;
   auth: { connected: boolean; model: string | null };
   interviewQuestion: string;
   interviewIssue: string | null;
@@ -84,6 +85,7 @@ export class WorkspaceClient {
   command(kind: string, payload: Record<string, unknown>, reviewed?: ReviewBinding): Promise<boolean>;
   inspect(item: string): Promise<boolean>;
   inspectWaveform(artifactId: string): Promise<boolean>;
+  inspectVolume(artifactId: string): Promise<boolean>;
   closeArtifact(): void;
   retry(): Promise<boolean>;
   discard(): void;

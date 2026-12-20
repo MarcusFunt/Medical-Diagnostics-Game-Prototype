@@ -19,6 +19,11 @@ export async function decodeWaveform(packet) {
       typeof packet.data_base64 !== "string" || packet.data_base64.length > Math.ceil(MAX_BYTES / 3) * 4 ||
       !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(packet.data_base64))
     throw Error("Invalid waveform metadata or encoding.");
+  if (m.annotations !== undefined && (!Array.isArray(m.annotations) || m.annotations.length > 64 ||
+      !m.annotations.every((a, i) => a && integer(a.offset_ms) && a.offset_ms < s.duration_ms &&
+        typeof a.label === "string" && a.label.length > 0 && a.label.length <= 80 &&
+        (!i || a.offset_ms >= m.annotations[i - 1].offset_ms))))
+    throw Error("Invalid waveform markers.");
   const binary = atob(packet.data_base64);
   if (binary.length !== m.byte_length) throw Error("Waveform length does not match.");
   const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));

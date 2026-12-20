@@ -18,7 +18,7 @@ export function parsePending(raw){
     if(!legacy&&b.database_id!==r.databaseId)return null;
     const extra=legacy?[]:["database_id"];
     const config=Object.hasOwn(b,"provider_configuration");
-    if(r.path==="/api/start"&&(!config||(!legacy&&["waveform-1","waveform-adapters-1"].includes(b.provider_configuration)))&&
+    if(r.path==="/api/start"&&(!config||(!legacy&&["waveform-1","waveform-adapters-1","investigations-1"].includes(b.provider_configuration)))&&
        keys(b,["case_id","command_id",...extra,...(config?["provider_configuration"]:[])])&&matches(identifier,b.case_id)){
       return {...r,version:2,body:{...b,database_id:r.databaseId}};
     }

@@ -73,3 +73,19 @@ test("review accepts verified ECG waveforms and rejects invalid metadata", () =>
   p.data.platform.artifacts[0].released_at_ms = p.elapsed_ms + 1;
   assert.throws(() => makeReview(db, p, draft), /evidence/i);
 });
+
+test("review binds released volume evidence and additional native panels", () => {
+  const p = projection();
+  Object.assign(p.data.platform.artifacts[0], { modality: "image", format: "u16le-volume" });
+  p.data.laboratory = { orders: [
+    { order_id: "chem", panel_id: "pulse-chemistry-v1", status: "released", source_revision: 3,
+      source_time_ms: 1000, released_at_ms: 3000, sha256: "a".repeat(64) },
+    { order_id: "gas", panel_id: "pulse-gas-v1", status: "processing" },
+  ] };
+  const review = makeReview(db, p, draft);
+  assert.equal(review.evidence[0].checksum, "f".repeat(64));
+  assert.equal(review.laboratoryEvidence[0].id, "chem");
+  assert.ok(review.outstanding.some(item => item.id === "gas"));
+  p.data.platform.artifacts[0].modality = "eeg";
+  assert.throws(() => makeReview(db, p, draft), /evidence/i);
+});

@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import math
 from typing import Any, Mapping, Protocol
 
 from .platform_v1 import canonical_sha256, require_valid
@@ -47,7 +48,11 @@ def waveform_artifact_id(manifest):
     """Bind the byte checksum to the immutable waveform interpretation."""
     fields = ("encounter_id", "acquisition_id", "source_revision", "modality", "format", "byte_length",
               "sha256", "shape", "channels", "sampling", "acquired_at_ms", "provenance_id")
-    return "art-" + canonical_sha256({key: manifest[key] for key in fields})
+    bound = {key: manifest[key] for key in fields if key in manifest}
+    for key in ("spatial", "annotations"):
+        if key in manifest:
+            bound[key] = manifest[key]
+    return "art-" + canonical_sha256(bound)
 
 
 def make_acquisition_request(state, definition, encounter_id, source_revision, order_id=None):
@@ -120,10 +125,10 @@ def validate_provider_result(result, request, manifest, definition, artifacts=No
         sample_count = 0
         for aid, artifact in artifacts.items():
             require_valid("ArtifactManifest", artifact)
-            if artifact["format"] == "f32le":
+            if artifact["format"] in ("f32le", "u16le-volume"):
                 if aid != waveform_artifact_id(artifact):
                     raise ValueError("waveform identity does not match metadata")
-                sample_count += artifact["shape"][0] * artifact["shape"][1]
+                sample_count += math.prod(artifact["shape"])
                 if sample_count > manifest["resource_limits"]["max_samples"]:
                     raise ValueError("waveform sample limit exceeded")
             if (artifact["artifact_id"] != aid or artifact["visibility"] != "private" or artifact["released_at_ms"] is not None

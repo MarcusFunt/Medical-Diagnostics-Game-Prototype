@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && tsc -p workspace/tsconfig.json && npm run typecheck:contracts && vite build",
     "typecheck:contracts": "tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext ../../platform_tests/contract-types.generated.ts",
     "serve": "node serve.mjs",
-    "test": "node --test model.test.mjs workspace/client.test.mjs workspace/interview.test.mjs workspace/view-model.test.mjs workspace/waveform.test.mjs workspace/drafts.test.mjs workspace/submission-review.test.mjs workspace/developer-client.test.mjs ../playable-slice/developer-auth.test.mjs",
+    "test": "node --test model.test.mjs workspace/client.test.mjs workspace/interview.test.mjs workspace/view-model.test.mjs workspace/waveform.test.mjs workspace/volume.test.mjs workspace/drafts.test.mjs workspace/submission-review.test.mjs workspace/developer-client.test.mjs ../playable-slice/developer-auth.test.mjs",
     "test:browser": "node verify-browser.mjs",
     "test:workspace-browser": "node workspace/verify-browser.mjs",
     "test:drafts-browser": "node workspace/verify-drafts.mjs",

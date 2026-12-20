@@ -1,6 +1,7 @@
 import { PENDING_KEY, encodePending, parsePending, isUncertainResponse } from "../../playable-slice/pending-request.mjs";
 import { resolveSessionSelection } from "../../playable-slice/ui-model.mjs";
 import { decodeWaveform } from "./waveform.mjs";
+import { decodeVolume } from "./volume.mjs";
 
 const databaseIdPattern = /^[0-9a-f]{32}$/;
 const interviewKey = (databaseId, play) => "medical-game.interview-draft.v1:" + databaseId + ":" + play;
@@ -332,6 +333,22 @@ export class WorkspaceClient {
         throw Error("The released waveform is unavailable.");
       const waveform = await decodeWaveform(response);
       this.update({ artifact: { item: artifactId, data: {}, text: "", waveform }, message: "Released waveform opened." });
+      return true;
+    });
+  }
+  async inspectVolume(artifactId) {
+    const projection = this.snapshot.projection;
+    const released = projection?.data?.platform?.artifacts?.some(
+      item => item.artifact_id === artifactId && item.format === "u16le-volume");
+    if (!this.canAct() || !released) return false;
+    return this.run(async () => {
+      if (projection.status === "active" &&
+          !await this.commandWithinRun("open_platform_artifact", { artifact_id: artifactId })) return false;
+      const response = await this.json("/api/volume", { playthrough_id: projection.target_id, artifact_id: artifactId });
+      if (response.status !== "available" || response.manifest?.artifact_id !== artifactId)
+        throw Error("The released image stack is unavailable.");
+      const volume = await decodeVolume(response);
+      this.update({ artifact: { item: artifactId, data: {}, text: "", volume }, message: "Released image stack opened." });
       return true;
     });
   }

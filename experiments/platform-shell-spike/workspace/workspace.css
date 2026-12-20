@@ -179,3 +179,8 @@ h2 { font-size: 1.2rem; }
 .work-interview-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .work-card .work-form { max-width: 38rem; }
 .work-card .work-form textarea { width: 100%; }
+
+.work-volume-frame { overflow: auto; max-width: 100%; max-height: 36rem; background: #10141a; padding: .5rem; }
+.work-volume-frame canvas { display: block; cursor: crosshair; }
+.work-pixel-input { display: flex; flex-wrap: wrap; gap: .75rem; margin: .5rem 0; }
+.work-pixel-input input { width: 5rem; }

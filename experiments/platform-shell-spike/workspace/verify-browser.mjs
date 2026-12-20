@@ -191,6 +191,50 @@ try {
   await page.getByText("Released waveform · engineering_generated_leads", { exact: true }).waitFor();
   if (process.env.GAME_WFDB_PYTHON)
     await page.getByText("Released waveform · engineering_recorded_leads", { exact: true }).waitFor();
+  // New modalities share release, recovery and submission evidence.
+  await page.getByRole("button", { name: "New investigation fixture" }).click();
+  await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Investigations", exact: true }).click();
+  for (const name of ["engineering_image_stack", "engineering_spirometry", "engineering_eeg", "engineering_emg"])
+    await page.getByRole("button", { name: "Order " + name }).click();
+  if (native) {
+    await page.getByRole("button", { name: "Order Pulse chemistry panel" }).click();
+    await page.getByRole("button", { name: "Order Pulse blood gas panel" }).click();
+  }
+  await page.getByRole("button", { name: "Advance 5 s" }).click();
+  await page.getByRole("button", { name: "Advance 5 s" }).click();
+  await page.getByRole("button", { name: "Inspect engineering_image_stack" }).click();
+  await page.getByRole("heading", { name: "Synthetic image stack" }).waitFor();
+  await page.getByRole("slider", { name: "Slice" }).press("ArrowRight");
+  await page.getByRole("group", { name: "Point A" }).getByLabel("Row").fill("3");
+  await page.getByRole("group", { name: "Point A" }).getByLabel("Column").fill("4");
+  await page.getByRole("group", { name: "Point B" }).getByLabel("Row").fill("6");
+  await page.getByRole("group", { name: "Point B" }).getByLabel("Column").fill("8");
+  await page.getByText("Distance 5.00 mm").waitFor();
+  await page.getByRole("button", { name: "Inspect engineering_spirometry" }).click();
+  await page.getByRole("heading", { name: "Flow-volume curve" }).waitFor();
+  await page.getByRole("button", { name: "Inspect engineering_eeg" }).click();
+  await page.getByText(/Fixture event A/).waitFor();
+  await page.getByLabel("Waveform channel").selectOption("2");
+  await page.getByRole("img", { name: /C3-REF.*uV/ }).waitFor();
+  await page.getByRole("button", { name: "Inspect engineering_emg" }).click();
+  await page.getByText(/Fixture burst start/).waitFor();
+  if (native) {
+    await page.getByRole("row", { name: /Sodium.*mmol\/L/ }).waitFor();
+    await page.getByRole("row", { name: /Arterial oxygen pressure.*mmHg/ }).waitFor();
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "Investigations", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect engineering_image_stack" }).click();
+  await page.getByRole("heading", { name: "Synthetic image stack" }).waitFor();
+  await page.getByRole("button", { name: "Reasoning", exact: true }).click();
+  for (const name of ["engineering_image_stack", "engineering_spirometry", "engineering_eeg", "engineering_emg"])
+    await page.getByRole("checkbox", { name: new RegExp("Cite " + name) }).check();
+  await page.getByLabel("Leading diagnosis").selectOption("DX-A");
+  await page.getByRole("button", { name: "Review submission" }).click();
+  await page.getByRole("button", { name: "Confirm submission" }).click();
+  await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
+  await page.getByText("Released volume · engineering_image_stack", { exact: true }).waitFor();
   const notices = await page.request.get(origin + "/workspace/workspace-third-party-notices.txt");
   assert.equal(notices.status(), 200);
   assert.match(await notices.text(), /MIT License/);

@@ -31,12 +31,39 @@ MEASUREMENTS = (
 )
 
 
-def convert(values):
+# Native concentration requests below return mass in mg/dL. Conversion to
+# mmol/L uses 10 / molar mass (g/mol). These are engineering guards only.
+CHEMISTRY = (
+    ("sodium", "substance", "BloodConcentration", "Sodium", "mass", "mmol/L", 10 / 22.98976928, 0, 250),
+    ("potassium", "substance", "BloodConcentration", "Potassium", "mass", "mmol/L", 10 / 39.0983, 0, 20),
+    ("chloride", "substance", "BloodConcentration", "Chloride", "mass", "mmol/L", 10 / 35.45, 0, 250),
+    ("bicarbonate", "substance", "BloodConcentration", "Bicarbonate", "mass", "mmol/L", 10 / 61.0168, 0, 100),
+    ("albumin", "substance", "BloodConcentration", "Albumin", "mass", "g/dL", 0.001, 0, 10),
+    ("total-protein", "physiology", "TotalProteinConcentration", None, "protein", "g/dL", 1, 0, 20),
+    ("glucose", "substance", "BloodConcentration", "Glucose", "mass", "mg/dL", 1, 0, 3000),
+    ("creatinine", "substance", "BloodConcentration", "Creatinine", "mass", "mg/dL", 1, 0, 100),
+    ("urea-nitrogen", "physiology", "BloodUreaNitrogenConcentration", None, "mass", "mg/dL", 1, 0, 500),
+)
+GAS = (
+    ("blood-ph", "physiology", "BloodPH", None, None, "1", 1, 0, 14),
+    ("arterial-oxygen-pressure", "physiology", "ArterialOxygenPressure", None, "pressure", "mmHg", 1, 0, 800),
+    ("arterial-carbon-dioxide-pressure", "physiology", "ArterialCarbonDioxidePressure", None, "pressure", "mmHg", 1, 0, 300),
+    ("oxygen-saturation", "physiology", "OxygenSaturation", None, None, "%", 100, 0, 100),
+    CHEMISTRY[3],
+)
+PANELS = {
+    PANEL: ("Pulse laboratory panel", MEASUREMENTS),
+    "pulse-chemistry-v1": ("Pulse chemistry panel", CHEMISTRY),
+    "pulse-gas-v1": ("Pulse blood gas panel", GAS),
+}
+
+
+def convert(values, panel=PANEL):
     """Keep missing and out-of-guard values unavailable, without substituting."""
-    if not isinstance(values, (tuple, list)) or len(values) != len(MEASUREMENTS):
+    if panel not in PANELS or not isinstance(values, (tuple, list)) or len(values) != len(PANELS[panel][1]):
         raise PhysiologyError()
     result = []
-    for spec, raw in zip(MEASUREMENTS, values):
+    for spec, raw in zip(PANELS[panel][1], values):
         code, _, _, _, _, unit, factor, low, high = spec
         value = raw * factor if type(raw) in (int, float) and math.isfinite(raw) else None
         valid = value is not None and math.isfinite(value) and low <= value <= high
@@ -45,24 +72,26 @@ def convert(values):
     return result
 
 
-def decode_row(row, source_ms, expected_vitals):
+def decode_row(row, source_ms, expected_vitals, panel=PANEL):
     """Require the clock and vital binding while preserving missing lab values."""
     row = [float(value) if isinstance(value, Real) and not isinstance(value, bool) else None for value in row]
     split = 1 + len(FIELDS)
-    if (len(row) != split + len(MEASUREMENTS) or type(row[0]) not in (int, float)
+    if (panel not in PANELS or len(row) != split + len(PANELS[panel][1]) or type(row[0]) not in (int, float)
             or not math.isfinite(row[0]) or abs(row[0] - source_ms / 1000) > 1e-6
             or len(expected_vitals) != len(FIELDS)
             or not all(type(a) in (int, float) and math.isfinite(a) and math.isclose(a, b, rel_tol=1e-8, abs_tol=1e-6)
                        for a, b in zip(row[1:split], expected_vitals))):
         raise PhysiologyError("restore_blocked")
-    return convert(row[split:])
+    return convert(row[split:], panel)
 
 
-def read_native(runtime, blob, source_ms, expected_vitals):
+def read_native(runtime, blob, source_ms, expected_vitals, panel=PANEL):
     """Restore a separate native engine. Never mutate the live continuation."""
     if (not isinstance(blob, bytes) or not 0 < len(blob) <= MAX_BYTES or type(source_ms) is not int
             or source_ms < 0 or source_ms % STEP_MS or not finite_values(expected_vitals)):
         raise PhysiologyError("restore_blocked")
+    if panel not in PANELS:
+        raise PhysiologyError()
     runtime._setup()
     try:
         from pulse.cdm.engine import SEDataRequest, SEDataRequestManager
@@ -70,8 +99,9 @@ def read_native(runtime, blob, source_ms, expected_vitals):
         requests = [SEDataRequest.create_physiology_request(
             name, unit=FrequencyUnit.Per_min if unit == "1/min" else PressureUnit.mmHg)
             for _, name, unit, _ in FIELDS]
-        units = {"count": AmountPerVolumeUnit.ct_Per_uL, "mass": MassPerVolumeUnit.mg_Per_dL, None: None}
-        for _, kind, name, substance, unit, *_ in MEASUREMENTS:
+        units = {"count": AmountPerVolumeUnit.ct_Per_uL, "mass": MassPerVolumeUnit.mg_Per_dL,
+                 "protein": MassPerVolumeUnit.g_Per_dL, "pressure": PressureUnit.mmHg, None: None}
+        for _, kind, name, substance, unit, *_ in PANELS[panel][1]:
             requests.append(SEDataRequest.create_physiology_request(name, unit=units[unit]) if kind == "physiology"
                             else SEDataRequest.create_substance_request(substance, name, unit=units[unit]))
         with tempfile.TemporaryDirectory(prefix="pulse-laboratory-", ignore_cleanup_errors=True) as td:
@@ -82,7 +112,7 @@ def read_native(runtime, blob, source_ms, expected_vitals):
             engine.set_log_filename(str(Path(td) / "native.log"))
             if not engine.serialize_from_file(str(path), SEDataRequestManager(requests)):
                 raise PhysiologyError("restore_blocked")
-            result = decode_row(list(engine.pull_data()), source_ms, expected_vitals)
+            result = decode_row(list(engine.pull_data()), source_ms, expected_vitals, panel)
             del engine
             return result
     except PhysiologyError:
@@ -91,9 +121,9 @@ def read_native(runtime, blob, source_ms, expected_vitals):
         raise PhysiologyError() from exc
 
 
-def capture(runtime, blob, source_ms, vitals, play_id, case_version, order_id, revision, capture_ms):
-    observations = read_native(runtime, blob, source_ms, vitals)
-    body = {"schema": VERSION, "panel_id": PANEL, "engine_pin": PIN, "profile": PROFILE,
+def capture(runtime, blob, source_ms, vitals, play_id, case_version, order_id, revision, capture_ms, panel=PANEL):
+    observations = read_native(runtime, blob, source_ms, vitals, panel)
+    body = {"schema": VERSION, "panel_id": panel, "engine_pin": PIN, "profile": PROFILE,
             "playthrough_id": play_id, "case_version_id": case_version, "order_id": order_id,
             "source_revision": revision, "capture_at_ms": capture_ms, "source_time_ms": source_ms,
             "checkpoint_sha256": digest(blob), "observations": observations}
@@ -108,16 +138,16 @@ def validate_sample(sample, play, order_id, order):
         keys = {"schema", "panel_id", "engine_pin", "profile", "playthrough_id", "case_version_id",
                 "order_id", "source_revision", "capture_at_ms", "source_time_ms", "checkpoint_sha256", "observations"}
         if (set(b) != keys or canonical_sha256(b) != sample["sha256"] or b["schema"] != VERSION
-                or b["panel_id"] != PANEL or b["engine_pin"] != PIN or b["profile"] != PROFILE
+                or b["panel_id"] not in PANELS or b["panel_id"] != order["panel_id"] or b["engine_pin"] != PIN or b["profile"] != PROFILE
                 or b["playthrough_id"] != play["playthrough_id"] or b["case_version_id"] != play["case_version_id"]
                 or b["order_id"] != order_id or b["capture_at_ms"] != order["capture_at_ms"]
                 or b["source_time_ms"] != order["capture_at_ms"] // STEP_MS * STEP_MS
                 or type(b["source_revision"]) is not int or not 0 <= b["source_revision"] <= play["revision"]
                 or not isinstance(b["checkpoint_sha256"], str)
                 or re.fullmatch(r"[0-9a-f]{64}", b["checkpoint_sha256"]) is None
-                or not isinstance(b["observations"], list) or len(b["observations"]) != len(MEASUREMENTS)):
+                or not isinstance(b["observations"], list) or len(b["observations"]) != len(PANELS[b["panel_id"]][1])):
             raise ValueError()
-        for observation, spec in zip(b["observations"], MEASUREMENTS):
+        for observation, spec in zip(b["observations"], PANELS[b["panel_id"]][1]):
             code, _, _, _, _, unit, _, low, high = spec
             if (set(observation) != {"code", "unit", "value", "status"} or observation["code"] != code
                     or observation["unit"] != unit):
@@ -144,7 +174,7 @@ def validate_orders(play):
         if (not isinstance(order_id, str) or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", order_id) is None
                 or set(order) != {"panel_id", "ordered_at_ms", "capture_at_ms", "process_at_ms", "release_at_ms",
                                   "status", "validated", "sample", "released_at_ms"}
-                or order["panel_id"] != PANEL or type(order["ordered_at_ms"]) is not int
+                or order["panel_id"] not in PANELS or type(order["ordered_at_ms"]) is not int
                 or not 0 <= order["ordered_at_ms"] <= play["elapsed_ms"]
                 or (order["capture_at_ms"], order["process_at_ms"], order["release_at_ms"]) !=
                    tuple(order["ordered_at_ms"] + delta for delta in (1000, 2000, 3000))
@@ -170,7 +200,7 @@ def validate_orders(play):
 def projection(play, available):
     orders = []
     for order_id, order in play.get("laboratory", {}).get("orders", {}).items():
-        item = {"order_id": order_id, "panel_id": PANEL, "status": order["status"],
+        item = {"order_id": order_id, "panel_id": order["panel_id"], "status": order["status"],
                 "ordered_at_ms": order["ordered_at_ms"]}
         if order["status"] == "released":
             body = validate_sample(order["sample"], play, order_id, order)
@@ -178,11 +208,12 @@ def projection(play, available):
                          "source_revision": body["source_revision"], "sha256": order["sample"]["sha256"],
                          "adapter_version": VERSION, "engine_pin": PIN, "observations": body["observations"]})
         orders.append(item)
-    return {"panel_id": PANEL, "available": available, "orders": orders}
+    return {"panel_id": PANEL, "panels": [{"id": key, "label": spec[0]} for key, spec in PANELS.items()],
+            "available": available, "orders": orders}
 
 
 def evidence(play):
-    return [{"kind": "laboratory", "order_id": key, "panel_id": PANEL,
+    return [{"kind": "laboratory", "order_id": key, "panel_id": order["panel_id"],
              "source_revision": order["sample"]["body"]["source_revision"],
              "source_time_ms": order["sample"]["body"]["source_time_ms"],
              "released_at_ms": order["released_at_ms"], "sha256": order["sample"]["sha256"]}

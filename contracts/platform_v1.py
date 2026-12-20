@@ -113,6 +113,30 @@ def _unique(rows, field):
     return len(values) == len(set(values))
 
 
+def _artifact_extensions(value):
+    errors = []
+    volume = value["format"] == "u16le-volume"
+    if volume:
+        shape = value["shape"]
+        if (value["modality"] != "image" or len(shape) != 3 or any(n > 256 for n in shape)
+                or len(value["channels"]) != 1 or value["channels"][0]["unit"] != "1"
+                or value["channels"][0]["scale"] != 1 or value["channels"][0]["offset"] != 0
+                or "spatial" not in value or "sampling" in value or "annotations" in value
+                or "byte_length" not in value or "sha256" not in value
+                or value.get("byte_length", 0) > 8_000_000 or math.prod(shape) * 2 != value.get("byte_length")):
+            errors.append("$:volume_layout")
+    else:
+        if "spatial" in value:
+            errors.append("$:unexpected_spatial")
+        if "annotations" in value:
+            markers = value["annotations"]
+            if (value["format"] != "f32le" or "sampling" not in value
+                    or any(m["offset_ms"] >= value["sampling"]["duration_ms"] for m in markers)
+                    or any(a["offset_ms"] > b["offset_ms"] for a, b in zip(markers, markers[1:]))):
+                errors.append("$:marker_window")
+    return errors
+
+
 def _semantics(kind, value):
     errors = []
     if kind == "InputDefinition" and value["min"] > value["max"]:
@@ -148,7 +172,11 @@ def _semantics(kind, value):
             errors.append("$:checkpoint_binding")
     if kind == "Checkpoint" and value["reference"] != "cp-" + value["sha256"]:
         errors.append("$:checkpoint_reference")
+    if kind in {"ArtifactManifest", "PublicArtifact"}:
+        errors.extend(_artifact_extensions(value))
     if kind == "ArtifactManifest":
+        if value["format"] != "u16le-volume" and "sampling" not in value:
+            errors.append("$:waveform_metadata")
         if not _unique(value["channels"], "code"):
             errors.append("$:duplicate_channel")
         release = value["released_at_ms"]
@@ -171,7 +199,7 @@ def _semantics(kind, value):
         if value["format"] == "f32le" and (len(value["shape"]) != 2 or value["shape"][1] != len(value["channels"])):
             errors.append("$:array_layout")
         metadata = {"sampling", "byte_length", "sha256"} & value.keys()
-        if metadata and len(metadata) != 3:
+        if value["format"] != "u16le-volume" and metadata and len(metadata) != 3:
             errors.append("$:waveform_metadata")
         if value["format"] == "f32le" and len(metadata) != 3:
             errors.append("$:waveform_metadata")

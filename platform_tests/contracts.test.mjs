@@ -64,3 +64,22 @@ test("waveform result binds calibration to the artifact identity", async () => {
   artifact.channels[0].scale = 2;
   await assert.rejects(validateProviderResult(waveform, request, manifest, investigation, artifacts));
 });
+test("volume geometry and signal markers bind to portable artifact identities", async () => {
+  for (const {request,result,manifest,definition,artifacts} of read("multimodal-contract-v1.json")) {
+    await validateProviderResult(result, request, manifest, definition, artifacts);
+    const id = Object.keys(artifacts)[0], artifact = artifacts[id];
+    const changed = structuredClone(artifact);
+    if (changed.spatial) changed.spatial.spacing_mm[0] += 1;
+    else changed.annotations[0].label += " changed";
+    await assert.rejects(() => validateProviderResult(result, request, manifest, definition, { [id]: changed }));
+    const tooSmall = { ...manifest, resource_limits: { ...manifest.resource_limits, max_samples: 1 } };
+    await assert.rejects(() => validateProviderResult(result, request, tooSmall, definition, artifacts));
+    if (artifact.spatial) {
+      const bad = structuredClone(artifact); bad.spatial.spacing_mm[0] = 0;
+      assert.ok(validate("ArtifactManifest", bad).length);
+    } else {
+      const bad = structuredClone(artifact); bad.annotations[0].offset_ms = bad.sampling.duration_ms;
+      assert.ok(validate("ArtifactManifest", bad).length);
+    }
+  }
+});

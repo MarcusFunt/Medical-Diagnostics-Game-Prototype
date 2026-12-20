@@ -66,6 +66,23 @@ function check(node, value, path, errors) {
 }
 
 function unique(rows, key) { return new Set(rows.map(r => r[key])).size === rows.length; }
+function artifactExtensions(v) {
+  const errors = [];
+  if (v.format === "u16le-volume") {
+    const c = v.channels[0];
+    if (v.modality !== "image" || v.shape.length !== 3 || v.shape.some(n => n > 256) ||
+        v.channels.length !== 1 || !c || c.unit !== "1" || c.scale !== 1 || c.offset !== 0 ||
+        !v.spatial || Object.hasOwn(v, "sampling") || Object.hasOwn(v, "annotations") ||
+        !Object.hasOwn(v, "sha256") || v.byte_length > 8000000 || v.shape.reduce((a,b) => a*b, 1)*2 !== v.byte_length)
+      errors.push("$:volume_layout");
+  } else {
+    if (Object.hasOwn(v, "spatial")) errors.push("$:unexpected_spatial");
+    if (Object.hasOwn(v, "annotations") && (v.format !== "f32le" || !v.sampling ||
+        v.annotations.some((m,i) => m.offset_ms >= v.sampling.duration_ms ||
+          (i && m.offset_ms < v.annotations[i-1].offset_ms)))) errors.push("$:marker_window");
+  }
+  return errors;
+}
 function semantics(kind, v) {
   const errors = [];
   if (kind === "InputDefinition" && v.min > v.max) errors.push("$:range_order");
@@ -90,7 +107,9 @@ function semantics(kind, v) {
       errors.push("$:checkpoint_binding");
   }
   if (kind === "Checkpoint" && v.reference !== "cp-" + v.sha256) errors.push("$:checkpoint_reference");
+  if (kind === "ArtifactManifest" || kind === "PublicArtifact") errors.push(...artifactExtensions(v));
   if (kind === "ArtifactManifest") {
+    if (v.format !== "u16le-volume" && !v.sampling) errors.push("$:waveform_metadata");
     if (!unique(v.channels, "code")) errors.push("$:duplicate_channel");
     if ((v.visibility === "released" && v.released_at_ms === null)
       || (v.visibility === "private" && v.released_at_ms !== null)
@@ -106,7 +125,7 @@ function semantics(kind, v) {
     if (v.format === "f32le" && (v.shape.length !== 2 || v.shape[1] !== v.channels.length))
       errors.push("$:array_layout");
     const metadata = ["sampling", "byte_length", "sha256"].filter(k => Object.hasOwn(v, k));
-    if (metadata.length && metadata.length !== 3) errors.push("$:waveform_metadata");
+    if (v.format !== "u16le-volume" && metadata.length && metadata.length !== 3) errors.push("$:waveform_metadata");
     if (v.format === "f32le" && metadata.length !== 3) errors.push("$:waveform_metadata");
     if (v.format === "f32le" && v.channels.some(c => c.scale === 0)) errors.push("$:calibration");
     if (v.format === "f32le" && metadata.length === 3 && v.shape.length === 2 &&
@@ -211,7 +230,9 @@ export async function acquisitionId(fields) {
 export async function waveformArtifactId(manifest) {
   const fields = ["encounter_id", "acquisition_id", "source_revision", "modality", "format", "byte_length",
     "sha256", "shape", "channels", "sampling", "acquired_at_ms", "provenance_id"];
-  return "art-" + await canonicalDigest(Object.fromEntries(fields.map(key => [key, manifest[key]])));
+  const bound = Object.fromEntries(fields.filter(key => Object.hasOwn(manifest, key)).map(key => [key, manifest[key]]));
+  for (const key of ["spatial", "annotations"]) if (Object.hasOwn(manifest, key)) bound[key] = manifest[key];
+  return "art-" + await canonicalDigest(bound);
 }
 
 export async function validateProviderResult(result, request, manifest, definition, artifacts) {
@@ -245,9 +266,9 @@ export async function validateProviderResult(result, request, manifest, definiti
     let sampleCount = 0;
     for (const [id,a] of Object.entries(artifacts)) {
       requireValid("ArtifactManifest",a);
-      if (a.format === "f32le") {
-        if (id !== await waveformArtifactId(a)) throw Error("waveform identity mismatch");
-        sampleCount += a.shape[0] * a.shape[1];
+      if (["f32le", "u16le-volume"].includes(a.format)) {
+        if (id !== await waveformArtifactId(a)) throw Error("artifact identity mismatch");
+        sampleCount += a.shape.reduce((x, y) => x * y, 1);
         if (sampleCount > manifest.resource_limits.max_samples) throw Error("waveform sample limit exceeded");
       }
       if (a.artifact_id !== id || a.visibility !== "private" || a.released_at_ms !== null ||

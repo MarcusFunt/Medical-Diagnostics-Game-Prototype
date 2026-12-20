@@ -21,7 +21,7 @@ from luna import LunaStub
 from scheduler import EventScheduler, ScheduleError
 from workers import StubWorker, WorkerCandidate
 from player_contract import public_projection, public_receipt
-from waveform_store import create_tables as create_waveform_tables, put as put_waveform, get as get_waveform, public_manifest
+from artifact_store import create_tables as create_waveform_tables, put as put_waveform, get as get_waveform, public_manifest
 from contracts.platform_v1 import require_valid
 from pulse_adapter import (PhysiologyError, PROFILE, MAX_WAIT_MS, valid_checkpoint, metadata, monitor_packet, patient_context)
 import pulse_laboratory as laboratory
@@ -640,7 +640,8 @@ class SQLiteAuthority:
 
     def _order_laboratory(self, play, command):
         if ("physiology" not in play or self.physiology is None or not self.physiology.verify_available()
-                or set(command.payload) != {"order_id", "panel_id"} or command.payload["panel_id"] != laboratory.PANEL):
+                or set(command.payload) != {"order_id", "panel_id"} or not isinstance(command.payload["panel_id"], str)
+                or command.payload["panel_id"] not in laboratory.PANELS):
             return Receipt("unsupported_investigation", command.target_id, play["revision"]), False
         order_id = command.payload["order_id"]
         require_valid("Identifier", order_id)
@@ -652,10 +653,10 @@ class SQLiteAuthority:
         now = play["elapsed_ms"]
         if now + 3000 > MAX_CLINICAL_TIME_MS:
             return Receipt("clock_overflow", command.target_id, play["revision"]), False
-        orders[order_id] = {"panel_id": laboratory.PANEL, "ordered_at_ms": now, "capture_at_ms": now + 1000,
+        orders[order_id] = {"panel_id": command.payload["panel_id"], "ordered_at_ms": now, "capture_at_ms": now + 1000,
                             "process_at_ms": now + 2000, "release_at_ms": now + 3000, "status": "ordered",
                             "validated": False, "sample": None, "released_at_ms": None}
-        self._append_event(play, now, 2, "laboratory_ordered", order_id, {"panel_id": laboratory.PANEL})
+        self._append_event(play, now, 2, "laboratory_ordered", order_id, {"panel_id": command.payload["panel_id"]})
         for offset, phase, kind in ((1000, 3, "laboratory_capture"), (2000, 4, "laboratory_process"),
                                     (3000, 5, "laboratory_release")):
             self._schedule(play, now + offset, phase, kind, order_id, {})
@@ -676,7 +677,7 @@ class SQLiteAuthority:
                 meta = play["physiology"]
                 blob, source_ms, vitals = play["_pulse_blob"], meta["source_time_ms"], meta["values"]
             order["sample"] = laboratory.capture(self.physiology, blob, source_ms, vitals, play["playthrough_id"],
-                play["case_version_id"], order_id, play["revision"] + 1, time_ms)
+                play["case_version_id"], order_id, play["revision"] + 1, time_ms, order["panel_id"])
             order["status"] = "processing"
         elif kind == "laboratory_process":
             if order["status"] != "processing" or order["sample"] is None:
@@ -814,7 +815,7 @@ class SQLiteAuthority:
                     get_waveform(play["_provider_connection"], manifest)
                 except ValueError as exc:
                     raise PhysiologyError("corrupt_artifact") from exc
-                evidence.append({"kind": "waveform", "artifact_id": artifact_id, "order_id": order_id,
+                evidence.append({"kind": "volume" if manifest["format"] == "u16le-volume" else "waveform", "artifact_id": artifact_id, "order_id": order_id,
                     "investigation_id": order["investigation_id"], "investigation_version": order["version"],
                     "acquisition_id": request["acquisition_id"], "source_revision": request["source_revision"],
                     "acquired_at_ms": manifest["acquired_at_ms"], "released_at_ms": manifest["released_at_ms"],
@@ -1461,7 +1462,7 @@ class SQLiteAuthority:
                 or len(cited) != len(set(cited)) or len(cited) > 64):
             return Receipt("invalid_command", command.target_id, play["revision"]), False
         platform_evidence = self._platform_evidence(play) if "platform" in play else []
-        released_ids = {item["artifact_id"] for item in platform_evidence if item["kind"] == "waveform"}
+        released_ids = {item["artifact_id"] for item in platform_evidence if item["kind"] in {"waveform", "volume"}}
         if not set(cited).issubset(released_ids):
             return Receipt("invalid_command", command.target_id, play["revision"]), False
         submission = {
@@ -1566,8 +1567,10 @@ class SQLiteAuthority:
                                             "leading_diagnosis": leading},
                     "differential_quality": {"status": "reference_ranked" if differential == case.get("reference_differential", [])
                                              else "partial", "reference_order": list(case.get("reference_differential", []))},
-                    "test_selection": {"status": "required_tests_selected" if "engineering_waveform" in selected
-                                       else "missing_required_tests", "required": ["engineering_waveform"], "selected": selected},
+                    "test_selection": ({"status": "engineering_only", "required": [], "selected": selected}
+                        if play["platform"]["configuration_id"] == "investigations-1" else
+                        {"status": "required_tests_selected" if "engineering_waveform" in selected
+                         else "missing_required_tests", "required": ["engineering_waveform"], "selected": selected}),
                     "evidence_binding": {"status": "linked" if cited else "none_cited",
                                          "cited_count": len(cited), "released_count": len(evidence)},
                 },
@@ -2109,6 +2112,12 @@ class SQLiteAuthority:
                 play["revision"], play["elapsed_ms"], play["status"])
 
     def read_waveform(self, actor, playthrough_id, artifact_id):
+        return self._read_platform_artifact(actor, playthrough_id, artifact_id, "f32le")
+
+    def read_volume(self, actor, playthrough_id, artifact_id):
+        return self._read_platform_artifact(actor, playthrough_id, artifact_id, "u16le-volume")
+
+    def _read_platform_artifact(self, actor, playthrough_id, artifact_id, format_name):
         with closing(self._connect()) as connection:
             connection.execute("BEGIN")
             status, play = self._platform_read(connection, actor, playthrough_id)
@@ -2116,7 +2125,8 @@ class SQLiteAuthority:
                 return ArtifactAccess(status)
             for order in play["platform"]["orders"].values():
                 manifest = order["manifests"].get(artifact_id)
-                if manifest is not None and order["status"] == "released" and manifest["visibility"] == "released":
+                if (manifest is not None and manifest["format"] == format_name and order["status"] == "released"
+                        and manifest["visibility"] == "released"):
                     try:
                         data = get_waveform(connection, manifest)
                         return ArtifactAccess("available", {"manifest": public_manifest(manifest), "data": data})

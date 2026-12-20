@@ -35,8 +35,10 @@ export function makeReview(databaseId, projection, draft) {
     for (const id of draft.cited) {
       const artifact = platform.artifacts.find(item => item.artifact_id === id);
       const order = platform.orders.find(item => item.status === "released" && item.artifact_ids?.includes(id));
-      if (!artifact || artifact.format !== "f32le" ||
-          !["waveform", "ecg", "eeg", "emg", "spirometry"].includes(artifact.modality) || !order ||
+      const supported = artifact && ((artifact.format === "f32le" &&
+        ["waveform", "ecg", "eeg", "emg", "spirometry"].includes(artifact.modality)) ||
+        (artifact.format === "u16le-volume" && artifact.modality === "image"));
+      if (!supported || !order ||
           !/^[0-9a-f]{64}$/.test(artifact.sha256 || "") ||
           !Number.isSafeInteger(artifact.acquired_at_ms) || artifact.acquired_at_ms < 0 ||
           !Number.isSafeInteger(artifact.released_at_ms) || artifact.released_at_ms < artifact.acquired_at_ms ||
@@ -46,7 +48,7 @@ export function makeReview(databaseId, projection, draft) {
         releasedAt: artifact.released_at_ms ?? null, checksum: artifact.sha256 ?? null });
     }
   } else if (draft.cited.length) {
-    throw Error("This encounter has no selectable waveform evidence.");
+    throw Error("This encounter has no selectable artifact evidence.");
   }
   const outstanding = platform
     ? platform.orders.filter(order => ["ordered", "pending", "processing"].includes(order.status))
@@ -61,7 +63,7 @@ export function makeReview(databaseId, projection, draft) {
     if (["ordered", "processing"].includes(order.status)) {
       outstanding.push({ id: order.order_id, label: "Pulse laboratory", status: order.status });
     } else if (order.status === "released") {
-      if (order.panel_id !== "pulse-basic-v1" || typeof order.order_id !== "string" ||
+      if (!["pulse-basic-v1", "pulse-chemistry-v1", "pulse-gas-v1"].includes(order.panel_id) || typeof order.order_id !== "string" ||
           !/^[0-9a-f]{64}$/.test(order.sha256 || "") ||
           !Number.isSafeInteger(order.source_revision) || order.source_revision < 0 ||
           order.source_revision > projection.revision || !Number.isSafeInteger(order.source_time_ms) ||

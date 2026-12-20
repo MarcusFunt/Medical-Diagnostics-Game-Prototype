@@ -1,0 +1,280 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "schema_version": 1,
+      "profile_id": "engineering-modalities",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 35,
+        "sex": "unspecified"
+      },
+      "initial_parameters": [
+        {
+          "code": "fixture-gain",
+          "unit": "1",
+          "value": 1
+        }
+      ],
+      "context": "Fictional multimodal engineering fixtures",
+      "provenance_id": "prov-engineering-modalities",
+      "allowed_capabilities": [
+        "engineering-modalities"
+      ]
+    }
+  ],
+  "providers": [
+    {
+      "schema_version": 1,
+      "provider_id": "engineering-modalities",
+      "provider_version": "1",
+      "pin": "investigations-1",
+      "domain": "waveform",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "fixture-gain",
+          "unit": "1",
+          "min": 1,
+          "max": 1,
+          "mutable": false
+        }
+      ],
+      "outputs": [
+        {
+          "code": "volume-intensity",
+          "unit": "1"
+        },
+        {
+          "code": "exhaled-volume",
+          "unit": "L"
+        },
+        {
+          "code": "expiratory-flow",
+          "unit": "L/s"
+        },
+        {
+          "code": "f3-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "f4-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "c3-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "c4-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "muscle-a",
+          "unit": "uV"
+        },
+        {
+          "code": "muscle-b",
+          "unit": "uV"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 100000
+      },
+      "validation_scope": "Fictional geometric phantom and synthetic signal layouts only"
+    }
+  ],
+  "investigations": [
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_image_stack",
+      "version": "1",
+      "label": "Synthetic image stack",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-modalities",
+          "code": "volume-intensity",
+          "unit": "1"
+        }
+      ],
+      "collection_delay_ms": 1000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_spirometry",
+      "version": "1",
+      "label": "Synthetic spirometry trace",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-modalities",
+          "code": "exhaled-volume",
+          "unit": "L"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "expiratory-flow",
+          "unit": "L/s"
+        }
+      ],
+      "collection_delay_ms": 5000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_eeg",
+      "version": "1",
+      "label": "Synthetic EEG trace",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-modalities",
+          "code": "f3-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "f4-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "c3-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "c4-ref",
+          "unit": "uV"
+        }
+      ],
+      "collection_delay_ms": 8000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_emg",
+      "version": "1",
+      "label": "Synthetic EMG trace",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-modalities",
+          "code": "muscle-a",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "muscle-b",
+          "unit": "uV"
+        }
+      ],
+      "collection_delay_ms": 4000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    }
+  ],
+  "configurations": [
+    {
+      "schema_version": 1,
+      "configuration_id": "investigations-1",
+      "profile_id": "engineering-modalities",
+      "profile_version": "1",
+      "providers": [
+        {
+          "provider_id": "engineering-modalities",
+          "provider_version": "1"
+        }
+      ],
+      "owners": [
+        {
+          "provider_id": "engineering-modalities",
+          "code": "volume-intensity",
+          "unit": "1"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "exhaled-volume",
+          "unit": "L"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "expiratory-flow",
+          "unit": "L/s"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "f3-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "f4-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "c3-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "c4-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "muscle-a",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "muscle-b",
+          "unit": "uV"
+        }
+      ]
+    }
+  ],
+  "provenance": [
+    {
+      "schema_version": 1,
+      "provenance_id": "prov-engineering-modalities",
+      "source_kind": "procedural",
+      "model_id": "engineering-modalities",
+      "model_version": "1",
+      "input_ids": [],
+      "seed": null,
+      "source_reference": "Internal fictional engineering fixtures",
+      "transforms": [
+        "Geometric voxels or deterministic time series encoded in declared units"
+      ],
+      "rights": "internal_derived",
+      "validation_status": "engineering_verified"
+    }
+  ]
+}

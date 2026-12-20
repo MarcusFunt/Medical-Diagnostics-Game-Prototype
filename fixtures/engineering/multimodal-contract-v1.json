@@ -1,0 +1,354 @@
+[
+  {
+    "request": {
+      "schema_version": 1,
+      "encounter_id": "fixture-encounter",
+      "source_revision": 1,
+      "source_time_ms": 10000,
+      "profile_id": "engineering-modalities",
+      "profile_version": "1",
+      "seed": 7,
+      "investigation_id": "engineering_image_stack",
+      "investigation_version": "1",
+      "provider_id": "engineering-modalities",
+      "provider_version": "1",
+      "order_id": "fixture-order",
+      "acquisition_id": "acq-c81395dcf7fbbbcb300ef2835957bf4de4612edd7a2db9814edefa32a657361e"
+    },
+    "result": {
+      "schema_version": 1,
+      "provider_id": "engineering-modalities",
+      "provider_version": "1",
+      "acquisition_id": "acq-c81395dcf7fbbbcb300ef2835957bf4de4612edd7a2db9814edefa32a657361e",
+      "encounter_id": "fixture-encounter",
+      "source_revision": 1,
+      "source_time_ms": 10000,
+      "status": "available",
+      "observations": [],
+      "artifact_ids": [
+        "art-90eab3a7bd5fca1bfdfae4ca9c4c7ffcd06a84bcb1d4af296dde90acb4a445a0"
+      ],
+      "warnings": []
+    },
+    "manifest": {
+      "schema_version": 1,
+      "provider_id": "engineering-modalities",
+      "provider_version": "1",
+      "pin": "investigations-1",
+      "domain": "waveform",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "fixture-gain",
+          "unit": "1",
+          "min": 1,
+          "max": 1,
+          "mutable": false
+        }
+      ],
+      "outputs": [
+        {
+          "code": "volume-intensity",
+          "unit": "1"
+        },
+        {
+          "code": "exhaled-volume",
+          "unit": "L"
+        },
+        {
+          "code": "expiratory-flow",
+          "unit": "L/s"
+        },
+        {
+          "code": "f3-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "f4-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "c3-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "c4-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "muscle-a",
+          "unit": "uV"
+        },
+        {
+          "code": "muscle-b",
+          "unit": "uV"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 100000
+      },
+      "validation_scope": "Fictional geometric phantom and synthetic signal layouts only"
+    },
+    "definition": {
+      "schema_version": 1,
+      "investigation_id": "engineering_image_stack",
+      "version": "1",
+      "label": "Synthetic image stack",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-modalities",
+          "code": "volume-intensity",
+          "unit": "1"
+        }
+      ],
+      "collection_delay_ms": 1000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    "artifacts": {
+      "art-90eab3a7bd5fca1bfdfae4ca9c4c7ffcd06a84bcb1d4af296dde90acb4a445a0": {
+        "schema_version": 1,
+        "encounter_id": "fixture-encounter",
+        "acquisition_id": "acq-c81395dcf7fbbbcb300ef2835957bf4de4612edd7a2db9814edefa32a657361e",
+        "source_revision": 1,
+        "modality": "image",
+        "format": "u16le-volume",
+        "byte_length": 131072,
+        "sha256": "32e3265b3b2a8aa85abe37136fd236e04bb272e0f61c27a93e59576c8e516388",
+        "shape": [
+          16,
+          64,
+          64
+        ],
+        "channels": [
+          {
+            "code": "volume-intensity",
+            "label": "Relative intensity",
+            "unit": "1",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "spatial": {
+          "axis_order": "slice,row,column",
+          "spacing_mm": [
+            2,
+            1,
+            1
+          ]
+        },
+        "acquired_at_ms": 10000,
+        "released_at_ms": null,
+        "provenance_id": "prov-engineering-modalities",
+        "visibility": "private",
+        "artifact_id": "art-90eab3a7bd5fca1bfdfae4ca9c4c7ffcd06a84bcb1d4af296dde90acb4a445a0"
+      }
+    }
+  },
+  {
+    "request": {
+      "schema_version": 1,
+      "encounter_id": "fixture-encounter",
+      "source_revision": 1,
+      "source_time_ms": 10000,
+      "profile_id": "engineering-modalities",
+      "profile_version": "1",
+      "seed": 7,
+      "investigation_id": "engineering_eeg",
+      "investigation_version": "1",
+      "provider_id": "engineering-modalities",
+      "provider_version": "1",
+      "order_id": "fixture-order",
+      "acquisition_id": "acq-123918e65a4ff6d1c67262daba71d7cf472686933367726203b57d838eaae0c1"
+    },
+    "result": {
+      "schema_version": 1,
+      "provider_id": "engineering-modalities",
+      "provider_version": "1",
+      "acquisition_id": "acq-123918e65a4ff6d1c67262daba71d7cf472686933367726203b57d838eaae0c1",
+      "encounter_id": "fixture-encounter",
+      "source_revision": 1,
+      "source_time_ms": 10000,
+      "status": "available",
+      "observations": [],
+      "artifact_ids": [
+        "art-d19a2fd529e78a4a624c73b0329b3abfeb79ff456f8a18e55fced35eb4679025"
+      ],
+      "warnings": []
+    },
+    "manifest": {
+      "schema_version": 1,
+      "provider_id": "engineering-modalities",
+      "provider_version": "1",
+      "pin": "investigations-1",
+      "domain": "waveform",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "fixture-gain",
+          "unit": "1",
+          "min": 1,
+          "max": 1,
+          "mutable": false
+        }
+      ],
+      "outputs": [
+        {
+          "code": "volume-intensity",
+          "unit": "1"
+        },
+        {
+          "code": "exhaled-volume",
+          "unit": "L"
+        },
+        {
+          "code": "expiratory-flow",
+          "unit": "L/s"
+        },
+        {
+          "code": "f3-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "f4-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "c3-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "c4-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "muscle-a",
+          "unit": "uV"
+        },
+        {
+          "code": "muscle-b",
+          "unit": "uV"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 100000
+      },
+      "validation_scope": "Fictional geometric phantom and synthetic signal layouts only"
+    },
+    "definition": {
+      "schema_version": 1,
+      "investigation_id": "engineering_eeg",
+      "version": "1",
+      "label": "Synthetic EEG trace",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-modalities",
+          "code": "f3-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "f4-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "c3-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-modalities",
+          "code": "c4-ref",
+          "unit": "uV"
+        }
+      ],
+      "collection_delay_ms": 8000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    "artifacts": {
+      "art-d19a2fd529e78a4a624c73b0329b3abfeb79ff456f8a18e55fced35eb4679025": {
+        "schema_version": 1,
+        "encounter_id": "fixture-encounter",
+        "acquisition_id": "acq-123918e65a4ff6d1c67262daba71d7cf472686933367726203b57d838eaae0c1",
+        "source_revision": 1,
+        "modality": "eeg",
+        "format": "f32le",
+        "byte_length": 16384,
+        "sha256": "e34c1b4bca9a9f3d177c51dbb7f0666be119651456968ac0313686c51d1599de",
+        "shape": [
+          1024,
+          4
+        ],
+        "channels": [
+          {
+            "code": "f3-ref",
+            "label": "F3-REF",
+            "unit": "uV",
+            "scale": 1,
+            "offset": 0
+          },
+          {
+            "code": "f4-ref",
+            "label": "F4-REF",
+            "unit": "uV",
+            "scale": 1,
+            "offset": 0
+          },
+          {
+            "code": "c3-ref",
+            "label": "C3-REF",
+            "unit": "uV",
+            "scale": 1,
+            "offset": 0
+          },
+          {
+            "code": "c4-ref",
+            "label": "C4-REF",
+            "unit": "uV",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "sampling": {
+          "sample_rate_hz": 128,
+          "start_ms": 2000,
+          "duration_ms": 8000
+        },
+        "acquired_at_ms": 10000,
+        "released_at_ms": null,
+        "provenance_id": "prov-engineering-modalities",
+        "visibility": "private",
+        "annotations": [
+          {
+            "offset_ms": 2000,
+            "label": "Fixture event A"
+          },
+          {
+            "offset_ms": 5000,
+            "label": "Fixture event B"
+          }
+        ],
+        "artifact_id": "art-d19a2fd529e78a4a624c73b0329b3abfeb79ff456f8a18e55fced35eb4679025"
+      }
+    }
+  }
+]

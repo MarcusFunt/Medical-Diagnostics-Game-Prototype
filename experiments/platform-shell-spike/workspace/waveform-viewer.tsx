@@ -47,12 +47,20 @@ export function WaveformViewer({ waveform }: { waveform: DecodedWaveform }) {
         return <g key={"x" + t}><line x1={xx} x2={xx} y1={top} y2={bottom} className="work-wave-grid" />
           <text x={xx} y={bottom + 18} textAnchor="middle">{seconds(ms)}</text></g>;
       })}
+      {manifest.annotations?.map((marker, index) => {
+        const time = sampling.start_ms + marker.offset_ms;
+        return time >= series.startMs && time < series.endMs &&
+          <line key={index} x1={x(time)} x2={x(time)} y1={top} y2={bottom} stroke="currentColor" strokeDasharray="4 4" />;
+      })}
       <text x={left} y="12">{series.unit}</text>
       <text x={(left + right) / 2} y="270" textAnchor="middle">Time (s)</text>
       <polyline points={points} className="work-wave-line" />
     </svg>
     <p>Window {seconds(series.startMs)}–{seconds(series.endMs)} s. Channel range
       {" "}{number(series.min)} to {number(series.max)} {series.unit}.</p>
+    {!!manifest.annotations?.length && <ul aria-label="Recording event markers">
+      {manifest.annotations.map((marker, i) => <li key={i}>{seconds(sampling.start_ms + marker.offset_ms)} s · {marker.label}</li>)}
+    </ul>}
     <details><summary>Sample values</summary>
       <p className="work-muted">First {Math.min(12, series.points.length)} displayed points in this window.</p>
       <table className="work-wave-table"><thead><tr><th>Time (s)</th><th>Value ({series.unit})</th></tr></thead>

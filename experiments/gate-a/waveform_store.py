@@ -44,7 +44,7 @@ def verify_waveform(manifest, data):
     return frames, channels
 
 
-def encode_waveform(rows, channels, *, request, sampling, provenance_id, modality="waveform"):
+def encode_waveform(rows, channels, *, request, sampling, provenance_id, modality="waveform", annotations=None):
     """Build a private manifest. Rows contain raw samples, in channel order."""
     if not isinstance(rows, (list, tuple)) or not rows or not channels:
         raise ValueError("waveform requires frames and channels")
@@ -75,6 +75,8 @@ def encode_waveform(rows, channels, *, request, sampling, provenance_id, modalit
         "channels": deepcopy(channels), "sampling": deepcopy(sampling), "acquired_at_ms": request["source_time_ms"],
         "released_at_ms": None, "provenance_id": provenance_id, "visibility": "private",
     }
+    if annotations is not None:
+        manifest["annotations"] = deepcopy(annotations)
     manifest["artifact_id"] = waveform_artifact_id(manifest)
     verify_waveform(manifest, payload)
     return manifest, payload
@@ -120,4 +122,4 @@ def public_manifest(manifest):
         raise ValueError("private waveform")
     return require_valid("PublicArtifact", {key: manifest[key] for key in
                          ("artifact_id", "modality", "format", "shape", "channels", "sampling", "byte_length", "sha256",
-                          "acquired_at_ms", "released_at_ms")})
+                          "acquired_at_ms", "released_at_ms", "annotations") if key in manifest})

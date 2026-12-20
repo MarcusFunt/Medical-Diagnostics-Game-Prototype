@@ -146,3 +146,16 @@ optional local WFDB investigations. See
 [`ADR-004-waveform-adapters.md`](../../../docs/platform/ADR-004-waveform-adapters.md)
 for installation, source pins, restrictions and verification. The existing
 provider encounter and root player remain available.
+
+## Additional investigation fixtures
+
+Start a **New investigation fixture** encounter in the React workspace. Open
+Investigations to order the synthetic image stack, spirometry, EEG or EMG.
+Advance the encounter until results are released, then open an artifact and cite
+it in submission review. The image viewer uses the stored voxel spacing for
+distance measurements. The signal viewers display stored units and event markers.
+
+With the native Pulse runtime enabled, the laboratory also offers chemistry and
+blood gas panels. Their measurements come from a verified checkpoint. These
+fixtures exercise the engineering workflow and have no clinical validation.
+See [ADR 005](../../../docs/platform/ADR-005-investigation-modalities.md).

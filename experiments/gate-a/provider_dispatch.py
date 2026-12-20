@@ -10,7 +10,8 @@ from pathlib import Path
 from contracts.platform_v1 import canonical_sha256, require_valid
 from contracts.provider import ConstantFixtureProvider, make_acquisition_request, validate_provider_result
 from contracts.registry import Registry
-from waveform_store import encode_waveform, public_manifest, validate_waveform_manifest, verify_waveform
+from waveform_store import encode_waveform
+from artifact_store import public_manifest, validate_artifact_manifest, verify_artifact
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "engineering" / "provider-dispatch-v1.json"
 
@@ -150,7 +151,7 @@ class EngineeringDispatcher:
                 elif observation["released_at_ms"] is not None:
                     raise ValueError("private observation was released")
             for manifest in manifests.values():
-                validate_waveform_manifest(manifest)
+                validate_artifact_manifest(manifest)
                 if released:
                     if (manifest["visibility"] != "released" or manifest["released_at_ms"] is None or
                             not release <= manifest["released_at_ms"] <= time_ms):
@@ -209,7 +210,7 @@ class EngineeringDispatcher:
         if result["status"] == "available":
             self._validate_artifact_sources(definition, request, {key: pair[0] for key, pair in artifacts.items()})
         for manifest, data in artifacts.values():
-            verify_waveform(manifest, data)
+            verify_artifact(manifest, data)
         return request, result, artifacts
 
     @staticmethod
@@ -248,12 +249,16 @@ class WaveformDispatchers:
     """Select a trusted, versioned dispatcher using the persisted configuration."""
     def __init__(self):
         from waveform_adapters import AdapterWaveformProvider
+        from engineering_investigations import EngineeringInvestigationProvider
         self.dispatchers = {
             "waveform-1": EngineeringDispatcher(),
             "waveform-adapters-1": EngineeringDispatcher(
                 fixture=FIXTURE.with_name("waveform-adapters-v1.json"),
                 configuration_id="waveform-adapters-1", provider_class=AdapterWaveformProvider,
                 anchor=("engineering_generated_leads", "1")),
+            "investigations-1": EngineeringDispatcher(
+                fixture=FIXTURE.with_name("investigations-v1.json"), configuration_id="investigations-1",
+                provider_class=EngineeringInvestigationProvider, anchor=("engineering_image_stack", "1")),
         }
 
     def for_configuration(self, configuration_id):
@@ -270,4 +275,6 @@ class WaveformDispatchers:
                          else wfdb_available())
             if available:
                 rows.append({**row, "configuration_id": "waveform-adapters-1"})
+        rows.extend({**row, "configuration_id": "investigations-1"}
+                    for row in self.dispatchers["investigations-1"].catalog())
         return rows

@@ -247,6 +247,50 @@
       ],
       "additionalProperties": false
     },
+    "VolumeGeometry": {
+      "type": "object",
+      "properties": {
+        "axis_order": {
+          "const": "slice,row,column",
+          "type": "string"
+        },
+        "spacing_mm": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 100
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "axis_order",
+        "spacing_mm"
+      ],
+      "additionalProperties": false
+    },
+    "SignalMarker": {
+      "type": "object",
+      "properties": {
+        "offset_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "required": [
+        "offset_ms",
+        "label"
+      ],
+      "additionalProperties": false
+    },
     "Channel": {
       "type": "object",
       "properties": {
@@ -706,7 +750,8 @@
             "edf",
             "bdf",
             "video",
-            "image"
+            "image",
+            "u16le-volume"
           ]
         },
         "byte_length": {
@@ -737,6 +782,14 @@
           },
           "minItems": 0,
           "maxItems": 256
+        },
+        "spatial": {
+          "$ref": "#/$defs/VolumeGeometry"
+        },
+        "annotations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SignalMarker" },
+          "maxItems": 64
         },
         "sampling": {
           "$ref": "#/$defs/Sampling"
@@ -1190,7 +1243,8 @@
             "edf",
             "bdf",
             "video",
-            "image"
+            "image",
+            "u16le-volume"
           ]
         },
         "shape": {
@@ -1213,6 +1267,14 @@
           "pattern": "^[a-f0-9]{64}$",
           "minLength": 64,
           "maxLength": 64
+        },
+        "spatial": {
+          "$ref": "#/$defs/VolumeGeometry"
+        },
+        "annotations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SignalMarker" },
+          "maxItems": 64
         },
         "sampling": {
           "$ref": "#/$defs/Sampling"

@@ -373,6 +373,8 @@ async function handle(req,res) {
       command_id:body.command_id,expected_revision:body.expected_revision,database_id:body.database_id}));
     if (u.pathname==="/api/waveform")
       return reply(res,200,await queuedPython({op:"waveform",playthrough_id:body.playthrough_id,artifact_id:body.artifact_id}));
+    if (u.pathname==="/api/volume")
+      return reply(res,200,await queuedPython({op:"volume",playthrough_id:body.playthrough_id,artifact_id:body.artifact_id}));
     if (u.pathname==="/api/asset" || u.pathname==="/api/metadata")
       return reply(res,200,await queuedPython({
         op:u.pathname==="/api/asset"?"asset":"metadata",
