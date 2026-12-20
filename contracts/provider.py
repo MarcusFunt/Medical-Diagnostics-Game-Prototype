@@ -49,7 +49,7 @@ def waveform_artifact_id(manifest):
     fields = ("encounter_id", "acquisition_id", "source_revision", "modality", "format", "byte_length",
               "sha256", "shape", "channels", "sampling", "acquired_at_ms", "provenance_id")
     bound = {key: manifest[key] for key in fields if key in manifest}
-    for key in ("spatial", "annotations"):
+    for key in ("spatial", "cine", "annotations"):
         if key in manifest:
             bound[key] = manifest[key]
     return "art-" + canonical_sha256(bound)
@@ -125,7 +125,7 @@ def validate_provider_result(result, request, manifest, definition, artifacts=No
         sample_count = 0
         for aid, artifact in artifacts.items():
             require_valid("ArtifactManifest", artifact)
-            if artifact["format"] in ("f32le", "u16le-volume"):
+            if artifact["format"] in ("f32le", "u16le-volume", "u16le-cine"):
                 if aid != waveform_artifact_id(artifact):
                     raise ValueError("waveform identity does not match metadata")
                 sample_count += math.prod(artifact["shape"])

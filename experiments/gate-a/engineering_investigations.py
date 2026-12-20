@@ -90,6 +90,7 @@ class EngineeringInvestigationProvider(ConstantFixtureProvider):
     def __init__(self, manifest):
         require_valid("CapabilityManifest", manifest)
         self._manifest = deepcopy(manifest)
+        self.provenance_id = PROVENANCE
         self._inputs = {p["code"]: dict(p) for p in manifest["inputs"]}
         self._outputs = {p["code"]: dict(p) for p in manifest["outputs"]}
 
@@ -98,7 +99,7 @@ class EngineeringInvestigationProvider(ConstantFixtureProvider):
         if len(manifests) != 1:
             raise ValueError("one engineering artifact required")
         m = next(iter(manifests.values()))
-        if m["modality"] != spec["modality"] or m["channels"] != channels_for(spec) or m["provenance_id"] != PROVENANCE:
+        if m["modality"] != spec["modality"] or m["channels"] != channels_for(spec) or m["provenance_id"] != self.provenance_id:
             raise ValueError("engineering artifact interpretation mismatch")
         if spec["modality"] == "image":
             if (m["format"] != "u16le-volume" or m["shape"] != spec["shape"] or
@@ -118,12 +119,12 @@ class EngineeringInvestigationProvider(ConstantFixtureProvider):
         if state.time_ms < spec["duration"]:
             raise ValueError("engineering acquisition window unavailable")
         if spec["modality"] == "image":
-            manifest, data = encode_volume(phantom_bytes(state.seed), spec["shape"], spec["spacing"], request, PROVENANCE)
+            manifest, data = encode_volume(phantom_bytes(state.seed), spec["shape"], spec["spacing"], request, self.provenance_id)
         else:
             duration, rate = spec["duration"], spec["rate"]
             manifest, data = encode_waveform(signal_rows(investigation, state.seed), channels_for(spec), request=request,
                 sampling={"sample_rate_hz": rate, "start_ms": state.time_ms - duration, "duration_ms": duration},
-                provenance_id=PROVENANCE, modality=spec["modality"], annotations=markers_for(spec))
+                provenance_id=self.provenance_id, modality=spec["modality"], annotations=markers_for(spec))
         result = {"schema_version": 1, **{k: request[k] for k in
                   ("provider_id", "provider_version", "acquisition_id", "encounter_id", "source_revision", "source_time_ms")},
                   "status": "available", "observations": [], "artifact_ids": [manifest["artifact_id"]], "warnings": []}

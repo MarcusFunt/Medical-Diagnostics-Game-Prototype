@@ -21,6 +21,7 @@
         "mL",
         "L",
         "L/s",
+        "cm/s",
         "mmol/L",
         "mEq/L",
         "g/dL",
@@ -245,6 +246,22 @@
         "unit",
         "context"
       ],
+      "additionalProperties": false
+    },
+    "CineGeometry": {
+      "type": "object",
+      "properties": {
+        "axis_order": { "type": "string", "const": "frame,row,column" },
+        "pixel_spacing_mm": {
+          "type": "array",
+          "items": { "type": "number", "minimum": 0.01, "maximum": 100 },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "start_ms": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "frame_interval_ms": { "type": "integer", "minimum": 10, "maximum": 1000 }
+      },
+      "required": ["axis_order", "pixel_spacing_mm", "start_ms", "frame_interval_ms"],
       "additionalProperties": false
     },
     "VolumeGeometry": {
@@ -751,7 +768,8 @@
             "bdf",
             "video",
             "image",
-            "u16le-volume"
+            "u16le-volume",
+            "u16le-cine"
           ]
         },
         "byte_length": {
@@ -785,6 +803,9 @@
         },
         "spatial": {
           "$ref": "#/$defs/VolumeGeometry"
+        },
+        "cine": {
+          "$ref": "#/$defs/CineGeometry"
         },
         "annotations": {
           "type": "array",
@@ -1244,7 +1265,8 @@
             "bdf",
             "video",
             "image",
-            "u16le-volume"
+            "u16le-volume",
+            "u16le-cine"
           ]
         },
         "shape": {
@@ -1270,6 +1292,9 @@
         },
         "spatial": {
           "$ref": "#/$defs/VolumeGeometry"
+        },
+        "cine": {
+          "$ref": "#/$defs/CineGeometry"
         },
         "annotations": {
           "type": "array",

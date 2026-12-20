@@ -7,6 +7,7 @@ import type { Projection, Snapshot } from "./client.mjs";
 import { formatTime, investigations, previewPoints } from "./view-model.mjs";
 import { WaveformViewer } from "./waveform-viewer";
 import { VolumeViewer } from "./volume-viewer";
+import { CineViewer } from "./cine-viewer";
 import { SpirometryViewer } from "./spirometry-viewer";
 import { DeveloperSandbox } from "./DeveloperSandbox";
 import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
@@ -56,6 +57,9 @@ function Sidebar({ state, section, navigate, select, start }: {
       {state.platformCatalog.some(item => item.configuration_id === "investigations-1") &&
         <button disabled={!enabled} onClick={() => start("Fixture-A", "investigations-1")}>
           New investigation fixture</button>}
+      {state.platformCatalog.some(item => item.configuration_id === "investigations-2") &&
+        <button disabled={!enabled} onClick={() => start("Fixture-A", "investigations-2")}>
+          New extended investigation fixture</button>}
       {state.platformCatalog.some(item => item.configuration_id === "waveform-adapters-1") &&
         <button disabled={!enabled} onClick={() => start("Fixture-A", "waveform-adapters-1")}>
           New waveform adapter encounter</button>}
@@ -275,14 +279,22 @@ function PlatformInvestigations({ state }: { state: Snapshot }) {
           })}
         </div><div className="work-actions">{order.artifact_ids?.map(id =>
           <button key={id} className="work-secondary" disabled={!client.canAct()}
-            onClick={() => void (platform.artifacts.find(a => a.artifact_id === id)?.format === "u16le-volume"
-              ? client.inspectVolume(id) : client.inspectWaveform(id))}>Inspect {order.investigation_id}</button>)}</div>
+            onClick={() => {
+              const format = platform.artifacts.find(a => a.artifact_id === id)?.format;
+              void (format === "u16le-volume" ? client.inspectVolume(id) :
+                format === "u16le-cine" ? client.inspectCine(id) : client.inspectWaveform(id));
+            }}>Inspect {order.investigation_id}</button>)}</div>
         </li>)}</ul> : <p>No provider investigations ordered.</p>}
     </section>
     {state.artifact?.volume && <section className="work-card" aria-label="Released image stack">
       <div className="work-card-heading"><h2>Released image stack</h2>
         <button className="work-secondary" onClick={() => client.closeArtifact()}>Close result</button></div>
       <VolumeViewer key={state.artifact.item} volume={state.artifact.volume} />
+    </section>}
+    {state.artifact?.cine && <section className="work-card" aria-label="Released cine">
+      <div className="work-card-heading"><h2>Released cine</h2>
+        <button className="work-secondary" onClick={() => client.closeArtifact()}>Close result</button></div>
+      <CineViewer key={state.artifact.item} cine={state.artifact.cine} />
     </section>}
     {state.artifact?.waveform && <section className="work-card" aria-label="Released result">
       <div className="work-card-heading"><h2>Released waveform</h2>

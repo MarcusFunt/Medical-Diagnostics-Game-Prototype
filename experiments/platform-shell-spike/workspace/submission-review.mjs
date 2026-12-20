@@ -37,7 +37,8 @@ export function makeReview(databaseId, projection, draft) {
       const order = platform.orders.find(item => item.status === "released" && item.artifact_ids?.includes(id));
       const supported = artifact && ((artifact.format === "f32le" &&
         ["waveform", "ecg", "eeg", "emg", "spirometry"].includes(artifact.modality)) ||
-        (artifact.format === "u16le-volume" && artifact.modality === "image"));
+        (artifact.format === "u16le-volume" && artifact.modality === "image") ||
+        (artifact.format === "u16le-cine" && artifact.modality === "echo"));
       if (!supported || !order ||
           !/^[0-9a-f]{64}$/.test(artifact.sha256 || "") ||
           !Number.isSafeInteger(artifact.acquired_at_ms) || artifact.acquired_at_ms < 0 ||

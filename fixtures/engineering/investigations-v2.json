@@ -1,0 +1,428 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "schema_version": 1,
+      "profile_id": "engineering-advanced",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 35,
+        "sex": "unspecified"
+      },
+      "initial_parameters": [
+        {
+          "code": "fixture-gain",
+          "unit": "1",
+          "value": 1
+        }
+      ],
+      "context": "Fictional extended investigation fixtures",
+      "provenance_id": "prov-engineering-advanced",
+      "allowed_capabilities": [
+        "engineering-advanced"
+      ]
+    }
+  ],
+  "providers": [
+    {
+      "schema_version": 1,
+      "provider_id": "engineering-advanced",
+      "provider_version": "1",
+      "pin": "investigations-2",
+      "domain": "waveform",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "fixture-gain",
+          "unit": "1",
+          "min": 1,
+          "max": 1,
+          "mutable": false
+        }
+      ],
+      "outputs": [
+        {
+          "code": "volume-intensity",
+          "unit": "1"
+        },
+        {
+          "code": "exhaled-volume",
+          "unit": "L"
+        },
+        {
+          "code": "expiratory-flow",
+          "unit": "L/s"
+        },
+        {
+          "code": "f3-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "f4-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "c3-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "c4-ref",
+          "unit": "uV"
+        },
+        {
+          "code": "muscle-a",
+          "unit": "uV"
+        },
+        {
+          "code": "muscle-b",
+          "unit": "uV"
+        },
+        {
+          "code": "echo-intensity",
+          "unit": "1"
+        },
+        {
+          "code": "axial-velocity",
+          "unit": "cm/s"
+        },
+        {
+          "code": "co2-pressure",
+          "unit": "mm[Hg]"
+        },
+        {
+          "code": "cortex-a",
+          "unit": "uV"
+        },
+        {
+          "code": "cortex-b",
+          "unit": "uV"
+        },
+        {
+          "code": "cortex-c",
+          "unit": "uV"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 100000
+      },
+      "validation_scope": "Procedural engineering fixtures only"
+    }
+  ],
+  "investigations": [
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_image_stack",
+      "version": "1",
+      "label": "Synthetic image stack",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-advanced",
+          "code": "volume-intensity",
+          "unit": "1"
+        }
+      ],
+      "collection_delay_ms": 1000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_spirometry",
+      "version": "1",
+      "label": "Synthetic spirometry trace",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-advanced",
+          "code": "exhaled-volume",
+          "unit": "L"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "expiratory-flow",
+          "unit": "L/s"
+        }
+      ],
+      "collection_delay_ms": 5000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_eeg",
+      "version": "1",
+      "label": "Synthetic EEG trace",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-advanced",
+          "code": "f3-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "f4-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "c3-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "c4-ref",
+          "unit": "uV"
+        }
+      ],
+      "collection_delay_ms": 8000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_emg",
+      "version": "1",
+      "label": "Synthetic EMG trace",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-advanced",
+          "code": "muscle-a",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "muscle-b",
+          "unit": "uV"
+        }
+      ],
+      "collection_delay_ms": 4000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_ultrasound_cine",
+      "version": "1",
+      "label": "Synthetic ultrasound cine",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-advanced",
+          "code": "echo-intensity",
+          "unit": "1"
+        }
+      ],
+      "collection_delay_ms": 2000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_doppler",
+      "version": "1",
+      "label": "Synthetic Doppler velocity",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-advanced",
+          "code": "axial-velocity",
+          "unit": "cm/s"
+        }
+      ],
+      "collection_delay_ms": 4000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_capnography",
+      "version": "1",
+      "label": "Synthetic capnography",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-advanced",
+          "code": "co2-pressure",
+          "unit": "mm[Hg]"
+        }
+      ],
+      "collection_delay_ms": 8000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_evoked_potential",
+      "version": "1",
+      "label": "Synthetic evoked potential",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-advanced",
+          "code": "cortex-a",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "cortex-b",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "cortex-c",
+          "unit": "uV"
+        }
+      ],
+      "collection_delay_ms": 2000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    }
+  ],
+  "configurations": [
+    {
+      "schema_version": 1,
+      "configuration_id": "investigations-2",
+      "profile_id": "engineering-advanced",
+      "profile_version": "1",
+      "providers": [
+        {
+          "provider_id": "engineering-advanced",
+          "provider_version": "1"
+        }
+      ],
+      "owners": [
+        {
+          "provider_id": "engineering-advanced",
+          "code": "volume-intensity",
+          "unit": "1"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "exhaled-volume",
+          "unit": "L"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "expiratory-flow",
+          "unit": "L/s"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "f3-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "f4-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "c3-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "c4-ref",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "muscle-a",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "muscle-b",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "echo-intensity",
+          "unit": "1"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "axial-velocity",
+          "unit": "cm/s"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "co2-pressure",
+          "unit": "mm[Hg]"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "cortex-a",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "cortex-b",
+          "unit": "uV"
+        },
+        {
+          "provider_id": "engineering-advanced",
+          "code": "cortex-c",
+          "unit": "uV"
+        }
+      ]
+    }
+  ],
+  "provenance": [
+    {
+      "schema_version": 1,
+      "provenance_id": "prov-engineering-advanced",
+      "source_kind": "procedural",
+      "model_id": "engineering-advanced",
+      "model_version": "1",
+      "input_ids": [],
+      "seed": null,
+      "source_reference": "Internal fictional extended investigation fixtures",
+      "transforms": [
+        "Procedural frames and time series encoded in declared units"
+      ],
+      "rights": "internal_derived",
+      "validation_status": "engineering_verified"
+    }
+  ]
+}

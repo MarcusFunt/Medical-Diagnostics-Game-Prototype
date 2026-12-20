@@ -14,3 +14,4 @@ remains the production entry point. The shell spike is an isolated preview.
 - [Waveform candidate evaluation](../../research/platform-components/2026-12-18-waveform-candidates.md)
 
 - [Incremental investigation capabilities](ADR-005-investigation-modalities.md)
+- [Extended investigation fixtures](ADR-006-extended-investigations.md)

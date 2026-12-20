@@ -36,7 +36,7 @@ test("blocked and failed storage responses remain unresolved at both response le
 });
 
 test("waveform adapter starts retain their exact configuration across reload", () => {
-  for (const provider_configuration of ["waveform-1", "waveform-adapters-1", "investigations-1"]) {
+  for (const provider_configuration of ["waveform-1", "waveform-adapters-1", "investigations-1", "investigations-2"]) {
     const start = { case_id: "Fixture-A", command_id, provider_configuration };
     const restored = parsePending(encodePending(db, "/api/start", start));
     assert.deepEqual(restored.body, { ...start, database_id: db });

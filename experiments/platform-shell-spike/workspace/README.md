@@ -159,3 +159,14 @@ With the native Pulse runtime enabled, the laboratory also offers chemistry and
 blood gas panels. Their measurements come from a verified checkpoint. These
 fixtures exercise the engineering workflow and have no clinical validation.
 See [ADR 005](../../../docs/platform/ADR-005-investigation-modalities.md).
+
+## Extended investigation fixtures
+
+Choose **New extended investigation fixture** to order the earlier fixtures
+and synthetic ultrasound cine, Doppler velocity, capnography and evoked
+potentials. Advance time until release, then inspect the cine or waveform.
+Cine playback affects the viewer only. Its pixel ruler uses the stored spacing.
+Cite released artifacts in submission review.
+
+The outputs are engineering fixtures without clinical validation. See
+[ADR 006](../../../docs/platform/ADR-006-extended-investigations.md) for boundaries.

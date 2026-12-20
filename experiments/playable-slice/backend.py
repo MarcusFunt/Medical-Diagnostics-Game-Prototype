@@ -97,10 +97,10 @@ def ensure_fixture(authority):
 
 def handle(request):
     op = request.get("op")
-    if op not in {"bootstrap", "start", "command", "asset", "metadata", "waveform", "volume"}:
+    if op not in {"bootstrap", "start", "command", "asset", "metadata", "waveform", "volume", "cine"}:
         return {"status": "unsupported_operation"}
     configuration = request.get("provider_configuration") if op == "start" else None
-    if configuration is not None and configuration not in ("waveform-1", "waveform-adapters-1", "investigations-1"):
+    if configuration is not None and configuration not in ("waveform-1", "waveform-adapters-1", "investigations-1", "investigations-2"):
         return {"status": "invalid_command"}
     sessions_table()
     # A recovered browser command must never mutate a replacement database.
@@ -161,14 +161,16 @@ def handle(request):
     play_id = request.get("playthrough_id")
     if not known_session(play_id):
         return {"status": "not_found"}
-    if op in {"waveform", "volume"}:
+    if op in {"waveform", "volume", "cine"}:
         artifact_id = request.get("artifact_id")
         if not isinstance(artifact_id, str):
             return {"status": "invalid_command"}
-        access = (authority.read_waveform if op == "waveform" else authority.read_volume)(LEARNER, play_id, artifact_id)
+        access = {"waveform": authority.read_waveform, "volume": authority.read_volume,
+                  "cine": authority.read_cine}[op](LEARNER, play_id, artifact_id)
         if access.status != "available":
             return {"status": access.status}
-        return {"status": "available", "encoding": "f32le-base64" if op == "waveform" else "u16le-base64",
+        return {"status": "available", "encoding": {"waveform": "f32le-base64", "volume": "u16le-base64",
+                "cine": "u16le-cine-base64"}[op],
                 "manifest": access.artifact["manifest"],
                 "data_base64": base64.b64encode(access.artifact["data"]).decode("ascii")}
     if op in {"asset", "metadata"}:

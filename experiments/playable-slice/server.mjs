@@ -375,6 +375,8 @@ async function handle(req,res) {
       return reply(res,200,await queuedPython({op:"waveform",playthrough_id:body.playthrough_id,artifact_id:body.artifact_id}));
     if (u.pathname==="/api/volume")
       return reply(res,200,await queuedPython({op:"volume",playthrough_id:body.playthrough_id,artifact_id:body.artifact_id}));
+    if (u.pathname==="/api/cine")
+      return reply(res,200,await queuedPython({op:"cine",playthrough_id:body.playthrough_id,artifact_id:body.artifact_id}));
     if (u.pathname==="/api/asset" || u.pathname==="/api/metadata")
       return reply(res,200,await queuedPython({
         op:u.pathname==="/api/asset"?"asset":"metadata",

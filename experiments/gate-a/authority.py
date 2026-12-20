@@ -815,7 +815,8 @@ class SQLiteAuthority:
                     get_waveform(play["_provider_connection"], manifest)
                 except ValueError as exc:
                     raise PhysiologyError("corrupt_artifact") from exc
-                evidence.append({"kind": "volume" if manifest["format"] == "u16le-volume" else "waveform", "artifact_id": artifact_id, "order_id": order_id,
+                kind = {"u16le-volume": "volume", "u16le-cine": "cine"}.get(manifest["format"], "waveform")
+                evidence.append({"kind": kind, "artifact_id": artifact_id, "order_id": order_id,
                     "investigation_id": order["investigation_id"], "investigation_version": order["version"],
                     "acquisition_id": request["acquisition_id"], "source_revision": request["source_revision"],
                     "acquired_at_ms": manifest["acquired_at_ms"], "released_at_ms": manifest["released_at_ms"],
@@ -1462,7 +1463,7 @@ class SQLiteAuthority:
                 or len(cited) != len(set(cited)) or len(cited) > 64):
             return Receipt("invalid_command", command.target_id, play["revision"]), False
         platform_evidence = self._platform_evidence(play) if "platform" in play else []
-        released_ids = {item["artifact_id"] for item in platform_evidence if item["kind"] in {"waveform", "volume"}}
+        released_ids = {item["artifact_id"] for item in platform_evidence if item["kind"] in {"waveform", "volume", "cine"}}
         if not set(cited).issubset(released_ids):
             return Receipt("invalid_command", command.target_id, play["revision"]), False
         submission = {
@@ -1568,7 +1569,7 @@ class SQLiteAuthority:
                     "differential_quality": {"status": "reference_ranked" if differential == case.get("reference_differential", [])
                                              else "partial", "reference_order": list(case.get("reference_differential", []))},
                     "test_selection": ({"status": "engineering_only", "required": [], "selected": selected}
-                        if play["platform"]["configuration_id"] == "investigations-1" else
+                        if play["platform"]["configuration_id"] in {"investigations-1", "investigations-2"} else
                         {"status": "required_tests_selected" if "engineering_waveform" in selected
                          else "missing_required_tests", "required": ["engineering_waveform"], "selected": selected}),
                     "evidence_binding": {"status": "linked" if cited else "none_cited",
@@ -2116,6 +2117,9 @@ class SQLiteAuthority:
 
     def read_volume(self, actor, playthrough_id, artifact_id):
         return self._read_platform_artifact(actor, playthrough_id, artifact_id, "u16le-volume")
+
+    def read_cine(self, actor, playthrough_id, artifact_id):
+        return self._read_platform_artifact(actor, playthrough_id, artifact_id, "u16le-cine")
 
     def _read_platform_artifact(self, actor, playthrough_id, artifact_id, format_name):
         with closing(self._connect()) as connection:

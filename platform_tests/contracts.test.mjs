@@ -83,3 +83,18 @@ test("volume geometry and signal markers bind to portable artifact identities", 
     }
   }
 });
+
+test("cine geometry, timing and bytes bind to the portable artifact identity", async () => {
+  const { request, result, manifest, definition, artifacts } = read("cine-contract-v1.json");
+  await validateProviderResult(result, request, manifest, definition, artifacts);
+  const id = Object.keys(artifacts)[0], artifact = artifacts[id];
+  const changed = structuredClone(artifact);
+  changed.cine.pixel_spacing_mm[0] = 2;
+  await assert.rejects(() => validateProviderResult(result, request, manifest, definition, { [id]: changed }));
+  for (const field of ["start_ms", "frame_interval_ms"]) {
+    const bad = structuredClone(artifact); bad.cine[field]++;
+    assert.ok(validate("ArtifactManifest", bad).length);
+  }
+  const bad = structuredClone(artifact); delete bad.cine;
+  assert.ok(validate("ArtifactManifest", bad).length);
+});

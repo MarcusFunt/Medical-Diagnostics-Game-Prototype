@@ -89,3 +89,11 @@ test("review binds released volume evidence and additional native panels", () =>
   p.data.platform.artifacts[0].modality = "eeg";
   assert.throws(() => makeReview(db, p, draft), /evidence/i);
 });
+
+test("review binds released cine evidence", () => {
+  const p = projection();
+  Object.assign(p.data.platform.artifacts[0], { modality: "echo", format: "u16le-cine" });
+  assert.equal(makeReview(db, p, draft).evidence[0].checksum, "f".repeat(64));
+  p.data.platform.artifacts[0].modality = "image";
+  assert.throws(() => makeReview(db, p, draft), /evidence/i);
+});

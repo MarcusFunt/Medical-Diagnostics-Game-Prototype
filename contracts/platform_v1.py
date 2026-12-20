@@ -116,7 +116,20 @@ def _unique(rows, field):
 def _artifact_extensions(value):
     errors = []
     volume = value["format"] == "u16le-volume"
-    if volume:
+    cine = value["format"] == "u16le-cine"
+    if cine:
+        shape = value["shape"]
+        geometry = value.get("cine", {})
+        if (value["modality"] != "echo" or len(shape) != 3 or not 2 <= shape[0] <= 256
+                or any(n > 256 for n in shape) or len(value["channels"]) != 1
+                or value["channels"][0]["unit"] != "1" or value["channels"][0]["scale"] != 1
+                or value["channels"][0]["offset"] != 0 or not geometry
+                or any(key in value for key in ("spatial", "sampling", "annotations"))
+                or "byte_length" not in value or "sha256" not in value
+                or value.get("byte_length", 0) > 8_000_000 or math.prod(shape) * 2 != value.get("byte_length")
+                or geometry["start_ms"] + (shape[0] - 1) * geometry["frame_interval_ms"] != value["acquired_at_ms"]):
+            errors.append("$:cine_layout")
+    elif volume:
         shape = value["shape"]
         if (value["modality"] != "image" or len(shape) != 3 or any(n > 256 for n in shape)
                 or len(value["channels"]) != 1 or value["channels"][0]["unit"] != "1"
@@ -134,6 +147,8 @@ def _artifact_extensions(value):
                     or any(m["offset_ms"] >= value["sampling"]["duration_ms"] for m in markers)
                     or any(a["offset_ms"] > b["offset_ms"] for a, b in zip(markers, markers[1:]))):
                 errors.append("$:marker_window")
+    if not cine and "cine" in value:
+        errors.append("$:unexpected_cine")
     return errors
 
 
@@ -175,7 +190,7 @@ def _semantics(kind, value):
     if kind in {"ArtifactManifest", "PublicArtifact"}:
         errors.extend(_artifact_extensions(value))
     if kind == "ArtifactManifest":
-        if value["format"] != "u16le-volume" and "sampling" not in value:
+        if value["format"] not in {"u16le-volume", "u16le-cine"} and "sampling" not in value:
             errors.append("$:waveform_metadata")
         if not _unique(value["channels"], "code"):
             errors.append("$:duplicate_channel")
@@ -199,7 +214,7 @@ def _semantics(kind, value):
         if value["format"] == "f32le" and (len(value["shape"]) != 2 or value["shape"][1] != len(value["channels"])):
             errors.append("$:array_layout")
         metadata = {"sampling", "byte_length", "sha256"} & value.keys()
-        if value["format"] != "u16le-volume" and metadata and len(metadata) != 3:
+        if value["format"] not in {"u16le-volume", "u16le-cine"} and metadata and len(metadata) != 3:
             errors.append("$:waveform_metadata")
         if value["format"] == "f32le" and len(metadata) != 3:
             errors.append("$:waveform_metadata")

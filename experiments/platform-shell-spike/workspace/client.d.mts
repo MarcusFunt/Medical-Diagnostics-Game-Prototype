@@ -1,5 +1,6 @@
 import type { DecodedWaveform } from "./waveform.mjs";
 import type { DecodedVolume } from "./volume.mjs";
+import type { DecodedCine } from "./cine.mjs";
 export interface PlatformArtifact {
   artifact_id: string; modality: string; format: string;
   acquired_at_ms?: number; released_at_ms?: number; sha256?: string;
@@ -58,7 +59,7 @@ export interface Snapshot {
   platformCatalog: PlatformDefinition[];
   sessions: Session[];
   projection: Projection | null;
-  artifact: { item: string; data: Record<string, unknown>; text: string; waveform?: DecodedWaveform; volume?: DecodedVolume } | null;
+  artifact: { item: string; data: Record<string, unknown>; text: string; waveform?: DecodedWaveform; volume?: DecodedVolume; cine?: DecodedCine } | null;
   auth: { connected: boolean; model: string | null };
   interviewQuestion: string;
   interviewIssue: string | null;
@@ -86,6 +87,7 @@ export class WorkspaceClient {
   inspect(item: string): Promise<boolean>;
   inspectWaveform(artifactId: string): Promise<boolean>;
   inspectVolume(artifactId: string): Promise<boolean>;
+  inspectCine(artifactId: string): Promise<boolean>;
   closeArtifact(): void;
   retry(): Promise<boolean>;
   discard(): void;

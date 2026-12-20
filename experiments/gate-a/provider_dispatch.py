@@ -250,6 +250,7 @@ class WaveformDispatchers:
     def __init__(self):
         from waveform_adapters import AdapterWaveformProvider
         from engineering_investigations import EngineeringInvestigationProvider
+        from advanced_investigations import AdvancedInvestigationProvider
         self.dispatchers = {
             "waveform-1": EngineeringDispatcher(),
             "waveform-adapters-1": EngineeringDispatcher(
@@ -259,6 +260,9 @@ class WaveformDispatchers:
             "investigations-1": EngineeringDispatcher(
                 fixture=FIXTURE.with_name("investigations-v1.json"), configuration_id="investigations-1",
                 provider_class=EngineeringInvestigationProvider, anchor=("engineering_image_stack", "1")),
+            "investigations-2": EngineeringDispatcher(
+                fixture=FIXTURE.with_name("investigations-v2.json"), configuration_id="investigations-2",
+                provider_class=AdvancedInvestigationProvider, anchor=("engineering_image_stack", "1")),
         }
 
     def for_configuration(self, configuration_id):
@@ -277,4 +281,6 @@ class WaveformDispatchers:
                 rows.append({**row, "configuration_id": "waveform-adapters-1"})
         rows.extend({**row, "configuration_id": "investigations-1"}
                     for row in self.dispatchers["investigations-1"].catalog())
+        rows.extend({**row, "configuration_id": "investigations-2"}
+                    for row in self.dispatchers["investigations-2"].catalog())
         return rows
