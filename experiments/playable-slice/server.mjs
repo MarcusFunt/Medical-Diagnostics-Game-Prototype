@@ -20,7 +20,9 @@ const DB_PATH = process.env.GAME_DB_PATH ? resolve(process.env.GAME_DB_PATH) : j
 const PME_SHA = "4899f6454a770362b3db426ab10cfa73e18f5b03a33b315b864d31429af287f4";
 const APP_CSRF = randomBytes(24).toString("base64url");
 const CODE_MAX = 30_000;
-let authorization = null;
+const authorizations = new Map();
+const AUTH_TTL = 10 * 60 * 1000;
+let authStarting = false;
 let session = null; // In memory only. Never written to disk or sent to browser.
 let serial = Promise.resolve();
 
@@ -74,8 +76,22 @@ function validToken(t, expectedScope = true) {
       String(t.token_type).toLowerCase() !== "bearer" || !Number.isFinite(Number(t.expires_in))) invalid("invalid_token_response");
   if (expectedScope) assertScopes(t.scope);
 }
-async function startAuth() {
-  if (authorization) invalid("sign_in_already_pending");
+// Only the opt-in workspace may be used as an OAuth return destination.
+export function workspaceReturnPath(value) {
+  return typeof value === "string" && value === value.trim() &&
+    /^\/workspace\/(?:\?play=demo-[0-9a-f]{32})?$/.test(value) ? value : null;
+}
+async function startAuth(returnTo) {
+  if (authStarting) invalid("sign_in_starting");
+  authStarting = true;
+  try { return await createAuth(returnTo); }
+  finally { authStarting = false; }
+}
+async function createAuth(returnTo) {
+  const now = Date.now();
+  for (const [key, attempt] of authorizations) if (now - attempt.createdAt > AUTH_TTL) authorizations.delete(key);
+  // A user may return from consent or start it in another tab.
+  if (authorizations.size >= 8) authorizations.delete(authorizations.keys().next().value);
   const [m, client] = await Promise.all([metadata(), localIdentity()]);
   const verifier = randomBytes(32).toString("base64url");
   const state = randomBytes(32).toString("base64url");
@@ -89,14 +105,16 @@ async function startAuth() {
     code_challenge_method:"S256", code_challenge:pkceChallenge(verifier),
     ...(!client.clientId ? { agent_name_hint:"Medical Diagnostics Game" } : {}),
   })) u.searchParams.set(key, value);
-  authorization = { m, client, verifier, state, nonce, clientId, redirect, createdAt:Date.now() };
+  authorizations.set(state, { m, client, verifier, state, nonce, clientId, redirect,
+    returnTo:workspaceReturnPath(returnTo), createdAt:Date.now() });
   return { url: u.toString() };
 }
 async function completeAuth(url) {
-  const a = authorization;
-  authorization = null;
-  if (!a || Date.now() - a.createdAt > 10 * 60 * 1000) invalid("auth_expired");
-  if (url.searchParams.get("state") !== a.state) invalid("invalid_oauth_state");
+  const state = url.searchParams.get("state");
+  const a = authorizations.get(state);
+  if (!a) invalid("invalid_oauth_state");
+  authorizations.delete(state);
+  if (Date.now() - a.createdAt > AUTH_TTL) invalid("auth_expired");
   if (url.searchParams.has("error")) invalid("oauth_denied");
   const code = url.searchParams.get("code");
   if (!code) invalid("missing_auth_code");
@@ -116,6 +134,7 @@ async function completeAuth(url) {
     const models = await jsonFetch(RESOURCE + "/models", {headers:{Authorization:"Bearer " + t.access_token}}, "model_list");
     if (!(models.models || []).some(v=>v.slug === MODEL && v.visibility === "list")) invalid("luna_unavailable");
     if (!a.client.clientId) { a.client.clientId = clientId; await persistClient(a.client); }
+    authorizations.clear();
     session = {clientId, subject:id.sub, accessToken:t.access_token, refreshToken:t.refresh_token,
       expiresAt:Date.now() + Math.max(1,Number(t.expires_in))*1000, m:a.m};
   } catch (e) {
@@ -131,6 +150,7 @@ async function revoke(m, clientId, token) {
   if (!r.ok) invalid("revocation_failed");
 }
 async function logout() {
+  authorizations.clear();
   const previous = session; session = null;
   if (previous) await revoke(previous.m, previous.clientId, previous.refreshToken);
 }
@@ -266,10 +286,21 @@ async function handle(req,res) {
   if (req.headers.host !== "127.0.0.1:" + PORT) return reply(res,403,{error:"bad_host"});
   const u=new URL(req.url,ORIGIN);
   if (req.method==="GET" && u.pathname==="/auth/callback") {
+    // A callback can only return to the destination associated with its state.
+    const returnTo = authorizations.get(u.searchParams.get("state"))?.returnTo || null;
     try {
       await completeAuth(u);
-      res.writeHead(302,{Location:"/","Cache-Control":"no-store","Referrer-Policy":"no-referrer"});res.end();return;
-    }catch(e) {return html(res,"Sign-in unsuccessful: "+safeError(e),"text/plain; charset=utf-8");}
+      const destination = returnTo ? new URL(returnTo, ORIGIN) : null;
+      if (destination) destination.searchParams.set("signin", "connected");
+      res.writeHead(302,{Location:destination ? destination.pathname + destination.search : "/","Cache-Control":"no-store","Referrer-Policy":"no-referrer"});res.end();return;
+    }catch(e) {
+      if (returnTo) {
+        const failed = new URL(returnTo, ORIGIN);
+        failed.searchParams.set("signin", "failed");
+        res.writeHead(302,{Location:failed.pathname + failed.search,"Cache-Control":"no-store","Referrer-Policy":"no-referrer"});res.end();return;
+      }
+      return html(res,"Sign-in unsuccessful: "+safeError(e),"text/plain; charset=utf-8");
+    }
   }
   if (req.method==="GET" && u.pathname==="/patient-monitor.iife.js") {
     const dir=process.env.GAME_PME_DIR;
@@ -309,7 +340,7 @@ async function handle(req,res) {
     if (req.headers.origin !== ORIGIN || req.headers["x-local-request"] !== APP_CSRF)
       return reply(res,403,{error:"invalid_request_origin"});
     const body=await readBody(req);
-    if (u.pathname==="/api/auth/start") return reply(res,200,await startAuth());
+    if (u.pathname==="/api/auth/start") return reply(res,200,await startAuth(body?.return_to));
     if (u.pathname==="/api/auth/logout") {await logout();return reply(res,200,{connected:false});}
     if (u.pathname==="/api/start") return reply(res,200,await queuedPython({op:"start",case_id:body.case_id,
       command_id:body.command_id,database_id:body.database_id,provider_configuration:body.provider_configuration}));

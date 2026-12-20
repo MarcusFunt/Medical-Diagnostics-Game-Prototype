@@ -35,10 +35,9 @@ The browser test can also verify the pinned native monitor. Set `WORKSPACE_TEST_
 ## Next work
 
 1. Exercise the preview with the native Pulse and PME configuration and verify monitor disposal when switching encounters.
-2. Connect the existing authorized interview flow and its recovery behavior.
-3. Extend the engineering viewer and catalog tests to additional artifact formats when those formats are available.
-4. Build the developer sandbox against a separate authorized interface with bounded edits, checkpoints and restore.
-5. Add keyboard and screen-reader walkthroughs, wider viewport checks and performance measurements before considering a default-player switch.
+2. Extend the engineering viewer and catalog tests to additional artifact formats when those formats are available.
+3. Build the developer sandbox against a separate authorized interface with bounded edits, checkpoints and restore.
+4. Add keyboard and screen-reader walkthroughs, wider viewport checks and performance measurements before considering a default-player switch.
 
 ## Reuse and licenses
 
@@ -114,3 +113,28 @@ The deterministic provider and the Pulse runtime have independent state.
 The generated signal is a calibrated engineering fixture and has no physiological
 relationship to the native monitor. Manual-release investigations remain
 authority-controlled and are omitted from the player catalog.
+
+## Authorized patient interview
+
+Open **Patient interview** in a saved encounter. Sign in through the existing
+consent flow to ask a question. The server sends only authorized fixture facts
+to the existing patient dialogue adapter. Gate A validates the response before
+adding it to the player-visible history. The history labels each response as a
+subjective report.
+
+The question draft is saved in this tab's session storage, scoped to the local
+database and encounter. It survives reload and the consent redirect. A failed
+or unverified response keeps the draft and adds no history. A lost response
+uses the existing pending-command journal. Retry the same request to recover
+the committed result without creating a duplicate. Session storage is local
+to the browser tab and may be removed when the tab or browser session ends.
+
+The workspace returns to the selected encounter after consent. The original
+player keeps its existing sign-in destination. Live consent and model access
+require an authorized account and the existing server configuration.
+
+Run `npm run test:interview-browser` after building. The browser test uses an
+isolated database and a test-only deterministic dialogue double for successful
+and invalid responses. It also checks the real server's unauthenticated response,
+consent navigation, reload and retry after a committed response is lost. Live
+consent and model inference are not exercised by this offline test.

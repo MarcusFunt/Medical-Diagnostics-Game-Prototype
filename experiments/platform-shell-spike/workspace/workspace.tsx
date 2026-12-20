@@ -11,9 +11,10 @@ import type { Draft, DraftSnapshot } from "./drafts.mjs";
 import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
 import type { SubmissionReview } from "./submission-review.mjs";
 
-type Section = "overview" | "investigations" | "reasoning";
+type Section = "overview" | "interview" | "investigations" | "reasoning";
 const sections: { id: Section; label: string }[] = [
   { id: "overview", label: "Encounter" },
+  { id: "interview", label: "Patient interview" },
   { id: "investigations", label: "Investigations" },
   { id: "reasoning", label: "Reasoning" },
 ];
@@ -95,6 +96,57 @@ function Overview({ projection, navigate }: { projection: Projection | null; nav
       {orders.length ? <ul className="work-list">{orders.map(([id, order]) =>
         <li key={id}><strong>{id}</strong><span>{order.status}</span></li>)}</ul> : <p>No investigations ordered.</p>}
       <button className="work-secondary" onClick={() => navigate("investigations")}>Open investigations</button>
+    </section>
+  </>;
+}
+
+function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
+  const p = state.projection;
+  if (!p) return null;
+  const active = p.status === "active" && p.data.continuation_status !== "restore_blocked";
+  const history = p.data.dialogue_history || [];
+  const locked = !client.canAct();
+  return <>
+    <section className="work-card" aria-label="Patient interview">
+      <h2>Patient interview</h2>
+      <p className="work-muted">Patient statements are subjective reports from the fictional fixture.</p>
+      <p role="status">{state.auth.connected
+        ? `Interview connected${state.auth.model ? " · " + state.auth.model : ""}.`
+        : "Sign in to ask the patient. New responses are unavailable while disconnected."}</p>
+      <div className="work-actions">
+        {state.auth.connected
+          ? <button className="work-secondary" disabled={locked} onClick={() => void client.signOut()}>Disconnect interview</button>
+          : <button disabled={locked} onClick={signIn}>Sign in to interview</button>}
+      </div>
+      {!active && <p className="work-recovery">This encounter cannot accept new interview questions.</p>}
+      <form className="work-form" onSubmit={event => { event.preventDefault(); void client.askPatient(); }}>
+        <fieldset disabled={locked || !active}>
+          <label htmlFor="patient-question">Question for the patient</label>
+          <textarea id="patient-question" rows={4} maxLength={500} required
+            aria-describedby="patient-question-help" value={state.interviewQuestion}
+            onChange={event => client.setInterviewQuestion(event.target.value)} />
+          <small id="patient-question-help">Up to 500 characters · {state.interviewQuestion.length} / 500. Draft saved in this tab.</small>
+          <button type="submit" disabled={!state.auth.connected || state.interviewDraftError || !state.interviewQuestion.trim()}>
+            Ask patient
+          </button>
+        </fieldset>
+      </form>
+      {state.interviewDraftError && <div className="work-recovery" role="alert">
+        <p>The question draft could not be saved in this tab.</p>
+        <button className="work-secondary" disabled={locked} onClick={() => client.setInterviewQuestion(state.interviewQuestion)}>
+          Retry saving question
+        </button>
+      </div>}
+      {state.interviewIssue && <p className="work-recovery" role="alert">{state.interviewIssue}</p>}
+    </section>
+    <section className="work-card" aria-label="Interview history">
+      <h2>Interview history</h2>
+      {history.length ? <ol className="work-interview-history">{history.map((turn, index) =>
+        <li key={index}><p><strong>Question</strong> · {formatTime(turn.at_ms)}</p>
+          <p className="work-interview-text">{turn.question}</p>
+          <p><strong>Patient · subjective report</strong></p>
+          <p className="work-interview-text">{turn.answer}</p>
+        </li>)}</ol> : <p>No patient responses have been recorded.</p>}
     </section>
   </>;
 }
@@ -340,7 +392,8 @@ function ReviewScreen({ review, current, busy, error, back, again, confirm }: {
 
 function App() {
   const state = useSyncExternalStore(client.subscribe, client.getSnapshot);
-  const [section, setSection] = useState<Section>("overview");
+  const [signInResult] = useState(() => new URL(location.href).searchParams.get("signin"));
+  const [section, setSection] = useState<Section>(signInResult ? "interview" : "overview");
   const [review, setReview] = useState<SubmissionReview | null>(null);
   const [reviewError, setReviewError] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
@@ -353,6 +406,12 @@ function App() {
   }) : null, [play, state.databaseId]);
   const view = useSyncExternalStore(session?.subscribe || noSubscribe, session?.getSnapshot || noDraft);
   useEffect(() => { void client.initialize(new URL(location.href).searchParams.get("play") || ""); }, []);
+  useEffect(() => {
+    if (!signInResult) return;
+    const url = new URL(location.href);
+    url.searchParams.delete("signin");
+    history.replaceState(history.state, "", url);
+  }, [signInResult]);
   useEffect(() => {
     if (!session) return;
     void session.open();
@@ -415,6 +474,11 @@ function App() {
   async function start(id: string, provider?: string) {
     if (await leaveDraft() && await client.start(id, provider)) navigate("overview");
   }
+  async function signIn() {
+    if (!await leaveDraft()) return;
+    const url = await client.beginSignIn();
+    if (url) location.assign(url);
+  }
   async function startReview() {
     if (!session || reviewBusy) return;
     setReviewBusy(true); setReviewError("");
@@ -468,7 +532,10 @@ function App() {
           The optional monitor illustration is synthetic.</p>
         <Monitor key={state.projection.target_id} projection={state.projection} />
       </section>}
+      {signInResult === "failed" && section === "interview" &&
+        <p className="work-recovery" role="alert">Sign-in did not complete. You can try again.</p>}
       {section === "overview" && <Overview projection={state.projection} navigate={navigate} />}
+      {section === "interview" && <Interview state={state} signIn={() => void signIn()} />}
       {section === "investigations" && <Investigations state={state} />}
       {session && <DraftRecovery session={session} view={view} />}
       {section === "reasoning" && (review && state.projection?.status === "active" ?

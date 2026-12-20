@@ -3,9 +3,27 @@ import { resolveSessionSelection } from "../../playable-slice/ui-model.mjs";
 import { decodeWaveform } from "./waveform.mjs";
 
 const databaseIdPattern = /^[0-9a-f]{32}$/;
+const interviewKey = (databaseId, play) => "medical-game.interview-draft.v1:" + databaseId + ":" + play;
+const authState = state => ({ connected: state.auth?.connected === true,
+  model: state.auth?.connected === true && typeof state.auth.model === "string" ? state.auth.model : null });
+function interviewFailure(cause) {
+  if (cause === "luna_auth_required")
+    return "Sign in again to continue the interview. Your question was kept.";
+  if (String(cause).startsWith("luna_refresh_blocked_"))
+    return "The interview connection could not be refreshed. Disconnect and sign in again. Your question was kept.";
+  if (["response_not_grounded", "unsupported_assertion", "invalid_model_output"].includes(cause))
+    return "The patient response could not be verified. Your question was kept for retry.";
+  if (cause === "invalid_command")
+    return "The question was not accepted. Check it and try again.";
+  if (cause === "revision_conflict" || cause === "stale_revision")
+    return "The encounter changed. Check the current history and try again.";
+  return "The patient response is unavailable. Your question was kept for retry.";
+}
 const initial = () => ({
   phase: "loading", busy: false, databaseId: "", catalog: [], sessions: [],
-  projection: null, artifact: null, platformCatalog: [], pending: false, issue: null, message: "Loading local workspace…",
+  projection: null, artifact: null, platformCatalog: [], pending: false, issue: null,
+  auth: { connected: false, model: null }, interviewQuestion: "", interviewIssue: null,
+  interviewDraftError: false, message: "Loading local workspace…",
 });
 
 // Clinical state comes from the server projection. This client owns only
@@ -51,7 +69,20 @@ export class WorkspaceClient {
   acceptBootstrap(state, play) {
     this.csrf = state.csrf;
     const selection = resolveSessionSelection(state, play);
+    const scope = selection.playId ? interviewKey(state.database_id, selection.playId) : null;
+    let interview = {};
+    if (scope !== this.interviewScope) {
+      this.interviewScope = scope;
+      try {
+        const saved = scope ? this.storage.getItem(scope) : null;
+        interview = { interviewQuestion: typeof saved === "string" && saved.length <= 500 ? saved : "",
+          interviewIssue: null, interviewDraftError: false };
+      } catch {
+        interview = { interviewQuestion: "", interviewIssue: null, interviewDraftError: true };
+      }
+    }
     this.update({
+      ...interview, auth: authState(state),
       phase: "ready", databaseId: state.database_id,
       catalog: state.catalog.data.playable_case_ids, sessions: state.sessions,
       platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
@@ -160,8 +191,14 @@ export class WorkspaceClient {
     }
     this.storage.removeItem(PENDING_KEY);
     this.request = null;
+    if (!starting && request.body.kind === "ask_patient" && status === "committed")
+      this.clearCommittedInterview(request);
     this.acceptBootstrap(state, play);
-    this.update({ pending: false, issue: null, message: status === "committed" ? "Change saved." : "No change: " + status + "." });
+    const interviewIssue = !starting && request.body.kind === "ask_patient" && status !== "committed"
+      ? interviewFailure(result.receipt?.data?.cause || status) : null;
+    this.update({ pending: false, issue: null,
+      ...(!starting && request.body.kind === "ask_patient" ? { interviewIssue } : {}),
+      message: status === "committed" ? "Change saved." : "No change: " + status + "." });
     return status === "committed";
   }
   async start(caseId, providerConfiguration) {
@@ -181,9 +218,69 @@ export class WorkspaceClient {
           old?.revision !== next?.revision || old?.status !== next?.status) this.acceptBootstrap(state, play);
       else {
         this.csrf = state.csrf;
-        this.update({ sessions: state.sessions, catalog: state.catalog.data.playable_case_ids,
+        this.update({ auth: authState(state), sessions: state.sessions, catalog: state.catalog.data.playable_case_ids,
           platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [] });
       }
+      return true;
+    });
+  }
+  setInterviewQuestion(value) {
+    const p = this.snapshot.projection;
+    if (!this.canAct() || !p || typeof value !== "string" || value.length > 500) return false;
+    const key = interviewKey(this.snapshot.databaseId, p.target_id);
+    try {
+      if (value) this.storage.setItem(key, value);
+      else this.storage.removeItem(key);
+      this.update({ interviewQuestion: value, interviewIssue: null, interviewDraftError: false });
+      return true;
+    } catch {
+      this.update({ interviewQuestion: value, interviewDraftError: true });
+      return false;
+    }
+  }
+  clearCommittedInterview(request) {
+    const key = interviewKey(request.databaseId, request.body.playthrough_id);
+    try {
+      const saved = this.storage.getItem(key);
+      if (saved !== null && saved.trim() === request.body.payload?.question) this.storage.removeItem(key);
+      if (key === this.interviewScope && this.snapshot.interviewQuestion.trim() === request.body.payload?.question)
+        this.update({ interviewQuestion: "", interviewDraftError: false, interviewIssue: null });
+    } catch {
+      this.update({ interviewDraftError: true });
+    }
+  }
+  async askPatient() {
+    const s = this.snapshot, p = s.projection;
+    const question = s.interviewQuestion.trim();
+    if (!this.canAct() || !p || p.status !== "active" || p.data?.continuation_status === "restore_blocked" ||
+        !s.auth.connected || s.interviewDraftError || !question || question.length > 500) return false;
+    return this.command("ask_patient", { question });
+  }
+  async beginSignIn() {
+    if (!this.canAct()) return false;
+    return this.run(async () => {
+      const play = this.snapshot.projection?.target_id;
+      const returnTo = play && /^demo-[0-9a-f]{32}$/.test(play) ? "/workspace/?play=" + play : "/workspace/";
+      const response = await this.json("/api/auth/start", { return_to: returnTo });
+      let url;
+      try { url = new URL(response.url); } catch { throw Error("Sign-in is unavailable."); }
+      if (url.origin !== "https://auth.openai.com" || url.pathname !== "/api/accounts/authorize" ||
+          url.username || url.password) throw Error("Sign-in is unavailable.");
+      return url.href;
+    });
+  }
+  async signOut() {
+    if (!this.canAct()) return false;
+    return this.run(async () => {
+      try { await this.json("/api/auth/logout", {}); }
+      catch (error) {
+        try {
+          const state = await this.bootstrap(this.snapshot.projection?.target_id || "");
+          this.update({ auth: authState(state) });
+        } catch { /* The next refresh will check the connection. */ }
+        throw error;
+      }
+      this.update({ auth: { connected: false, model: null }, message: "Patient interview disconnected." });
       return true;
     });
   }

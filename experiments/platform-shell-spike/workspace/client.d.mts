@@ -14,6 +14,9 @@ export interface PlatformProjection {
 export interface PlatformDefinition {
   investigation_id: string; version: string; label: string; method: string; result_schema: string;
 }
+export interface PatientUtterance {
+  question: string; answer: string; fact_refs: string[]; subjective_report: boolean; at_ms: number;
+}
 export interface Projection {
   target_id: string;
   revision: number;
@@ -25,6 +28,7 @@ export interface Projection {
     orders?: Record<string, { status: string }>;
     released_results?: Record<string, Record<string, unknown>>;
     platform?: PlatformProjection;
+    dialogue_history?: PatientUtterance[];
     monitor?: unknown;
     [key: string]: unknown;
   };
@@ -44,6 +48,10 @@ export interface Snapshot {
   sessions: Session[];
   projection: Projection | null;
   artifact: { item: string; data: Record<string, unknown>; text: string; waveform?: DecodedWaveform } | null;
+  auth: { connected: boolean; model: string | null };
+  interviewQuestion: string;
+  interviewIssue: string | null;
+  interviewDraftError: boolean;
   pending: boolean;
   issue: string | null;
   message: string;
@@ -55,6 +63,10 @@ export class WorkspaceClient {
   subscribe: (listener: () => void) => () => void;
   initialize(requested?: string): Promise<void>;
   canAct(): boolean;
+  setInterviewQuestion(value: string): boolean;
+  askPatient(): Promise<boolean>;
+  beginSignIn(): Promise<string | false>;
+  signOut(): Promise<boolean>;
   select(play: string): Promise<boolean>;
   start(caseId: string, providerConfiguration?: string): Promise<boolean>;
   refresh(): Promise<boolean>;

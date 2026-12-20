@@ -166,3 +166,11 @@ h2 { font-size: 1.2rem; }
 .work-checksum { overflow-wrap: anywhere; }
 .work-evidence label { display: flex; align-items: center; gap: .5rem; }
 .work-field { display: grid; gap: .2rem; }
+
+
+.work-interview-history { padding-left: 1.5rem; }
+.work-interview-history li { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.work-interview-history li p { margin: .25rem 0; }
+.work-interview-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.work-card .work-form { max-width: 38rem; }
+.work-card .work-form textarea { width: 100%; }
