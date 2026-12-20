@@ -1,10 +1,11 @@
-import { PENDING_KEY, encodePending, parsePending } from "../../playable-slice/pending-request.mjs";
+import { PENDING_KEY, encodePending, parsePending, isUncertainResponse } from "../../playable-slice/pending-request.mjs";
 import { resolveSessionSelection } from "../../playable-slice/ui-model.mjs";
+import { decodeWaveform } from "./waveform.mjs";
 
 const databaseIdPattern = /^[0-9a-f]{32}$/;
 const initial = () => ({
   phase: "loading", busy: false, databaseId: "", catalog: [], sessions: [],
-  projection: null, artifact: null, pending: false, issue: null, message: "Loading local workspace…",
+  projection: null, artifact: null, platformCatalog: [], pending: false, issue: null, message: "Loading local workspace…",
 });
 
 // Clinical state comes from the server projection. This client owns only
@@ -41,7 +42,7 @@ export class WorkspaceClient {
     return response.json();
   }
   async bootstrap(play = "") {
-    const state = await this.json("/api/bootstrap" + (play ? "?play=" + encodeURIComponent(play) : ""));
+    const state = await this.json("/api/bootstrap?view=workspace" + (play ? "&play=" + encodeURIComponent(play) : ""));
     if (state.status !== "ok" || !databaseIdPattern.test(state.database_id || "") ||
         typeof state.csrf !== "string" || !Array.isArray(state.sessions) ||
         !Array.isArray(state.catalog?.data?.playable_case_ids)) throw Error("The local workspace is unavailable.");
@@ -53,6 +54,7 @@ export class WorkspaceClient {
     this.update({
       phase: "ready", databaseId: state.database_id,
       catalog: state.catalog.data.playable_case_ids, sessions: state.sessions,
+      platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
       projection: selection.projection, artifact: null,
       message: selection.missing ? "That saved encounter was not found." :
         selection.playId ? "Encounter restored." : "Choose a fictional encounter.",
@@ -130,6 +132,16 @@ export class WorkspaceClient {
       this.update({ pending: false, issue: "different_database", message: "The local database changed. Check the encounter before discarding the request." });
       return false;
     }
+    if (isUncertainResponse(result)) {
+      if ((result.receipt?.status || result.status) === "restore_blocked") {
+        const blockedProjection = result.projection?.target_id === request.body.playthrough_id &&
+          result.projection.status === "restore_blocked" ? result.projection : this.snapshot.projection;
+        this.update({ issue: "restore_blocked", pending: true, projection: blockedProjection,
+          message: "Restoration is blocked. This request may already have committed. Check the encounter and backup before discarding it." });
+        return false;
+      }
+      throw Error("The server did not confirm the request.");
+    }
     const starting = request.path === "/api/start";
     const definitive = ["not_found", "unsupported_command", "invalid_command", "case_not_found", "unsupported_operation"];
     const status = starting ? result.status : result.receipt?.status ??
@@ -149,12 +161,13 @@ export class WorkspaceClient {
     this.storage.removeItem(PENDING_KEY);
     this.request = null;
     this.acceptBootstrap(state, play);
-    this.update({ pending: false, message: status === "committed" ? "Change saved." : "No change: " + status + "." });
+    this.update({ pending: false, issue: null, message: status === "committed" ? "Change saved." : "No change: " + status + "." });
     return status === "committed";
   }
-  async start(caseId) {
+  async start(caseId, providerConfiguration) {
     if (!this.canAct() || !this.snapshot.catalog.includes(caseId)) return false;
-    return this.run(() => this.begin("/api/start", { case_id: caseId, command_id: this.uuid() }));
+    return this.run(() => this.begin("/api/start", { case_id: caseId, command_id: this.uuid(),
+      ...(providerConfiguration ? { provider_configuration: providerConfiguration } : {}) }));
   }
   async command(kind, payload) {
     const projection = this.snapshot.projection;
@@ -184,12 +197,27 @@ export class WorkspaceClient {
     });
   }
   closeArtifact() { this.update({ artifact: null }); }
+  async inspectWaveform(artifactId) {
+    const projection = this.snapshot.projection;
+    const released = projection?.data?.platform?.artifacts?.some(item => item.artifact_id === artifactId);
+    if (!this.canAct() || !released) return false;
+    return this.run(async () => {
+      if (projection.status === "active" &&
+          !await this.commandWithinRun("open_platform_artifact", { artifact_id: artifactId })) return false;
+      const response = await this.json("/api/waveform", { playthrough_id: projection.target_id, artifact_id: artifactId });
+      if (response.status !== "available" || response.manifest?.artifact_id !== artifactId)
+        throw Error("The released waveform is unavailable.");
+      const waveform = await decodeWaveform(response);
+      this.update({ artifact: { item: artifactId, data: {}, text: "", waveform }, message: "Released waveform opened." });
+      return true;
+    });
+  }
   async retry() {
-    if (!this.request || this.snapshot.busy || this.snapshot.issue) return false;
+    if (!this.request || this.snapshot.busy || (this.snapshot.issue && this.snapshot.issue !== "restore_blocked")) return false;
     return this.run(() => this.deliver());
   }
   discard() {
-    if (this.snapshot.busy || !["unreadable", "different_database"].includes(this.snapshot.issue)) return;
+    if (this.snapshot.busy || !["unreadable", "different_database", "restore_blocked"].includes(this.snapshot.issue)) return;
     try {
       this.storage.removeItem(PENDING_KEY);
       this.request = null;

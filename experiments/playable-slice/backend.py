@@ -6,6 +6,7 @@ model_request and awaits a model_result from the trusted Node server.
 from __future__ import annotations
 
 import json
+import base64
 import os
 import sqlite3
 import sys
@@ -20,6 +21,7 @@ from authority import SQLiteAuthority
 from port import Actor, Command
 from workers import StubWorker
 from pulse_adapter import NativePulseRuntime
+from provider_dispatch import EngineeringDispatcher
 
 DB = Path(os.environ.get("GAME_DB_PATH", str(HERE / "local-demo.sqlite3"))).resolve()
 LEARNER = Actor("local-learner", "learner")
@@ -95,16 +97,23 @@ def ensure_fixture(authority):
 
 def handle(request):
     op = request.get("op")
-    if op not in {"bootstrap", "start", "command", "asset", "metadata"}:
+    if op not in {"bootstrap", "start", "command", "asset", "metadata", "waveform"}:
         return {"status": "unsupported_operation"}
+    configuration = request.get("provider_configuration") if op == "start" else None
+    if configuration is not None and configuration != "waveform-1":
+        return {"status": "invalid_command"}
     sessions_table()
     # A recovered browser command must never mutate a replacement database.
     # Check before creating the fixture or dispatching any user command.
     if op in {"start", "command"} and request.get("database_id") != database_identity():
         return {"status": "database_mismatch"}
     install = os.environ.get("GAME_PULSE_INSTALL")
+    # Existing root-player starts retain their original fixture. The workspace
+    # explicitly opts in, and restored provider encounters always need the runtime.
+    dispatcher = EngineeringDispatcher() if op != "start" or configuration is not None else None
     authority = SQLiteAuthority(DB, worker=StubWorker(auto_prepare=True), luna=LunaPipe(),
                                 physiology=NativePulseRuntime(install) if install else None, demo_release=True, player_safe=True,
+                                provider_dispatch=dispatcher,
                                 expected_database_id=request.get("database_id") if op in {"start", "command"} else None)
     if not ensure_fixture(authority):
         return {"status": "database_mismatch"}
@@ -113,13 +122,18 @@ def handle(request):
         entries = []
         for play_id, case_id in session_ids():
             p = authority.project(LEARNER, play_id)
+            if request.get("view") != "workspace" and "platform" in p.data:
+                continue
             if p.status != "not_found":
                 entries.append({"playthrough_id": play_id, "case_id": case_id,
                                 "status": p.status, "elapsed_ms": p.elapsed_ms})
         selected = request.get("playthrough_id")
-        projection = (to_dict(authority.project(LEARNER, selected))
-                      if known_session(selected) else None)
+        selected_projection = authority.project(LEARNER, selected) if known_session(selected) else None
+        if selected_projection and request.get("view") != "workspace" and "platform" in selected_projection.data:
+            selected_projection = None
+        projection = to_dict(selected_projection) if selected_projection else None
         return {"status": "ok", "database_id": database_identity(), "catalog": to_dict(cases), "sessions": entries,
+                **({"platform_catalog": dispatcher.catalog()} if request.get("view") == "workspace" else {}),
                 "projection": projection}
     if op == "start":
         if request.get("case_id") != "Fixture-A":
@@ -135,7 +149,8 @@ def handle(request):
         play_id = "demo-" + request_id.hex
         result = authority.execute(LEARNER, Command(
             "start-" + play_id, "case:Fixture-A", None,
-            "start_playthrough", {"playthrough_id": play_id},
+            "start_playthrough", {"playthrough_id": play_id,
+                **({"provider_configuration": configuration} if configuration is not None else {})},
         ))
         if result.status == "database_mismatch":
             return {"status": "database_mismatch"}
@@ -146,6 +161,16 @@ def handle(request):
     play_id = request.get("playthrough_id")
     if not known_session(play_id):
         return {"status": "not_found"}
+    if op == "waveform":
+        artifact_id = request.get("artifact_id")
+        if not isinstance(artifact_id, str):
+            return {"status": "invalid_command"}
+        access = authority.read_waveform(LEARNER, play_id, artifact_id)
+        if access.status != "available":
+            return {"status": access.status}
+        return {"status": "available", "encoding": "f32le-base64",
+                "manifest": access.artifact["manifest"],
+                "data_base64": base64.b64encode(access.artifact["data"]).decode("ascii")}
     if op in {"asset", "metadata"}:
         item = request.get("item_id")
         if item not in {"A", "T"}:
@@ -155,7 +180,7 @@ def handle(request):
                   if op == "asset" else authority.artifact_metadata(LEARNER, play_id, item))
         return to_dict(result)
     kind = request.get("kind")
-    allowed = {"order_tests", "wait", "ask_patient", "open_artifact",
+    allowed = {"order_tests", "order_platform_investigation", "open_platform_artifact", "wait", "ask_patient", "open_artifact",
                "request_interpretation", "submit_diagnosis", "review_case", "skip_review"}
     if kind not in allowed:
         return {"status": "unsupported_command"}

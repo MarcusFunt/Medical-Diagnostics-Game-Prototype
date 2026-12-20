@@ -105,12 +105,79 @@ try {
   await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
   await page.getByRole("button", { name: "Skip review" }).click();
   await page.getByText("Post-case review:", { exact: false }).waitFor();
+  // The provider-backed route uses the same durable command protocol.
+  const providerStart = page.waitForResponse(response => response.url().endsWith("/api/start") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "New provider encounter · Fixture-A" }).click();
+  assert.equal((await (await providerStart).json()).status, "committed");
+  await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Investigations", exact: true }).click();
+  await page.getByRole("button", { name: "Order engineering_waveform" }).click();
+  await page.route("**/api/action", async route => {
+    const result = await route.fetch();
+    assert.equal((await result.json()).receipt.status, "committed");
+    await route.abort("failed");
+  }, { times: 1 });
+  await page.getByRole("button", { name: "Advance 5 s" }).click();
+  await page.getByRole("button", { name: "Retry same request" }).waitFor();
+  const saved = await page.evaluate(() => sessionStorage.getItem("medical-game.pending.v1"));
+  await page.reload();
+  await page.route("**/api/action", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ receipt: { status: "restore_blocked" } }),
+  }), { times: 1 });
+  await page.getByRole("button", { name: "Retry same request" }).click();
+  await page.getByText(/may already have committed/).waitFor();
+  assert.equal(await page.evaluate(() => sessionStorage.getItem("medical-game.pending.v1")), saved);
+  await page.getByRole("button", { name: "Retry same request" }).click();
+  await page.getByRole("button", { name: "Investigations", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect engineering_waveform" }).click();
+  await page.getByRole("heading", { name: "Calibrated waveform" }).waitFor();
+  await page.getByLabel("Waveform channel").selectOption("1");
+  await page.getByLabel("Time window").selectOption("0.5");
+  await page.getByRole("img", { name: /wave-b.*mV/i }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Investigations", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect engineering_waveform" }).click();
+  await page.getByRole("heading", { name: "Calibrated waveform" }).waitFor();
+  await page.getByRole("button", { name: "Reasoning", exact: true }).click();
+  await page.getByRole("checkbox", { name: /Cite engineering_waveform/ }).check();
+  await page.getByLabel("Leading diagnosis").selectOption("DX-A");
+  await page.getByRole("button", { name: "Submit diagnosis" }).click();
+  await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
+  await page.getByText("Released waveform · engineering_waveform", { exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Reasoning", exact: true }).click();
+  await page.getByText("Released waveform · engineering_waveform", { exact: true }).waitFor();
   const notices = await page.request.get(origin + "/workspace/workspace-third-party-notices.txt");
   assert.equal(notices.status(), 200);
   assert.match(await notices.text(), /MIT License/);
   await page.setViewportSize({ width: 320, height: 720 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
   assert.deepEqual(errors, []);
+  // The original player must also retain and retry a possibly committed command.
+  const legacy = await browser.newPage();
+  await legacy.goto(origin + "/");
+  await legacy.getByRole("button", { name: "Start a new play of Fixture-A" }).click();
+  await legacy.waitForFunction(() => new URL(location.href).searchParams.has("play") &&
+    !document.querySelector("#wait-1").disabled);
+  await legacy.route("**/api/action", async route => {
+    const result = await route.fetch();
+    assert.equal((await result.json()).receipt.status, "committed");
+    await route.abort("failed");
+  }, { times: 1 });
+  await legacy.locator("#wait-1").click();
+  await legacy.locator("#retry-command").waitFor();
+  const legacyPending = await legacy.evaluate(() => sessionStorage.getItem("medical-game.pending.v1"));
+  await legacy.reload();
+  await legacy.route("**/api/action", route => route.fulfill({ status: 200, contentType: "application/json",
+    body: JSON.stringify({ receipt: { status: "restore_blocked" } }) }), { times: 1 });
+  await legacy.locator("#retry-command").click();
+  await legacy.getByText(/may already have committed/).waitFor();
+  assert.equal(await legacy.locator("#retry-command").innerText(), "Retry same request");
+  assert.equal(await legacy.evaluate(() => sessionStorage.getItem("medical-game.pending.v1")), legacyPending);
+  await legacy.locator("#retry-command").click();
+  await legacy.waitForFunction(() => sessionStorage.getItem("medical-game.pending.v1") === null);
+  assert.match(await legacy.locator("#clock").innerText(), /1\.0 s/);
+  await legacy.close();
   console.log("Workspace browser checks passed: navigation, lost response recovery, results, debrief, notices and 320 px layout.");
   if (evidence) console.log("Screenshots: " + evidence);
 } finally {

@@ -6,6 +6,7 @@ This module is a closed allowlist for the existing fixture, not a future clinica
 artifact schema. Unknown fields do not cross the learner boundary.
 """
 from dataclasses import replace
+from contracts.platform_v1 import require_valid
 
 RESULT_FIELDS = {
     "value", "units", "samples", "sample_offsets", "media_available",
@@ -16,7 +17,7 @@ RESULT_FIELDS = {
 RECEIPT_FIELDS = {
     "case_id", "case_version_id", "playthrough_id", "reason", "cause",
     "ordered", "item_id", "elapsed_ms", "committed_time_ms", "submitted_at_ms",
-    "at_ms", "acquisition_id", "status", "rating", "comment", "utterance",
+    "at_ms", "acquisition_id", "artifact_id", "order_id", "status", "rating", "comment", "utterance",
 }
 PROJECTION_FIELDS = {
     "case_id", "case_version_id", "monitor", "continuation_status", "orders",
@@ -61,6 +62,8 @@ def public_projection(projection):
     if projection.target_id == "catalog":
         return replace(projection, data=select(data, {"playable_case_ids", "publication_count"}))
     result = select(data, PROJECTION_FIELDS)
+    if "platform" in data:
+        result["platform"] = require_valid("PublicProjection", data["platform"])
     if "released_results" in data:
         result["released_results"] = {
             key: public_result(value) for key, value in data["released_results"].items()

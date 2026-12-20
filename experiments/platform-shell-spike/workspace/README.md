@@ -10,7 +10,7 @@ This opt-in React and TypeScript workspace connects to the existing local player
 - Submit the fixture diagnosis and view the existing debrief and review controls.
 - Persist a command before sending it. After a lost response or reload, retry the same command identity. A changed database or unreadable request blocks changes until the saved request is explicitly discarded.
 
-The interface owns navigation and drafts. Gate A owns clinical time, release, revision and persistence. The preview does not enable provider dispatch, add real cases or connect patient dialogue. The normalized sample plot is a visual aid and has no clinical scale.
+The interface owns navigation and drafts. Gate A owns clinical time, release, revision and persistence. Provider dispatch is available in explicitly selected engineering encounters. The original fixture's normalized sample plot is a visual aid with no clinical scale. Patient dialogue and clinical case authoring are outside this preview.
 
 The desktop layout places navigation and saved encounters on the left. The main area shows the encounter clock, monitor and selected workspace. Narrow screens wrap navigation above the content. The monitor advances with committed clinical actions and does not run an independent clinical clock.
 
@@ -36,7 +36,7 @@ The browser test can also verify the pinned native monitor. Set `WORKSPACE_TEST_
 
 1. Exercise the preview with the native Pulse and PME configuration and verify monitor disposal when switching encounters.
 2. Connect the existing authorized interview flow and preserve draft and sign-in recovery behavior.
-3. Add a general investigation catalog and released artifact viewer against the platform contracts. Replace the A and T labels once those contracts are connected to the player router.
+3. Extend the engineering viewer and catalog tests to additional artifact formats when those formats are available.
 4. Build the developer sandbox against a separate authorized interface with bounded edits, checkpoints and restore.
 5. Add keyboard and screen-reader walkthroughs, wider viewport checks and performance measurements before considering a default-player switch.
 
@@ -45,3 +45,43 @@ The browser test can also verify the pinned native monitor. Set `WORKSPACE_TEST_
 The package already pins React and React DOM 19.3.1, Vite 8.4.4 and TypeScript 7.0.2. The installed React, React DOM, scheduler and Vite license files identify MIT. TypeScript identifies Apache-2.0 and is a build tool. The Vite build emits the installed React, React DOM, scheduler and Vite license texts into `workspace-third-party-notices.txt`. Keep that file with distributed builds.
 
 Upstream sources are [React](https://github.com/react/react/blob/main/LICENSE) and [Vite](https://github.com/vitejs/vite/blob/main/LICENSE). The existing [Patient Monitor Engine](https://github.com/samhv-dev/patient-monitor-engine) is MIT for code and includes separately attributed ODC-By and Apache-2.0 material. The workspace reuses the repository's monitor adapter and does not bundle the external PME runtime. Follow the pinned runtime's `NOTICES.md` and `LICENSES` when redistributing it. No third-party medical cases or images are added here.
+
+## Provider-backed engineering encounters
+
+Choose **New provider encounter · Fixture-A** in the React workspace. The
+ordinary root player continues to start its original fixture. Provider encounters
+are available in the workspace's saved-encounter list.
+
+Open **Investigations** to order a registered engineering investigation and
+advance the authority clock. A waveform becomes available only after collection,
+processing and release. **Inspect** opens the calibrated viewer, with channel
+selection, time-window controls and an accessible sample table. The viewer
+checks the payload checksum and applies the manifest's per-channel scale and
+offset. The axes use the declared sample clock and physical units.
+
+Under **Reasoning**, select released waveforms to cite with the submission.
+Gate A snapshots released acquisition identities, versions, timestamps and
+checksums at submission. The engineering debrief records the cited artifacts.
+Pending investigations are closed at submission. This fixture uses synthetic
+signals and fictional diagnosis labels and carries no clinical interpretation.
+
+The workspace saves each mutation's identity before sending it. If restoration
+is blocked after a lost response, the request remains pending because it may
+already have committed. Retry the same request after restoring the runtime or
+database, or explicitly discard it after checking the encounter and backup.
+The root player follows the same uncertain-response rule.
+
+## Verification
+
+Run the repository's `game.ps1 test` and the workspace package's `npm test` and
+`npm run build`. The workspace browser check exercises both the legacy and
+provider-backed flows, including lost responses, a blocked retry, waveform
+viewing, reload and evidence submission. Use `npm run test:workspace-browser`
+from `experiments/platform-shell-spike` after building. Set
+`WORKSPACE_TEST_NATIVE=1` and the documented native dependency paths to include
+Pulse and PME. The browser check uses an isolated temporary database.
+
+The deterministic provider and the Pulse runtime have independent state.
+The generated signal is a calibrated engineering fixture and has no physiological
+relationship to the native monitor. Manual-release investigations remain
+authority-controlled and are omitted from the player catalog.

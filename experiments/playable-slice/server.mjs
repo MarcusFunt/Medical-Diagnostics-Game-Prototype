@@ -302,7 +302,8 @@ async function handle(req,res) {
     return html(res,await readFile(join(HERE,f)),mime);
   }
   if (req.method==="GET" && u.pathname==="/api/bootstrap")
-    return reply(res,200,{...(await queuedPython({op:"bootstrap",playthrough_id:u.searchParams.get("play")||""})),
+    return reply(res,200,{...(await queuedPython({op:"bootstrap",playthrough_id:u.searchParams.get("play")||"",
+      view:u.searchParams.get("view")==="workspace"?"workspace":"player"})),
       csrf:APP_CSRF,auth:{connected:!!session,model:session?MODEL:null}});
   if (req.method==="POST" && u.pathname.startsWith("/api/")) {
     if (req.headers.origin !== ORIGIN || req.headers["x-local-request"] !== APP_CSRF)
@@ -310,10 +311,13 @@ async function handle(req,res) {
     const body=await readBody(req);
     if (u.pathname==="/api/auth/start") return reply(res,200,await startAuth());
     if (u.pathname==="/api/auth/logout") {await logout();return reply(res,200,{connected:false});}
-    if (u.pathname==="/api/start") return reply(res,200,await queuedPython({op:"start",case_id:body.case_id,command_id:body.command_id,database_id:body.database_id}));
+    if (u.pathname==="/api/start") return reply(res,200,await queuedPython({op:"start",case_id:body.case_id,
+      command_id:body.command_id,database_id:body.database_id,provider_configuration:body.provider_configuration}));
     if (u.pathname==="/api/action") return reply(res,200,await queuedPython({
       op:"command",playthrough_id:body.playthrough_id,kind:body.kind,payload:body.payload,
       command_id:body.command_id,expected_revision:body.expected_revision,database_id:body.database_id}));
+    if (u.pathname==="/api/waveform")
+      return reply(res,200,await queuedPython({op:"waveform",playthrough_id:body.playthrough_id,artifact_id:body.artifact_id}));
     if (u.pathname==="/api/asset" || u.pathname==="/api/metadata")
       return reply(res,200,await queuedPython({
         op:u.pathname==="/api/asset"?"asset":"metadata",

@@ -1241,6 +1241,18 @@
         "order_id": {
           "$ref": "#/$defs/Identifier"
         },
+        "artifact_ids": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Identifier" },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "observation_ids": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Identifier" },
+          "maxItems": 256,
+          "uniqueItems": true
+        },
         "investigation_id": {
           "$ref": "#/$defs/Identifier"
         },

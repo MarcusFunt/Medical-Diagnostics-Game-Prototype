@@ -25,3 +25,12 @@ test("only complete, correctly bound mutation envelopes are recoverable",()=>{
   assert.equal(parsePending(JSON.stringify(raw)),null);
   assert.equal(parsePending(JSON.stringify({version:1,databaseId:[db],path:"/api/action",body})),null);
 });
+
+test("blocked and failed storage responses remain unresolved at both response levels", async () => {
+  const { isUncertainResponse } = await import("./pending-request.mjs");
+  for (const status of ["restore_blocked", "storage_failed", "internal_error"])
+    for (const response of [{ status }, { receipt: { status } }])
+      assert.equal(isUncertainResponse(response), true, JSON.stringify(response));
+  assert.equal(isUncertainResponse({ receipt: { status: "revision_conflict" } }), false);
+  assert.equal(isUncertainResponse({ receipt: { status: "committed" } }), false);
+});

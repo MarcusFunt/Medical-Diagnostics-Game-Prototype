@@ -5,6 +5,7 @@ import { renderDebriefHtml } from "../../playable-slice/ui-model.mjs";
 import { WorkspaceClient } from "./client.mjs";
 import type { Projection, Snapshot } from "./client.mjs";
 import { formatTime, investigations, previewPoints } from "./view-model.mjs";
+import { WaveformViewer } from "./waveform-viewer";
 
 type Section = "overview" | "investigations" | "reasoning";
 const sections: { id: Section; label: string }[] = [
@@ -31,12 +32,16 @@ function Sidebar({ state, section, navigate, select }: {
       <div><strong>Medical Diagnostics</strong><small>Clinical workspace</small></div></div>
     <nav aria-label="Workspace sections" className="work-nav">
       {sections.map(s => <button key={s.id} aria-current={section === s.id ? "page" : undefined}
-        disabled={s.id !== "overview" && !state.projection} onClick={() => navigate(s.id)}>{s.label}</button>)}
+        disabled={state.busy || (s.id !== "overview" && !state.projection)} onClick={() => navigate(s.id)}>{s.label}</button>)}
     </nav>
     <div className="work-side-group"><h2>Case library</h2>
       {state.catalog.map(id => <button key={id} disabled={!enabled}
         onClick={() => { void client.start(id).then(ok => { if (ok) navigate("overview"); }); }}>
         New play · {id}</button>)}
+      {state.platformCatalog.length > 0 && state.catalog.includes("Fixture-A") &&
+        <button disabled={!enabled} onClick={() => {
+          void client.start("Fixture-A", "waveform-1").then(ok => { if (ok) navigate("overview"); });
+        }}>New provider encounter · Fixture-A</button>}
     </div>
     <div className="work-side-group"><h2>Saved encounters</h2>
       {state.sessions.length ? state.sessions.map((session, index) =>
@@ -77,7 +82,9 @@ function Overview({ projection, navigate }: { projection: Projection | null; nav
     <h2>Choose an encounter</h2>
     <p>Start a fictional software fixture from the case library or open a saved encounter.</p>
   </section>;
-  const orders = Object.entries(projection.data.orders || {});
+  const orders = projection.data.platform
+    ? projection.data.platform.orders.map(order => [order.investigation_id, order] as const)
+    : Object.entries(projection.data.orders || {});
   return <>
     <section className="work-card"><h2>Investigation status</h2>
       {orders.length ? <ul className="work-list">{orders.map(([id, order]) =>
@@ -90,6 +97,7 @@ function Overview({ projection, navigate }: { projection: Projection | null; nav
 function Investigations({ state }: { state: Snapshot }) {
   const p = state.projection;
   if (!p) return null;
+  if (p.data.platform) return <PlatformInvestigations state={state} />;
   const active = p.status === "active" && p.data.continuation_status !== "restore_blocked";
   const disabled = !client.canAct() || !active;
   const orders = p.data.orders || {};
@@ -129,10 +137,49 @@ function Investigations({ state }: { state: Snapshot }) {
   </>;
 }
 
+function PlatformInvestigations({ state }: { state: Snapshot }) {
+  const p = state.projection!, platform = p.data.platform!;
+  const disabled = !client.canAct() || p.status !== "active";
+  return <>
+    <section className="work-card"><h2>Provider investigations</h2>
+      <p className="work-muted">Fictional engineering data. Results appear after collection, processing and release.</p>
+      <ul className="work-list">{state.platformCatalog.map(definition =>
+        <li key={definition.investigation_id + ":" + definition.version}>
+          <div><strong>{definition.label}</strong><small>{definition.investigation_id} · v{definition.version}</small></div>
+          <button disabled={disabled} onClick={() => void client.command("order_platform_investigation", {
+            order_id: "order-" + crypto.randomUUID(), investigation_id: definition.investigation_id, version: definition.version,
+          })}>Order {definition.investigation_id}</button>
+        </li>)}</ul>
+      <div className="work-actions" aria-label="Advance clinical time">
+        <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 1000 })}>Advance 1 s</button>
+        <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 5000 })}>Advance 5 s</button>
+      </div>
+    </section>
+    <section className="work-card"><h2>Ordered results</h2>
+      {platform.orders.length ? <ul className="work-list">{platform.orders.map(order =>
+        <li key={order.order_id}><div><strong>{order.investigation_id}</strong><small>{order.status}</small>
+          {order.observation_ids?.map(id => {
+            const observation = platform.observations.find(item => item.observation_id === id);
+            return observation && <p key={id}>{observation.code.code} · {observation.value ?? "Unavailable"} {observation.unit}</p>;
+          })}
+        </div><div className="work-actions">{order.artifact_ids?.map(id =>
+          <button key={id} className="work-secondary" disabled={!client.canAct()}
+            onClick={() => void client.inspectWaveform(id)}>Inspect {order.investigation_id}</button>)}</div>
+        </li>)}</ul> : <p>No provider investigations ordered.</p>}
+    </section>
+    {state.artifact?.waveform && <section className="work-card" aria-label="Released result">
+      <div className="work-card-heading"><h2>Released waveform</h2>
+        <button className="work-secondary" onClick={() => client.closeArtifact()}>Close result</button></div>
+      <WaveformViewer key={state.artifact.item} waveform={state.artifact.waveform} />
+    </section>}
+  </>;
+}
+
 type Draft = { leading: string; alternative: string; reasoning: string };
 const emptyDraft = (): Draft => ({ leading: "", alternative: "", reasoning: "" });
-function Reasoning({ state, draft, setDraft }: {
+function Reasoning({ state, draft, setDraft, cited, setCited }: {
   state: Snapshot; draft: Draft; setDraft: (draft: Draft) => void;
+  cited: string[]; setCited: (ids: string[]) => void;
 }) {
   const p = state.projection;
   if (!p) return null;
@@ -157,9 +204,18 @@ function Reasoning({ state, draft, setDraft }: {
       event.preventDefault();
       void client.command("submit_diagnosis", { leading_diagnosis: draft.leading,
         differential: draft.alternative && draft.alternative !== draft.leading ?
-          [draft.leading, draft.alternative] : [draft.leading], reasoning: draft.reasoning });
+          [draft.leading, draft.alternative] : [draft.leading], reasoning: draft.reasoning,
+        ...(p.data.platform ? { evidence_ids: cited } : {}) });
     }}>
       <fieldset disabled={disabled}>
+        {p.data.platform && <fieldset className="work-evidence"><legend>Released waveform evidence</legend>
+          {p.data.platform.orders.flatMap(order => (order.artifact_ids || []).map((id, index) =>
+            <label key={id}><input type="checkbox" checked={cited.includes(id)} onChange={event =>
+              setCited(event.target.checked ? [...cited, id] : cited.filter(value => value !== id))} />
+              Cite {order.investigation_id}{index ? ` (${index + 1})` : ""} · {order.order_id.slice(-8)}
+            </label>))}
+          {!p.data.platform.artifacts.length && <p>No waveform has been released.</p>}
+        </fieldset>}
         <label>Leading diagnosis<select required value={draft.leading}
           onChange={event => setDraft({ ...draft, leading: event.target.value })}>
           <option value="">Select a label</option><option>DX-A</option><option>DX-B</option>
@@ -180,10 +236,30 @@ function App() {
   const state = useSyncExternalStore(client.subscribe, client.getSnapshot);
   const [section, setSection] = useState<Section>("overview");
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [cited, updateCited] = useState<string[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
   const play = state.projection?.target_id || "";
+  const evidenceKey = play && state.databaseId ? `medical-game.evidence-draft.v1:${state.databaseId}:${play}` : "";
   useEffect(() => { void client.initialize(new URL(location.href).searchParams.get("play") || ""); }, []);
   useEffect(() => { setDraft(emptyDraft()); }, [play]);
+  useEffect(() => {
+    let ids: string[] = [];
+    try {
+      const saved = evidenceKey ? JSON.parse(sessionStorage.getItem(evidenceKey) || "[]") : [];
+      if (Array.isArray(saved) && saved.every(id => typeof id === "string")) ids = saved;
+    } catch { /* Draft storage is optional. */ }
+    updateCited(ids);
+  }, [evidenceKey]);
+  useEffect(() => {
+    if (evidenceKey && state.projection?.status === "encounter_complete") {
+      try { sessionStorage.removeItem(evidenceKey); } catch { /* Draft storage is optional. */ }
+      updateCited([]);
+    }
+  }, [evidenceKey, state.projection?.status]);
+  function setCited(ids: string[]) {
+    updateCited(ids);
+    if (evidenceKey) try { sessionStorage.setItem(evidenceKey, JSON.stringify(ids)); } catch { /* Draft storage is optional. */ }
+  }
   useEffect(() => {
     if (state.phase !== "ready") return;
     const url = new URL(location.href);
@@ -212,7 +288,7 @@ function App() {
         <p className="work-recovery" role="alert">This encounter cannot be continued. Check the local runtime
           and database backup, or select another saved encounter.</p>}
       {state.pending && <button disabled={state.busy} onClick={() => void client.retry()}>Retry same request</button>}
-      {state.issue && ["unreadable", "different_database"].includes(state.issue) &&
+      {state.issue && ["unreadable", "different_database", "restore_blocked"].includes(state.issue) &&
         <button onClick={() => client.discard()}>Discard saved request after checking</button>}
       {(state.phase === "error" || state.issue === "storage_unavailable") &&
         <button onClick={() => location.reload()}>Reload workspace</button>}
@@ -223,7 +299,7 @@ function App() {
       </section>}
       {section === "overview" && <Overview projection={state.projection} navigate={navigate} />}
       {section === "investigations" && <Investigations state={state} />}
-      {section === "reasoning" && <Reasoning state={state} draft={draft} setDraft={setDraft} />}
+      {section === "reasoning" && <Reasoning state={state} draft={draft} setDraft={setDraft} cited={cited} setCited={setCited} />}
       <footer className="work-footer"><a href="./workspace-third-party-notices.txt">Third-party notices</a></footer>
     </main>
   </div>;

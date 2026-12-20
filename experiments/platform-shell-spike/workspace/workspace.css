@@ -147,3 +147,13 @@ h2 { font-size: 1.2rem; }
   .work-main { padding: .9rem; }
   .work-card { padding: .8rem; }
 }
+
+.work-waveform { margin-top: 1rem; }
+.work-wave-controls { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end; }
+.work-wave-controls label { display: grid; gap: .3rem; }
+.work-calibrated-plot { display: block; width: 100%; height: auto; margin: .75rem 0; background: #f7fbfc; }
+.work-calibrated-plot text { font-size: 12px; fill: #294654; }
+.work-wave-grid { stroke: #cbdce2; stroke-width: 1; }
+.work-wave-line { fill: none; stroke: #087c86; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.work-wave-table { border-collapse: collapse; }
+.work-wave-table th, .work-wave-table td { border-bottom: 1px solid #cbdce2; padding: .3rem .8rem; text-align: left; }

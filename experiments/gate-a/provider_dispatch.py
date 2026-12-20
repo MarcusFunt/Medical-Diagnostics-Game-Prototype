@@ -166,6 +166,16 @@ class EngineeringDispatcher:
             return None
         return definition
 
+    def catalog(self):
+        """Return only runnable, automatically released investigations for the player."""
+        return [
+            {key: definition[key] for key in
+             ("investigation_id", "version", "label", "method", "result_schema",
+              "collection_delay_ms", "processing_delay_ms", "release_delay_ms")}
+            for (investigation, version), definition in sorted(self.registry.investigations.items())
+            if definition["release_policy"] == "automatic" and self.definition(investigation, version) is not None
+        ]
+
     def acquire(self, state, definition, encounter_id, revision, order_id):
         request = make_acquisition_request(state, definition, encounter_id, revision, order_id=order_id)
         try:
@@ -201,14 +211,17 @@ class EngineeringDispatcher:
     def projection(platform, encounter_id, revision, time_ms, status):
         orders, observations, artifacts = [], [], []
         for order_id, order in platform["orders"].items():
-            orders.append({"order_id": order_id, "investigation_id": order["investigation_id"], "status": order["status"],
-                           "ordered_at_ms": order["ordered_at_ms"]})
+            public_order = {"order_id": order_id, "investigation_id": order["investigation_id"],
+                            "status": order["status"], "ordered_at_ms": order["ordered_at_ms"]}
             if order["status"] == "released":
+                public_order["artifact_ids"] = sorted(order["manifests"])
+                public_order["observation_ids"] = [obs["observation_id"] for obs in order["result"]["observations"]]
                 for obs in order["result"]["observations"]:
                     observations.append({key: obs[key] for key in
                         ("observation_id", "code", "value", "unit", "observed_at_ms", "acquired_at_ms",
                          "released_at_ms", "status", "quality")})
                 artifacts.extend(public_manifest(m) for m in order["manifests"].values())
+            orders.append(public_order)
         return require_valid("PublicProjection", {"schema_version": 1, "encounter_id": encounter_id,
             "revision": revision, "time_ms": time_ms, "status": "active" if status == "active" else "complete",
             "observations": observations, "artifacts": artifacts, "orders": orders, "allowed_actions": []})

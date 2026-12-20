@@ -1,5 +1,5 @@
 import { createMonitorPanel } from "./monitor.mjs";
-import { PENDING_KEY, parsePending, encodePending } from "./pending-request.mjs";
+import { PENDING_KEY, parsePending, encodePending, isUncertainResponse } from "./pending-request.mjs";
 import { resolveSessionSelection, sessionNotice, renderDebriefHtml, inspectionAriaLabel, savedSessionAriaLabel, resetSessionScopedDrafts } from "./ui-model.mjs";
 
 const $=id=>document.getElementById(id);
@@ -32,7 +32,7 @@ async function post(path,data={}){
   return r.json();
 }
 async function busy(fn,retry=false,activity=null){
-  if(locked||!initialized||recoveryIssue||pending&&!retry)return;
+  if(locked||!initialized||(recoveryIssue&&!(retry&&recoveryIssue==="restore_blocked"))||pending&&!retry)return;
   const focusBefore=document.activeElement;
   const activityRegion=activity?$("physiology-monitor"):null;
   if(activity){note(activity);activityRegion?.setAttribute("aria-busy","true");}
@@ -62,20 +62,31 @@ async function retryMutation(){
     throw Error("database_mismatch");
   }
   // An HTTP/backend transport error is ambiguous. Keep original request identity.
-  if(response.status==="internal_error"||response.status==="invalid_request")throw Error("backend_response_uncertain");
+  if(isUncertainResponse(response)){
+    if((response.receipt?.status||response.status)==="restore_blocked"){
+      recoveryIssue="restore_blocked";
+      if(response.projection?.target_id===request.body.playthrough_id)setSelected(response.projection);
+      note("Restoration is blocked. The request may already have committed. Check the encounter and backup before discarding it.",true);
+      return;
+    }
+    throw Error("backend_response_uncertain");
+  }
   await finishMutation(request.path,request.body,response);
   sessionStorage.removeItem(PENDING_KEY);
   pending=null;
+  recoveryIssue="";
+}
+function discardSavedRequest(){
+  if(locked||!["unreadable","different_database","restore_blocked"].includes(recoveryIssue))return;
+  try{sessionStorage.removeItem(PENDING_KEY);recoveryIssue="";recovered=null;pending=null;updateEnabled();
+    note("Saved request discarded. Check the encounter before issuing another action.");}
+  catch{note("Saved request could not be removed. Actions remain blocked.",true);}
 }
 $("retry-command").addEventListener("click",()=>{
-  if(recoveryIssue==="unreadable"||recoveryIssue==="different_database"){
-    try{sessionStorage.removeItem(PENDING_KEY);recoveryIssue="";recovered=null;updateEnabled();
-      note("Saved request discarded. Check the encounter before issuing another action.");}
-    catch{note("Saved request could not be removed. Actions remain blocked.",true);}
-    return;
-  }
+  if(["unreadable","different_database"].includes(recoveryIssue)){discardSavedRequest();return;}
   void busy(retryMutation,true);
 });
+$("discard-blocked-command").addEventListener("click",discardSavedRequest);
 function setSelected(p){
   const nextPlayId=p?.target_id||"";
   resetSessionScopedDrafts(playId,nextPlayId,[$("ask-form"),$("diagnosis-form")]);
@@ -102,8 +113,10 @@ function updateEnabled(){
   const active=!!projection&&projection.status==="active"&&current().continuation_status!=="restore_blocked";
   const blocked=!initialized||locked||!!pending||!!recoveryIssue;
   $("retry-command").hidden=!pending&&(!recoveryIssue||recoveryIssue==="storage_unavailable");
-  $("retry-command").textContent=recoveryIssue?"Discard saved request":"Retry same request";
+  $("retry-command").textContent=["unreadable","different_database"].includes(recoveryIssue)?"Discard saved request after checking":"Retry same request";
   $("retry-command").disabled=locked;
+  $("discard-blocked-command").hidden=recoveryIssue!=="restore_blocked";
+  $("discard-blocked-command").disabled=locked;
   for(const c of document.querySelectorAll("#catalog button,#sessions button,#connect,#disconnect,#orders button,#review-form button,#review-form input,#review-form select,#review-form textarea"))c.disabled=blocked;
   for(const id of ["ask-form","diagnosis-form"]){const e=$(id);for(const c of e.querySelectorAll("input,button,select,textarea"))c.disabled=blocked||!active||(id==="ask-form"&&!auth);}
   const orders=current().orders||{};
@@ -124,7 +137,7 @@ function show(){
       button.setAttribute("aria-label",savedSessionAriaLabel(caseId,projection.status,elapsed,index));
     }
   }
-  $("encounter-meta").textContent=projection?d.case_id+" · "+projection.status+" · revision "+projection.revision:"Choose a saved encounter or create a new playthrough.";
+  $("encounter-meta").textContent=projection?(d.case_id||"Encounter")+" · "+projection.status+" · revision "+projection.revision:"Choose a saved encounter or create a new playthrough.";
   $("clock").textContent="t = "+seconds(projection?.elapsed_ms||0);
   const history=d.dialogue_history||[];
   $("transcript").innerHTML=history.map(item=>

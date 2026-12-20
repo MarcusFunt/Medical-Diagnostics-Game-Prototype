@@ -167,3 +167,24 @@ test("a blocked encounter cannot send commands and still permits navigation", as
   assert.equal(client.canAct(), true);
   assert.equal(store.getItem(PENDING_KEY), null);
 });
+
+test("a blocked replay retains the original request and reports an uncertain outcome", async () => {
+  const server = fixture(), store = storage();
+  let blockReplay = false;
+  const fetcher = async (path, options) => {
+    if (path === "/api/action" && blockReplay)
+      return { ok: true, json: async () => ({ receipt: { status: "restore_blocked" } }) };
+    return server.fetcher(path, options);
+  };
+  const client = new WorkspaceClient({ fetcher, storage: store, uuid: () => uuid });
+  await client.initialize();
+  await client.start("Fixture-A");
+  server.loseNext();
+  await client.command("wait", { duration_ms: 1000 });
+  const original = store.getItem(PENDING_KEY);
+  blockReplay = true;
+  assert.equal(await client.retry(), false);
+  assert.equal(store.getItem(PENDING_KEY), original);
+  assert.equal(client.getSnapshot().pending, true);
+  assert.match(client.getSnapshot().message, /uncertain|blocked/i);
+});

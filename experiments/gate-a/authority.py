@@ -419,6 +419,8 @@ class SQLiteAuthority:
             return self._order_platform(play, command)
         if command.kind == "release_platform_result":
             return self._release_platform(play, command)
+        if command.kind == "open_platform_artifact":
+            return self._open_platform_artifact(play, command)
         if command.kind == "order_tests":
             return self._order_tests(play, command)
         if command.kind == "wait":
@@ -518,6 +520,11 @@ class SQLiteAuthority:
     ) -> tuple[Receipt, bool]:
         case_id = command.target_id.removeprefix("case:")
         playthrough_id = command.payload.get("playthrough_id", "")
+        configuration = command.payload.get("provider_configuration")
+        if configuration is not None and (
+            configuration != "waveform-1" or self.provider_dispatch is None or case_id != "Fixture-A"
+        ):
+            return Receipt("invalid_command", command.target_id), False
         if (
             not isinstance(playthrough_id, str)
             or not playthrough_id
@@ -700,6 +707,60 @@ class SQLiteAuthority:
         self._commit_platform_release(play, order_id, order, play["elapsed_ms"])
         play["revision"] += 1
         return Receipt("committed", command.target_id, play["revision"], {"order_id": order_id}), True
+
+    def _open_platform_artifact(self, play, command):
+        if "platform" not in play or set(command.payload) != {"artifact_id"}:
+            return Receipt("invalid_command", command.target_id, play["revision"]), False
+        artifact_id = command.payload["artifact_id"]
+        require_valid("Identifier", artifact_id)
+        for order_id, order in play["platform"]["orders"].items():
+            manifest = order["manifests"].get(artifact_id)
+            if manifest is None or order["status"] != "released" or manifest["visibility"] != "released":
+                continue
+            try:
+                get_waveform(play["_provider_connection"], manifest)
+            except ValueError as exc:
+                raise PhysiologyError("corrupt_artifact") from exc
+            view = {"artifact_id": artifact_id, "order_id": order_id,
+                    "acquisition_id": order["request"]["acquisition_id"], "at_ms": play["elapsed_ms"]}
+            views = play["platform"].setdefault("views", [])
+            if len(views) >= 1024:
+                return Receipt("capacity_exceeded", command.target_id, play["revision"]), False
+            views.append(view)
+            self._append_event(play, play["elapsed_ms"], 6, "provider_artifact_opened", artifact_id, view)
+            play["revision"] += 1
+            return Receipt("committed", command.target_id, play["revision"], view), True
+        return Receipt("withheld", command.target_id, play["revision"]), False
+
+    def _platform_evidence(self, play):
+        """Snapshot verified, released acquisitions at the submission boundary."""
+        evidence = []
+        for order_id, order in play["platform"]["orders"].items():
+            if order["status"] != "released":
+                continue
+            request = order["request"]
+            for artifact_id, manifest in sorted(order["manifests"].items()):
+                if manifest["visibility"] != "released" or manifest["released_at_ms"] > play["elapsed_ms"]:
+                    raise ValueError("unreleased platform evidence")
+                try:
+                    get_waveform(play["_provider_connection"], manifest)
+                except ValueError as exc:
+                    raise PhysiologyError("corrupt_artifact") from exc
+                evidence.append({"kind": "waveform", "artifact_id": artifact_id, "order_id": order_id,
+                    "investigation_id": order["investigation_id"], "investigation_version": order["version"],
+                    "acquisition_id": request["acquisition_id"], "source_revision": request["source_revision"],
+                    "acquired_at_ms": manifest["acquired_at_ms"], "released_at_ms": manifest["released_at_ms"],
+                    "sha256": manifest["sha256"]})
+            for observation in order["result"]["observations"]:
+                if observation["released_at_ms"] is None or observation["released_at_ms"] > play["elapsed_ms"]:
+                    raise ValueError("unreleased platform observation")
+                evidence.append({"kind": "observation", "observation_id": observation["observation_id"],
+                    "order_id": order_id, "investigation_id": order["investigation_id"],
+                    "investigation_version": order["version"], "acquisition_id": request["acquisition_id"],
+                    "source_revision": request["source_revision"], "acquired_at_ms": observation["acquired_at_ms"],
+                    "released_at_ms": observation["released_at_ms"], "code": observation["code"],
+                    "value": observation["value"], "unit": observation["unit"]})
+        return evidence
 
     def _order_tests(
         self, play: dict[str, Any], command: Command
@@ -1324,6 +1385,14 @@ class SQLiteAuthority:
             if order["status"] == "released"
             and order["result"].get("released_at_ms", submitted_at + 1) <= submitted_at
         }
+        cited = command.payload.get("evidence_ids", [])
+        if (not isinstance(cited, list) or not all(isinstance(item, str) for item in cited)
+                or len(cited) != len(set(cited)) or len(cited) > 64):
+            return Receipt("invalid_command", command.target_id, play["revision"]), False
+        platform_evidence = self._platform_evidence(play) if "platform" in play else []
+        released_ids = {item["artifact_id"] for item in platform_evidence if item["kind"] == "waveform"}
+        if not set(cited).issubset(released_ids):
+            return Receipt("invalid_command", command.target_id, play["revision"]), False
         submission = {
             "submitted_at_ms": submitted_at,
             "leading_diagnosis": leading,
@@ -1342,6 +1411,8 @@ class SQLiteAuthority:
             },
             "artifact_views": [dict(view) for view in play["artifact_views"] if view["at_ms"] <= submitted_at],
             "interpretation_aids": [dict(aid) for aid in play["interpretation_aids"] if aid["delivered_at_ms"] <= submitted_at],
+            **({"platform_evidence": platform_evidence, "cited_artifact_ids": list(cited)}
+               if "platform" in play else {}),
         }
 
         # No pending provider result may be released after submission.
@@ -1403,6 +1474,31 @@ class SQLiteAuthority:
         leading = submission["leading_diagnosis"]
         differential = submission["differential"]
         reasoning = submission["reasoning"]
+        if "platform" in play:
+            evidence = submission["platform_evidence"]
+            cited = set(submission["cited_artifact_ids"])
+            selected = sorted({order["investigation_id"] for order in play["platform"]["orders"].values()})
+            return {
+                "rubric_version": "fixture-provider-rubric-v1",
+                "submitted_at_ms": submission["submitted_at_ms"],
+                "event_sequence_cutoff": submission["event_sequence_cutoff"],
+                "dimensions": {
+                    "diagnostic_accuracy": {"status": "correct" if leading in case.get("reference_key", []) else "incorrect",
+                                            "leading_diagnosis": leading},
+                    "differential_quality": {"status": "reference_ranked" if differential == case.get("reference_differential", [])
+                                             else "partial", "reference_order": list(case.get("reference_differential", []))},
+                    "test_selection": {"status": "required_tests_selected" if "engineering_waveform" in selected
+                                       else "missing_required_tests", "required": ["engineering_waveform"], "selected": selected},
+                    "evidence_binding": {"status": "linked" if cited else "none_cited",
+                                         "cited_count": len(cited), "released_count": len(evidence)},
+                },
+                "key_evidence": [{**item, "item_id": item["order_id"],
+                                  "observation": "Released " + item["kind"] + " · " + item["investigation_id"],
+                                  "cited": item.get("artifact_id") in cited} for item in evidence],
+                "valid_alternative_reasoning": [],
+                "uncertainty": {"reference_limit": "fictional engineering fixture"},
+                "interpretation_aids": [],
+            }
         required = {"A", "T"}
         selected = set(play["orders"])
         redundant = sorted(item_id for item_id in selected if item_id == "C")
@@ -1797,6 +1893,7 @@ class SQLiteAuthority:
 
     def _project(self, actor: Actor, playthrough_id: str) -> Projection:
         continuation_status = None
+        platform_projection = None
         with closing(self._connect()) as connection:
             connection.execute("BEGIN")
             state = self._load_state(connection)
@@ -1805,6 +1902,17 @@ class SQLiteAuthority:
             continuation_valid = (candidate is not None and actor.role == "learner"
                                   and actor.actor_id == candidate.get("owner_id")
                                   and self._continuation_available(candidate, connection, playthrough_id))
+            if candidate and "platform" in candidate and continuation_valid:
+                try:
+                    if self.provider_dispatch is None:
+                        raise ValueError("provider runtime unavailable")
+                    self.provider_dispatch.restore(candidate["platform"], playthrough_id,
+                                                   candidate["revision"], candidate["elapsed_ms"])
+                    platform_projection = self.provider_dispatch.projection(
+                        candidate["platform"], playthrough_id, candidate["revision"],
+                        candidate["elapsed_ms"], candidate["status"])
+                except (ValueError, KeyError, TypeError):
+                    continuation_valid = False
             if candidate and "physiology" in candidate and actor.role == "learner" and actor.actor_id == candidate.get("owner_id"):
                 valid = continuation_valid and self._checkpoint(connection,candidate) is not None
                 if candidate["status"] != "active":
@@ -1868,6 +1976,7 @@ class SQLiteAuthority:
                 **({"monitor": monitor, "continuation_status": continuation_status} if monitor is not None else {}),
                 "orders": public_orders,
                 "released_results": released_results,
+                **({"platform": platform_projection} if platform_projection is not None else {}),
                 "history": {"verified_prior_episodes": 0},
                 "subjective_reports": {
                     # This fixture represents one distinct episode, not one episode per utterance.
