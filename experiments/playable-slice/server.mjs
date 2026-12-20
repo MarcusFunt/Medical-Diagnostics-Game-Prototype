@@ -7,6 +7,7 @@ import { join, dirname, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { pkceChallenge, verifyIdentityToken, readSseEvents } from "./siwc-smoke.mjs";
+import { DeveloperAuthorization } from "./developer-auth.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.GAME_PORT || 8787);
@@ -17,6 +18,9 @@ const MODEL = "gpt-6-luna";
 const SCOPES = ["openid", "offline_access", "resource.invoke", "chatgpt.tokens.use.direct"];
 const STATE_PATH = join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "MedicalDiagnosticsGame", "playable-slice-auth-client.json");
 const DB_PATH = process.env.GAME_DB_PATH ? resolve(process.env.GAME_DB_PATH) : join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "MedicalDiagnosticsGame", "playable-slice.sqlite3");
+const DEVELOPER_DB_PATH = process.env.GAME_DEVELOPER_DB_PATH
+  ? resolve(process.env.GAME_DEVELOPER_DB_PATH) : DB_PATH + ".developer.sqlite3";
+const developerAuth = new DeveloperAuthorization(process.env.GAME_DEVELOPER_TOKEN);
 const PME_SHA = "4899f6454a770362b3db426ab10cfa73e18f5b03a33b315b864d31429af287f4";
 const APP_CSRF = randomBytes(24).toString("base64url");
 const CODE_MAX = 30_000;
@@ -230,10 +234,13 @@ async function luna(purpose, context) {
   } catch {return {status:"inference_stream_error"};}
   return completed ? normalizeLunaResult(purpose, output) : {status:"incomplete_response"};
 }
-async function python(request) {
+async function python(request, entry = "backend.py") {
   return new Promise((resolve, reject) => {
-    const p=spawn(process.env.PYTHON || "python", [join(HERE,"backend.py")],
-      {cwd:HERE,env:{...process.env,GAME_DB_PATH:DB_PATH,PYTHONIOENCODING:"utf-8",PYTHONUTF8:"1"},stdio:["pipe","pipe","pipe"],windowsHide:true});
+    const env = { ...process.env, GAME_DB_PATH: DB_PATH, GAME_DEVELOPER_DB_PATH: DEVELOPER_DB_PATH,
+      PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" };
+    delete env.GAME_DEVELOPER_TOKEN;
+    const p=spawn(process.env.PYTHON || "python", [join(HERE,entry)],
+      {cwd:HERE,env,stdio:["pipe","pipe","pipe"],windowsHide:true});
     let buffer="", err="", finished=false;
     const timeout=setTimeout(()=>{p.kill();reject(new Error("backend_timeout"));},130000);
     p.stderr.setEncoding("utf8");
@@ -336,10 +343,27 @@ async function handle(req,res) {
     return reply(res,200,{...(await queuedPython({op:"bootstrap",playthrough_id:u.searchParams.get("play")||"",
       view:u.searchParams.get("view")==="workspace"?"workspace":"player"})),
       csrf:APP_CSRF,auth:{connected:!!session,model:session?MODEL:null}});
+  if (req.method==="GET" && u.pathname==="/api/developer/session")
+    return reply(res,200,{enabled:developerAuth.enabled,authorized:developerAuth.authorized(req.headers.cookie)});
+  if (req.method==="GET" && u.pathname==="/api/developer/state") {
+    if (!developerAuth.authorized(req.headers.cookie)) return reply(res,403,{status:"forbidden"});
+    return reply(res,200,await python({op:"read"},"developer-backend.py"));
+  }
   if (req.method==="POST" && u.pathname.startsWith("/api/")) {
     if (req.headers.origin !== ORIGIN || req.headers["x-local-request"] !== APP_CSRF)
       return reply(res,403,{error:"invalid_request_origin"});
     const body=await readBody(req);
+    if (u.pathname==="/api/developer/login") {
+      const login=developerAuth.login(body?.token);
+      if (login.status !== "authorized") return reply(res,403,{status:login.status});
+      return reply(res,200,{status:"authorized"},{"Set-Cookie":login.cookie});
+    }
+    if (u.pathname==="/api/developer/logout")
+      return reply(res,200,{status:"signed_out"},{"Set-Cookie":developerAuth.logout(req.headers.cookie)});
+    if (u.pathname==="/api/developer/command") {
+      if (!developerAuth.authorized(req.headers.cookie)) return reply(res,403,{status:"forbidden"});
+      return reply(res,200,await python({...body,op:"command"},"developer-backend.py"));
+    }
     if (u.pathname==="/api/auth/start") return reply(res,200,await startAuth(body?.return_to));
     if (u.pathname==="/api/auth/logout") {await logout();return reply(res,200,{connected:false});}
     if (u.pathname==="/api/start") return reply(res,200,await queuedPython({op:"start",case_id:body.case_id,

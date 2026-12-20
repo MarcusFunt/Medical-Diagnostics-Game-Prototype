@@ -49,11 +49,29 @@ export function makeReview(databaseId, projection, draft) {
     : Object.entries(projection.data?.orders || {})
       .filter(([, order]) => ["ordered", "collecting", "processing", "ready_withheld"].includes(order.status))
       .map(([id, order]) => ({ id, label: id, status: order.status }));
+  const labOrders = projection.data?.laboratory?.orders || [];
+  if (!Array.isArray(labOrders)) throw Error("Laboratory evidence is invalid.");
+  const laboratoryEvidence = [];
+  for (const order of labOrders) {
+    if (["ordered", "processing"].includes(order.status)) {
+      outstanding.push({ id: order.order_id, label: "Pulse laboratory", status: order.status });
+    } else if (order.status === "released") {
+      if (order.panel_id !== "pulse-basic-v1" || typeof order.order_id !== "string" ||
+          !/^[0-9a-f]{64}$/.test(order.sha256 || "") ||
+          !Number.isSafeInteger(order.source_revision) || order.source_revision < 0 ||
+          order.source_revision > projection.revision || !Number.isSafeInteger(order.source_time_ms) ||
+          order.source_time_ms < 0 || !Number.isSafeInteger(order.released_at_ms) ||
+          order.released_at_ms < order.source_time_ms || order.released_at_ms > projection.elapsed_ms)
+        throw Error("Laboratory evidence is invalid.");
+      laboratoryEvidence.push({ id: order.order_id, sourceAt: order.source_time_ms,
+        releasedAt: order.released_at_ms, checksum: order.sha256 });
+    }
+  }
   const automaticEvidence = platform ? [] : Object.entries(projection.data?.released_results || {})
     .map(([id, result]) => ({ id, releasedAt: result.released_at_ms ?? null }));
   return freeze(clone({
     binding: { databaseId, playthroughId: projection.target_id, revision: projection.revision },
-    elapsedMs: projection.elapsed_ms, draft, evidence, automaticEvidence, outstanding,
+    elapsedMs: projection.elapsed_ms, draft, evidence, automaticEvidence, laboratoryEvidence, outstanding,
     payload: { leading_diagnosis: draft.leading,
       differential: draft.alternative ? [draft.leading, draft.alternative] : [draft.leading],
       reasoning: draft.reasoning, ...(platform ? { evidence_ids: [...draft.cited] } : {}) },

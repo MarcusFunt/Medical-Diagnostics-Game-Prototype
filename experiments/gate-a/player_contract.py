@@ -64,6 +64,9 @@ def public_projection(projection):
     result = select(data, PROJECTION_FIELDS)
     if "platform" in data:
         result["platform"] = require_valid("PublicProjection", data["platform"])
+    if "laboratory" in data:
+        # Constructed by pulse_laboratory.projection, which withholds private samples.
+        result["laboratory"] = data["laboratory"]
     if "released_results" in data:
         result["released_results"] = {
             key: public_result(value) for key, value in data["released_results"].items()

@@ -36,7 +36,7 @@ The browser test can also verify the pinned native monitor. Set `WORKSPACE_TEST_
 
 1. Exercise the preview with the native Pulse and PME configuration and verify monitor disposal when switching encounters.
 2. Extend the engineering viewer and catalog tests to additional artifact formats when those formats are available.
-3. Build the developer sandbox against a separate authorized interface with bounded edits, checkpoints and restore.
+3. Use the separate authorized developer sandbox for bounded edits, checkpoints and restore. See `docs/platform/DEVELOPER-SANDBOX-AND-PULSE-LAB.md`.
 4. Add keyboard and screen-reader walkthroughs, wider viewport checks and performance measurements before considering a default-player switch.
 
 ## Reuse and licenses

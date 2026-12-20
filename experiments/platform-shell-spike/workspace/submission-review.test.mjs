@@ -34,6 +34,20 @@ test("review rejects stale or unreleased evidence and duplicate diagnoses", () =
   assert.equal(reviewIsCurrent(review, db, projection(), draft), true);
 });
 
+test("review binds released laboratory evidence and lists pending panels", () => {
+  const p = projection();
+  p.data.laboratory = { orders: [
+    { order_id: "lab-1", panel_id: "pulse-basic-v1", status: "released", source_revision: 3,
+      source_time_ms: 1000, released_at_ms: 3000, sha256: "a".repeat(64) },
+    { order_id: "lab-2", panel_id: "pulse-basic-v1", status: "processing" },
+  ] };
+  const review = makeReview(db, p, draft);
+  assert.deepEqual(review.laboratoryEvidence, [{ id: "lab-1", sourceAt: 1000, releasedAt: 3000, checksum: "a".repeat(64) }]);
+  assert.ok(review.outstanding.some(item => item.id === "lab-2"));
+  p.data.laboratory.orders[0].source_revision = 99;
+  assert.throws(() => makeReview(db, p, draft), /Laboratory evidence/);
+});
+
 test("review intent is restored only for the same authority revision and draft", () => {
   const values = new Map(), storage = { getItem: key => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };

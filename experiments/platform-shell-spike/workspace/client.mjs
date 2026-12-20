@@ -122,6 +122,7 @@ export class WorkspaceClient {
     const s = this.snapshot;
     return s.phase === "ready" && !s.busy && !s.pending && !s.issue;
   }
+  csrfToken() { return this.csrf || ""; }
   async run(operation) {
     if (this.snapshot.busy) return false;
     this.update({ busy: true });

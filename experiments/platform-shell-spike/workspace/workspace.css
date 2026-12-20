@@ -105,6 +105,11 @@ h2 { font-size: 1.2rem; }
   background: white;
 }
 .work-form button { justify-self: start; }
+.work-form input { width: 100%; padding: .55rem; border: 1px solid var(--line); border-radius: .4rem; font: inherit; }
+.work-lab-result { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .75rem; }
+.work-table-scroll { overflow-x: auto; }
+.work-table-scroll table { border-collapse: collapse; width: 100%; }
+.work-table-scroll th, .work-table-scroll td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); }
 .work-monitor dl { display: flex; flex-wrap: wrap; gap: 1rem; }
 .work-monitor dl div { padding: .5rem .7rem; border: 1px solid var(--line); border-radius: .5rem; }
 .work-monitor dt, .work-monitor p { color: var(--muted); font-size: .85rem; }

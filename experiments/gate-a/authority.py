@@ -24,6 +24,7 @@ from player_contract import public_projection, public_receipt
 from waveform_store import create_tables as create_waveform_tables, put as put_waveform, get as get_waveform, public_manifest
 from contracts.platform_v1 import require_valid
 from pulse_adapter import (PhysiologyError, PROFILE, MAX_WAIT_MS, valid_checkpoint, metadata, monitor_packet, patient_context)
+import pulse_laboratory as laboratory
 
 class ProviderRuntimeError(RuntimeError):
     """The provider could not produce a valid candidate for this transaction."""
@@ -417,6 +418,8 @@ class SQLiteAuthority:
             return Receipt("review_not_available", command.target_id, play["revision"]), False
         if command.kind == "order_platform_investigation":
             return self._order_platform(play, command)
+        if command.kind == "order_pulse_laboratory":
+            return self._order_laboratory(play, command)
         if command.kind == "release_platform_result":
             return self._release_platform(play, command)
         if command.kind == "open_platform_artifact":
@@ -625,6 +628,61 @@ class SQLiteAuthority:
             return Receipt("processing_blocked", command.target_id, play["revision"], {"committed_time_ms": now}), False
         play["revision"] += 1
         return Receipt("committed", command.target_id, play["revision"], {"order_id": order_id}), True
+
+    def _order_laboratory(self, play, command):
+        if ("physiology" not in play or self.physiology is None or not self.physiology.verify_available()
+                or set(command.payload) != {"order_id", "panel_id"} or command.payload["panel_id"] != laboratory.PANEL):
+            return Receipt("unsupported_investigation", command.target_id, play["revision"]), False
+        order_id = command.payload["order_id"]
+        require_valid("Identifier", order_id)
+        orders = play.setdefault("laboratory", {"schema": "pulse-laboratory-orders/1", "orders": {}})["orders"]
+        if order_id in orders:
+            return Receipt("order_exists", command.target_id, play["revision"]), False
+        if len(orders) >= 32:
+            return Receipt("capacity_exceeded", command.target_id, play["revision"]), False
+        now = play["elapsed_ms"]
+        if now + 3000 > MAX_CLINICAL_TIME_MS:
+            return Receipt("clock_overflow", command.target_id, play["revision"]), False
+        orders[order_id] = {"panel_id": laboratory.PANEL, "ordered_at_ms": now, "capture_at_ms": now + 1000,
+                            "process_at_ms": now + 2000, "release_at_ms": now + 3000, "status": "ordered",
+                            "validated": False, "sample": None, "released_at_ms": None}
+        self._append_event(play, now, 2, "laboratory_ordered", order_id, {"panel_id": laboratory.PANEL})
+        for offset, phase, kind in ((1000, 3, "laboratory_capture"), (2000, 4, "laboratory_process"),
+                                    (3000, 5, "laboratory_release")):
+            self._schedule(play, now + offset, phase, kind, order_id, {})
+        play["revision"] += 1
+        return Receipt("committed", command.target_id, play["revision"], {"order_id": order_id}), True
+
+    def _process_laboratory(self, play, kind, order_id, time_ms):
+        order = play["laboratory"]["orders"][order_id]
+        if order["status"] == "cancelled":
+            return True
+        if kind == "laboratory_capture":
+            if order["status"] != "ordered":
+                raise ValueError("laboratory capture out of sequence")
+            session = play.get("_pulse_session")
+            if session is not None:
+                blob, source_ms, vitals = session.snapshot(), session.source_ms, session.values
+            else:
+                meta = play["physiology"]
+                blob, source_ms, vitals = play["_pulse_blob"], meta["source_time_ms"], meta["values"]
+            order["sample"] = laboratory.capture(self.physiology, blob, source_ms, vitals, play["playthrough_id"],
+                play["case_version_id"], order_id, play["revision"] + 1, time_ms)
+            order["status"] = "processing"
+        elif kind == "laboratory_process":
+            if order["status"] != "processing" or order["sample"] is None:
+                raise ValueError("laboratory processing out of sequence")
+            order["validated"] = True
+        else:
+            if order["status"] != "processing" or not order["validated"] or time_ms != order["release_at_ms"]:
+                raise ValueError("laboratory release out of sequence")
+            # The next committed revision will include this sample.
+            check_play = {**play, "revision": play["revision"] + 1}
+            laboratory.validate_sample(order["sample"], check_play, order_id, order)
+            order["status"], order["released_at_ms"] = "released", time_ms
+        self._append_event(play, time_ms, {"laboratory_capture": 3, "laboratory_process": 4,
+                                         "laboratory_release": 5}[kind], kind, order_id, {})
+        return True
 
     def _provider_boundary(self, play, target_ms):
         if "platform" not in play:
@@ -925,6 +983,8 @@ class SQLiteAuthority:
         payload = dict(scheduled["payload"])
         if kind in {"provider_capture", "provider_process", "provider_release"}:
             return self._process_provider_event(play, kind, subject_id, time_ms)
+        if kind in {"laboratory_capture", "laboratory_process", "laboratory_release"}:
+            return self._process_laboratory(play, kind, subject_id, time_ms)
         if kind == "disease_transition":
             play["state"].update(payload)
             self._append_event(play, time_ms, 1, kind, subject_id, payload)
@@ -1413,6 +1473,7 @@ class SQLiteAuthority:
             "interpretation_aids": [dict(aid) for aid in play["interpretation_aids"] if aid["delivered_at_ms"] <= submitted_at],
             **({"platform_evidence": platform_evidence, "cited_artifact_ids": list(cited)}
                if "platform" in play else {}),
+            **({"laboratory_evidence": laboratory.evidence(play)} if "laboratory" in play else {}),
         }
 
         # No pending provider result may be released after submission.
@@ -1423,6 +1484,13 @@ class SQLiteAuthority:
                     play["schedule"] = [event for event in play["schedule"] if not (
                         event["subject_id"] == order_id and event["kind"] in
                         {"provider_capture", "provider_process", "provider_release"})]
+        if "laboratory" in play:
+            for order_id, order in play["laboratory"]["orders"].items():
+                if order["status"] in {"ordered", "processing"}:
+                    order["status"] = "cancelled"
+                    play["schedule"] = [event for event in play["schedule"] if not (
+                        event["subject_id"] == order_id and event["kind"] in
+                        {"laboratory_capture", "laboratory_process", "laboratory_release"})]
         # Freeze adjudication inputs before changing any outstanding order states.
         play["submission"] = submission
         play["debrief"] = self._build_debrief(play, case, submission, accessible_evidence)
@@ -1832,6 +1900,10 @@ class SQLiteAuthority:
                   or not isinstance(play["review"], dict)
                   or play["review"].get("status") not in {"prompted", "submitted", "skipped"}):
                 return False
+            if "laboratory" in play:
+                if "physiology" not in play:
+                    return False
+                laboratory.validate_orders(play)
             continuation = play["continuation"]
             version = continuation["schema_version"]
             if type(version) is not int or version not in (1, 2):
@@ -1977,6 +2049,9 @@ class SQLiteAuthority:
                 "orders": public_orders,
                 "released_results": released_results,
                 **({"platform": platform_projection} if platform_projection is not None else {}),
+                **({"laboratory": laboratory.projection(play, self.physiology is not None
+                    and self.physiology.verify_available() and play["status"] == "active"
+                    and continuation_status == "available")} if "physiology" in play else {}),
                 "history": {"verified_prior_episodes": 0},
                 "subjective_reports": {
                     # This fixture represents one distinct episode, not one episode per utterance.

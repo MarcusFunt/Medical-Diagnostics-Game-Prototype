@@ -3,7 +3,7 @@ export const PENDING_KEY="medical-game.pending.v1";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const database=/^[0-9a-f]{32}$/;
 const identifier=/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
-const kinds=new Set(["order_tests","order_platform_investigation","open_platform_artifact","wait","ask_patient","open_artifact","request_interpretation","submit_diagnosis","review_case","skip_review"]);
+const kinds=new Set(["order_tests","order_platform_investigation","order_pulse_laboratory","open_platform_artifact","wait","ask_patient","open_artifact","request_interpretation","submit_diagnosis","review_case","skip_review"]);
 const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const matches=(pattern,v)=>typeof v==="string"&&pattern.test(v);
 const keys=(v,expected)=>object(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));

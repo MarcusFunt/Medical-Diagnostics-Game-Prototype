@@ -14,6 +14,13 @@ export interface PlatformProjection {
 export interface PlatformDefinition {
   investigation_id: string; version: string; label: string; method: string; result_schema: string;
 }
+export interface LaboratoryOrder {
+  order_id: string; panel_id: string; status: string; ordered_at_ms: number;
+  released_at_ms?: number; source_time_ms?: number; source_revision?: number;
+  sha256?: string; adapter_version?: string; engine_pin?: string;
+  observations?: { code: string; unit: string; value: number | null; status: string }[];
+}
+export interface LaboratoryProjection { panel_id: string; available: boolean; orders: LaboratoryOrder[] }
 export interface PatientUtterance {
   question: string; answer: string; fact_refs: string[]; subjective_report: boolean; at_ms: number;
 }
@@ -28,6 +35,7 @@ export interface Projection {
     orders?: Record<string, { status: string }>;
     released_results?: Record<string, Record<string, unknown>>;
     platform?: PlatformProjection;
+    laboratory?: LaboratoryProjection;
     dialogue_history?: PatientUtterance[];
     monitor?: unknown;
     [key: string]: unknown;
@@ -63,6 +71,7 @@ export class WorkspaceClient {
   subscribe: (listener: () => void) => () => void;
   initialize(requested?: string): Promise<void>;
   canAct(): boolean;
+  csrfToken(): string;
   setInterviewQuestion(value: string): boolean;
   askPatient(): Promise<boolean>;
   beginSignIn(): Promise<string | false>;

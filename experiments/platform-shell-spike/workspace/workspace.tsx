@@ -6,17 +6,19 @@ import { WorkspaceClient } from "./client.mjs";
 import type { Projection, Snapshot } from "./client.mjs";
 import { formatTime, investigations, previewPoints } from "./view-model.mjs";
 import { WaveformViewer } from "./waveform-viewer";
+import { DeveloperSandbox } from "./DeveloperSandbox";
 import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
 import type { Draft, DraftSnapshot } from "./drafts.mjs";
 import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
 import type { SubmissionReview } from "./submission-review.mjs";
 
-type Section = "overview" | "interview" | "investigations" | "reasoning";
+type Section = "overview" | "interview" | "investigations" | "reasoning" | "developer";
 const sections: { id: Section; label: string }[] = [
   { id: "overview", label: "Encounter" },
   { id: "interview", label: "Patient interview" },
   { id: "investigations", label: "Investigations" },
   { id: "reasoning", label: "Reasoning" },
+  { id: "developer", label: "Developer sandbox" },
 ];
 const client = new WorkspaceClient({
   fetcher: window.fetch.bind(window),
@@ -38,7 +40,8 @@ function Sidebar({ state, section, navigate, select, start }: {
       <div><strong>Medical Diagnostics</strong><small>Clinical workspace</small></div></div>
     <nav aria-label="Workspace sections" className="work-nav">
       {sections.map(s => <button key={s.id} aria-current={section === s.id ? "page" : undefined}
-        disabled={state.busy || (s.id !== "overview" && !state.projection)} onClick={() => navigate(s.id)}>{s.label}</button>)}
+        disabled={state.busy || state.phase !== "ready" ||
+          (s.id !== "overview" && s.id !== "developer" && !state.projection)} onClick={() => navigate(s.id)}>{s.label}</button>)}
     </nav>
     <div className="work-side-group"><h2>Case library</h2>
       {state.catalog.map(id => <button key={id} disabled={!enabled}
@@ -192,6 +195,41 @@ function Investigations({ state }: { state: Snapshot }) {
       <p className="work-result-text">{artifact.text}</p>
     </section>}
   </>;
+}
+
+function PulseLaboratory({ state }: { state: Snapshot }) {
+  const projection = state.projection, lab = projection?.data.laboratory;
+  if (!projection || !lab) return null;
+  const disabled = !client.canAct() || projection.status !== "active" || !lab.available;
+  const labels: Record<string, string> = {
+    "blood-ph": "Blood pH", hematocrit: "Hematocrit", "red-blood-cells": "Red blood cells",
+    "white-blood-cells": "White blood cells", "urea-nitrogen": "Urea nitrogen",
+    glucose: "Glucose", creatinine: "Creatinine", hemoglobin: "Hemoglobin",
+  };
+  return <section className="work-card">
+    <h2>Pulse laboratory</h2>
+    <p className="work-muted">Bounded engineering measurements from the pinned Pulse runtime. No clinical reference intervals or interpretation are supplied.</p>
+    <button disabled={disabled} onClick={() => void client.command("order_pulse_laboratory", {
+      order_id: "lab-" + crypto.randomUUID(), panel_id: lab.panel_id,
+    })}>Order Pulse laboratory panel</button>
+    {!lab.available && <p role="status">Laboratory ordering is unavailable for this encounter.</p>}
+    {lab.orders.length ? lab.orders.map(order => <article key={order.order_id} className="work-lab-result">
+      <h3>Laboratory panel · {order.status}</h3>
+      <p>Ordered {formatTime(order.ordered_at_ms)}</p>
+      {order.status === "released" && order.observations && <>
+        <p>Source {formatTime(order.source_time_ms)} · released {formatTime(order.released_at_ms)} · revision {order.source_revision}</p>
+        <div className="work-table-scroll"><table><thead><tr><th>Measurement</th><th>Value</th><th>Unit</th></tr></thead>
+          <tbody>{order.observations.map(item => <tr key={item.code}>
+            <th scope="row">{labels[item.code] || item.code}</th>
+            <td>{item.status === "available" && item.value !== null ?
+              new Intl.NumberFormat(undefined, { maximumSignificantDigits: 7 }).format(item.value) : "Unavailable"}</td>
+            <td>{item.unit}</td>
+          </tr>)}</tbody></table></div>
+        <details><summary>Measurement provenance</summary><p>{order.adapter_version} · Pulse {order.engine_pin}</p>
+          <p className="work-checksum">SHA-256 {order.sha256}</p></details>
+      </>}
+    </article>) : <p>No laboratory panels ordered.</p>}
+  </section>;
 }
 
 function PlatformInvestigations({ state }: { state: Snapshot }) {
@@ -377,6 +415,11 @@ function ReviewScreen({ review, current, busy, error, back, again, confirm }: {
     {!!review.automaticEvidence.length && <><h3>Released fixture results</h3>
       <p>These results are included automatically by the authority.</p>
       <ul>{review.automaticEvidence.map(item => <li key={item.id}>{item.id}</li>)}</ul></>}
+    {!!review.laboratoryEvidence.length && <><h3>Released Pulse laboratory evidence</h3>
+      <p>These panels are included automatically with the submission.</p>
+      <ul>{review.laboratoryEvidence.map(item => <li key={item.id}>{item.id} ·
+        {" "}{formatTime(item.sourceAt)} · released {formatTime(item.releasedAt)}
+        <small className="work-checksum">SHA-256 {item.checksum}</small></li>)}</ul></>}
     <h3>Outstanding investigations</h3>
     {review.outstanding.length ? <><p>Submission closes these investigations.</p>
       <ul>{review.outstanding.map(item => <li key={item.id}>{item.label} · {item.status}</li>)}</ul></> : <p>None.</p>}
@@ -512,13 +555,14 @@ function App() {
   return <div className="work-shell">
     <Sidebar state={state} section={section} navigate={navigate} select={id => void select(id)} start={(id, provider) => void start(id, provider)} />
     <main id="main-content" tabIndex={-1} className="work-main">
-      <div className="work-topline"><span>Local clinical workspace</span><span className="work-badge">Engineering fixture</span></div>
-      <header className="work-heading"><div><p className="work-eyebrow">Clinical workspace</p>
+      <div className="work-topline"><span>{section === "developer" ? "Local developer workspace" : "Local clinical workspace"}</span><span className="work-badge">Engineering fixture</span></div>
+      <header className="work-heading"><div><p className="work-eyebrow">{section === "developer" ? "Developer workspace" : "Clinical workspace"}</p>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
-        <p className="work-muted">{state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
-      </div><div className="work-clock"><span>Clinical time</span><strong>{formatTime(state.projection?.elapsed_ms)}</strong></div></header>
-      <div className="work-notice" role="status" aria-live="polite">{state.message}</div>
-      {(state.projection?.status === "restore_blocked" ||
+        <p className="work-muted">{section === "developer" ? "Isolated engineering model state" :
+          state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
+      </div>{section !== "developer" && <div className="work-clock"><span>Clinical time</span><strong>{formatTime(state.projection?.elapsed_ms)}</strong></div>}</header>
+      {section !== "developer" && <div className="work-notice" role="status" aria-live="polite">{state.message}</div>}
+      {section !== "developer" && (state.projection?.status === "restore_blocked" ||
         state.projection?.data.continuation_status === "restore_blocked") &&
         <p className="work-recovery" role="alert">This encounter cannot be continued. Check the local runtime
           and database backup, or select another saved encounter.</p>}
@@ -527,7 +571,7 @@ function App() {
         <button onClick={() => client.discard()}>Discard saved request after checking</button>}
       {(state.phase === "error" || state.issue === "storage_unavailable") &&
         <button onClick={() => location.reload()}>Reload workspace</button>}
-      {state.projection && <section className="work-card"><h2>Patient monitor</h2>
+      {state.projection && section !== "developer" && <section className="work-card"><h2>Patient monitor</h2>
         <p className="work-muted">Committed readings are shown when a Pulse-backed encounter is available.
           The optional monitor illustration is synthetic.</p>
         <Monitor key={state.projection.target_id} projection={state.projection} />
@@ -537,7 +581,9 @@ function App() {
       {section === "overview" && <Overview projection={state.projection} navigate={navigate} />}
       {section === "interview" && <Interview state={state} signIn={() => void signIn()} />}
       {section === "investigations" && <Investigations state={state} />}
-      {session && <DraftRecovery session={session} view={view} />}
+      {section === "investigations" && <PulseLaboratory state={state} />}
+      {section === "developer" && <DeveloperSandbox csrf={() => client.csrfToken()} />}
+      {session && section !== "developer" && <DraftRecovery session={session} view={view} />}
       {section === "reasoning" && (review && state.projection?.status === "active" ?
         <ReviewScreen review={review} current={view.status === "ready" && reviewIsCurrent(review, state.databaseId, state.projection, view.draft)}
           busy={reviewBusy || state.busy || state.pending || !!state.issue} error={reviewError}

@@ -180,7 +180,7 @@ def handle(request):
                   if op == "asset" else authority.artifact_metadata(LEARNER, play_id, item))
         return to_dict(result)
     kind = request.get("kind")
-    allowed = {"order_tests", "order_platform_investigation", "open_platform_artifact", "wait", "ask_patient", "open_artifact",
+    allowed = {"order_tests", "order_platform_investigation", "order_pulse_laboratory", "open_platform_artifact", "wait", "ask_patient", "open_artifact",
                "request_interpretation", "submit_diagnosis", "review_case", "skip_review"}
     if kind not in allowed:
         return {"status": "unsupported_command"}
