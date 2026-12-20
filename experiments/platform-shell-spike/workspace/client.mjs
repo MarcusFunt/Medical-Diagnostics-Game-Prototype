@@ -169,17 +169,42 @@ export class WorkspaceClient {
     return this.run(() => this.begin("/api/start", { case_id: caseId, command_id: this.uuid(),
       ...(providerConfiguration ? { provider_configuration: providerConfiguration } : {}) }));
   }
-  async command(kind, payload) {
+  // Refresh only the read model. An unresolved mutation must be reconciled first.
+  async refresh() {
+    if (!this.canAct()) return false;
+    const play = this.snapshot.projection?.target_id || "";
+    return this.run(async () => {
+      const state = await this.bootstrap(play);
+      const selection = resolveSessionSelection(state, play);
+      const old = this.snapshot.projection, next = selection.projection;
+      if (state.database_id !== this.snapshot.databaseId || old?.target_id !== next?.target_id ||
+          old?.revision !== next?.revision || old?.status !== next?.status) this.acceptBootstrap(state, play);
+      else {
+        this.csrf = state.csrf;
+        this.update({ sessions: state.sessions, catalog: state.catalog.data.playable_case_ids,
+          platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [] });
+      }
+      return true;
+    });
+  }
+  async command(kind, payload, reviewed) {
     const projection = this.snapshot.projection;
     if (!this.canAct() || !projection || projection.status === "restore_blocked" ||
         projection.data?.continuation_status === "restore_blocked") return false;
-    return this.run(() => this.commandWithinRun(kind, payload));
+    if (kind === "submit_diagnosis" && (projection.status !== "active" || !reviewed ||
+        reviewed.databaseId !== this.snapshot.databaseId ||
+        reviewed.playthroughId !== projection.target_id || reviewed.revision !== projection.revision)) {
+      this.update({ message: "The encounter changed. Review the current submission again." });
+      return false;
+    }
+    return this.run(() => this.commandWithinRun(kind, payload, reviewed));
   }
-  async commandWithinRun(kind, payload) {
+  async commandWithinRun(kind, payload, reviewed) {
     const p = this.snapshot.projection;
     if (!p) return false;
-    return this.begin("/api/action", { playthrough_id: p.target_id, expected_revision: p.revision,
-      command_id: this.uuid(), kind, payload });
+    return this.begin("/api/action", { playthrough_id: p.target_id,
+      command_id: this.uuid(), kind, payload,
+      expected_revision: reviewed ? reviewed.revision : p.revision });
   }
   async inspect(item) {
     if (!this.canAct() || !this.snapshot.projection?.data?.released_results?.[item]) return false;

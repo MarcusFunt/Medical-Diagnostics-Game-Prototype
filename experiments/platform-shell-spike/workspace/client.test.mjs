@@ -188,3 +188,19 @@ test("a blocked replay retains the original request and reports an uncertain out
   assert.equal(client.getSnapshot().pending, true);
   assert.match(client.getSnapshot().message, /uncertain|blocked/i);
 });
+
+test("a reviewed submission cannot use a newer encounter revision", async () => {
+  const server = fixture(), store = storage();
+  const client = new WorkspaceClient({ fetcher: server.fetcher, storage: store, uuid: () => crypto.randomUUID() });
+  await client.initialize();
+  await client.start("Fixture-A");
+  const reviewed = { databaseId: db, playthroughId: "play-1", revision: 0 };
+  await client.command("wait", { duration_ms: 1000 });
+  assert.equal(client.getSnapshot().projection.revision, 1);
+  const count = server.requests.length;
+  assert.equal(await client.command("submit_diagnosis", {
+    leading_diagnosis: "DX-A", differential: ["DX-A"], reasoning: "reviewed",
+  }, reviewed), false);
+  assert.equal(server.requests.length, count);
+  assert.equal(client.getSnapshot().pending, false);
+});

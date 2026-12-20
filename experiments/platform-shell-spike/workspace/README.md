@@ -35,7 +35,7 @@ The browser test can also verify the pinned native monitor. Set `WORKSPACE_TEST_
 ## Next work
 
 1. Exercise the preview with the native Pulse and PME configuration and verify monitor disposal when switching encounters.
-2. Connect the existing authorized interview flow and preserve draft and sign-in recovery behavior.
+2. Connect the existing authorized interview flow and its recovery behavior.
 3. Extend the engineering viewer and catalog tests to additional artifact formats when those formats are available.
 4. Build the developer sandbox against a separate authorized interface with bounded edits, checkpoints and restore.
 5. Add keyboard and screen-reader walkthroughs, wider viewport checks and performance measurements before considering a default-player switch.
@@ -71,13 +71,42 @@ already have committed. Retry the same request after restoring the runtime or
 database, or explicitly discard it after checking the encounter and backup.
 The root player follows the same uncertain-response rule.
 
+## Drafts and submission review
+
+The reasoning form saves the leading and alternative labels, reasoning and
+selected waveform IDs in browser IndexedDB. Drafts are scoped to the local
+database identity and encounter. A per-tab recovery copy protects edits while
+the IndexedDB transaction is in progress. Drafts remain in this browser profile
+and are not synchronized between devices.
+
+Tabs compare draft revisions in an IndexedDB transaction. If two edits share a
+base revision, both copies are retained. The conflict screen lets the learner
+keep a conflicting copy or use the saved copy. A submitted encounter is read-only
+and retains any later conflicting copy for inspection.
+
+**Review submission** shows the exact draft, cited artifacts and outstanding
+investigations against the current encounter revision. Confirmation refreshes
+the authority projection and requires another review if the revision changed.
+Reloading restores the review in the same tab only when the encounter revision
+and saved draft still match. A changed review returns to the reasoning form.
+The authority also checks the expected revision. If a submission response is
+lost, the existing request recovery retries the same command identity and
+payload. A changed database identity blocks that retry until the saved request
+is explicitly discarded after checking.
+
+An unavailable or unreadable local draft store displays recovery controls.
+Resetting deletes the local draft and its conflicting copies after confirmation.
+It leaves the encounter authority and committed submissions unchanged.
+
 ## Verification
 
 Run the repository's `game.ps1 test` and the workspace package's `npm test` and
 `npm run build`. The workspace browser check exercises both the legacy and
 provider-backed flows, including lost responses, a blocked retry, waveform
 viewing, reload and evidence submission. Use `npm run test:workspace-browser`
-from `experiments/platform-shell-spike` after building. Set
+from `experiments/platform-shell-spike` after building. Run `npm run test:drafts-browser`
+for IndexedDB reload, cross-tab conflict, database replacement, stale review and
+submission retry checks. Set
 `WORKSPACE_TEST_NATIVE=1` and the documented native dependency paths to include
 Pulse and PME. The browser check uses an isolated temporary database.
 

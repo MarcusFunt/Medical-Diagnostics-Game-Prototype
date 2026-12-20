@@ -119,4 +119,5 @@ def public_manifest(manifest):
     if manifest["visibility"] != "released":
         raise ValueError("private waveform")
     return require_valid("PublicArtifact", {key: manifest[key] for key in
-                         ("artifact_id", "modality", "format", "shape", "channels", "sampling", "byte_length", "sha256")})
+                         ("artifact_id", "modality", "format", "shape", "channels", "sampling", "byte_length", "sha256",
+                          "acquired_at_ms", "released_at_ms")})

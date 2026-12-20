@@ -157,3 +157,12 @@ h2 { font-size: 1.2rem; }
 .work-wave-line { fill: none; stroke: #087c86; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .work-wave-table { border-collapse: collapse; }
 .work-wave-table th, .work-wave-table td { border-bottom: 1px solid #cbdce2; padding: .3rem .8rem; text-align: left; }
+
+.work-draft-state { margin: .75rem 0; color: var(--muted); }
+.work-conflicts, .work-conflict { margin-top: .6rem; padding: .8rem; border: 1px solid #c78b38; border-radius: .5rem; background: #fff3dc; color: #704300; }
+.work-review-details { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr); gap: .35rem .7rem; }
+.work-review-details dt { font-weight: 600; }
+.work-review-details dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.work-checksum { overflow-wrap: anywhere; }
+.work-evidence label { display: flex; align-items: center; gap: .5rem; }
+.work-field { display: grid; gap: .2rem; }

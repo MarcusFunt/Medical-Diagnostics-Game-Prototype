@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { createMonitorPanel } from "../../playable-slice/monitor.mjs";
 import { renderDebriefHtml } from "../../playable-slice/ui-model.mjs";
@@ -6,6 +6,10 @@ import { WorkspaceClient } from "./client.mjs";
 import type { Projection, Snapshot } from "./client.mjs";
 import { formatTime, investigations, previewPoints } from "./view-model.mjs";
 import { WaveformViewer } from "./waveform-viewer";
+import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
+import type { Draft, DraftSnapshot } from "./drafts.mjs";
+import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
+import type { SubmissionReview } from "./submission-review.mjs";
 
 type Section = "overview" | "investigations" | "reasoning";
 const sections: { id: Section; label: string }[] = [
@@ -23,8 +27,9 @@ const client = new WorkspaceClient({
   uuid: () => crypto.randomUUID(),
 });
 
-function Sidebar({ state, section, navigate, select }: {
+function Sidebar({ state, section, navigate, select, start }: {
   state: Snapshot; section: Section; navigate: (id: Section) => void; select: (id: string) => void;
+  start: (id: string, provider?: string) => void;
 }) {
   const enabled = client.canAct();
   return <aside className="work-sidebar">
@@ -36,11 +41,11 @@ function Sidebar({ state, section, navigate, select }: {
     </nav>
     <div className="work-side-group"><h2>Case library</h2>
       {state.catalog.map(id => <button key={id} disabled={!enabled}
-        onClick={() => { void client.start(id).then(ok => { if (ok) navigate("overview"); }); }}>
+        onClick={() => start(id)}>
         New play · {id}</button>)}
       {state.platformCatalog.length > 0 && state.catalog.includes("Fixture-A") &&
         <button disabled={!enabled} onClick={() => {
-          void client.start("Fixture-A", "waveform-1").then(ok => { if (ok) navigate("overview"); });
+          start("Fixture-A", "waveform-1");
         }}>New provider encounter · Fixture-A</button>}
     </div>
     <div className="work-side-group"><h2>Saved encounters</h2>
@@ -175,11 +180,80 @@ function PlatformInvestigations({ state }: { state: Snapshot }) {
   </>;
 }
 
-type Draft = { leading: string; alternative: string; reasoning: string };
-const emptyDraft = (): Draft => ({ leading: "", alternative: "", reasoning: "" });
-function Reasoning({ state, draft, setDraft, cited, setCited }: {
-  state: Snapshot; draft: Draft; setDraft: (draft: Draft) => void;
-  cited: string[]; setCited: (ids: string[]) => void;
+const draftStore = new IndexedDraftStore();
+const journal = {
+  getItem: (key: string) => window.sessionStorage.getItem(key),
+  setItem: (key: string, value: string) => window.sessionStorage.setItem(key, value),
+  removeItem: (key: string) => window.sessionStorage.removeItem(key),
+};
+const emptySnapshot: DraftSnapshot = { status: "loading", draft: emptyDraft(), revision: 0,
+  conflicts: [], submitted: false, error: "" };
+const noSubscribe = () => () => {};
+const noDraft = () => emptySnapshot;
+
+function submittedDraft(p: Projection): Draft | undefined {
+  const value = p.data.submission;
+  if (!value || typeof value !== "object") return undefined;
+  const submission = value as Record<string, unknown>, differential = submission.differential;
+  if (typeof submission.leading_diagnosis !== "string" || !Array.isArray(differential) ||
+      !differential.every(item => typeof item === "string")) return undefined;
+  const cited = submission.cited_artifact_ids;
+  return { leading: submission.leading_diagnosis,
+    alternative: differential.find(item => item !== submission.leading_diagnosis) || "",
+    reasoning: typeof submission.reasoning === "string" ? submission.reasoning : "",
+    cited: Array.isArray(cited) && cited.every(item => typeof item === "string") ? cited : [] };
+}
+
+function DraftRecovery({ session, view }: { session: DraftSession | null; view: DraftSnapshot }) {
+  if (!session) return null;
+  const reset = () => {
+    if (window.confirm("Delete all local drafts and conflicting copies for this encounter? This cannot be undone."))
+      void session.reset();
+  };
+  return <section className="work-draft-state" aria-label="Draft storage">
+    <p role="status" aria-live="polite">{
+      view.status === "loading" ? "Loading draft…" :
+      view.status === "saving" ? "Saving draft…" :
+      view.status === "conflict" ? "Draft conflict" :
+      view.status === "error" ? "Draft storage needs attention" :
+      view.status === "submitted" ? "Submitted draft saved" :
+      view.revision ? "Draft saved" : "Draft ready"
+    }</p>
+    {view.error && <p role="alert">{view.error}</p>}
+    {view.status === "error" && <div className="work-actions">
+      <button className="work-secondary" onClick={() => void session.retry()}>Retry draft storage</button>
+      <button className="work-secondary" onClick={reset}>Reset local drafts</button>
+    </div>}
+    {view.status === "error" && session.hasUnsavedChanges() && <details open>
+      <summary>Unsaved draft for recovery</summary>
+      <p>Copy these fields before leaving if storage cannot be restored.</p><DraftSummary draft={view.draft} />
+    </details>}
+    {view.status === "conflict" && <div className="work-conflicts">
+      <h2>Draft conflict</h2>
+      <p>Another tab saved a different draft. Both copies are retained until you choose.</p>
+      <details><summary>Current saved draft</summary><DraftSummary draft={view.draft} /></details>
+      {view.conflicts.map((conflict, index) => <div className="work-conflict" key={conflict.id}>
+        <h3>Conflicting draft {index + 1}</h3><DraftSummary draft={conflict.draft} />
+        <div className="work-actions">
+          {!view.submitted && <button className="work-secondary" onClick={() => void session.resolve(conflict.id, true)}>Keep conflicting draft</button>}
+          <button className="work-secondary" onClick={() => void session.resolve(conflict.id, false)}>Use saved draft</button>
+        </div>
+      </div>)}
+    </div>}
+  </section>;
+}
+function DraftSummary({ draft }: { draft: Draft }) {
+  return <dl className="work-review-details">
+    <dt>Leading diagnosis</dt><dd>{draft.leading || "None"}</dd>
+    <dt>Alternative diagnosis</dt><dd>{draft.alternative || "None"}</dd>
+    <dt>Reasoning</dt><dd>{draft.reasoning || "None"}</dd>
+    <dt>Cited waveforms</dt><dd>{draft.cited.length ? draft.cited.join(", ") : "None"}</dd>
+  </dl>;
+}
+
+function Reasoning({ state, view, session, startReview, error, busy }: {
+  state: Snapshot; view: DraftSnapshot; session: DraftSession | null;
+  startReview: () => void; error: string; busy: boolean;
 }) {
   const p = state.projection;
   if (!p) return null;
@@ -197,69 +271,128 @@ function Reasoning({ state, draft, setDraft, cited, setCited }: {
         dangerouslySetInnerHTML={{ __html: renderDebriefHtml(p.data, p.elapsed_ms) }} />
     </section>;
   }
-  const disabled = !client.canAct() || p.status !== "active" || p.data.continuation_status === "restore_blocked";
-  return <section className="work-card"><h2>Submit a diagnosis</h2>
+  const draft = view.draft;
+  const disabled = !session || !client.canAct() || busy || p.status !== "active" ||
+    p.data.continuation_status === "restore_blocked" || !["ready", "saving"].includes(view.status);
+  const edit = (value: Draft) => { session?.edit(value); };
+  const released = p.data.platform?.orders.filter(order => order.status === "released")
+    .flatMap(order => (order.artifact_ids || []).map(id => ({ id, order }))) || [];
+  const missing = draft.cited.filter(id => !released.some(item => item.id === id));
+  return <section className="work-card"><h2>Prepare a diagnosis</h2>
     <p className="work-muted">The current fixture uses fictional labels only.</p>
-    <form className="work-form" onSubmit={event => {
-      event.preventDefault();
-      void client.command("submit_diagnosis", { leading_diagnosis: draft.leading,
-        differential: draft.alternative && draft.alternative !== draft.leading ?
-          [draft.leading, draft.alternative] : [draft.leading], reasoning: draft.reasoning,
-        ...(p.data.platform ? { evidence_ids: cited } : {}) });
-    }}>
+    <form className="work-form" onSubmit={event => { event.preventDefault(); startReview(); }}>
       <fieldset disabled={disabled}>
         {p.data.platform && <fieldset className="work-evidence"><legend>Released waveform evidence</legend>
-          {p.data.platform.orders.flatMap(order => (order.artifact_ids || []).map((id, index) =>
-            <label key={id}><input type="checkbox" checked={cited.includes(id)} onChange={event =>
-              setCited(event.target.checked ? [...cited, id] : cited.filter(value => value !== id))} />
-              Cite {order.investigation_id}{index ? ` (${index + 1})` : ""} · {order.order_id.slice(-8)}
-            </label>))}
-          {!p.data.platform.artifacts.length && <p>No waveform has been released.</p>}
+          {released.map(({ id, order }, index) =>
+            <label key={id}><input type="checkbox" checked={draft.cited.includes(id)} onChange={event =>
+              edit({ ...draft, cited: event.target.checked ? [...draft.cited, id] : draft.cited.filter(value => value !== id) })} />
+              Cite {order.investigation_id} {index ? "(" + (index + 1) + ") " : ""}· {order.order_id.slice(-8)}
+            </label>)}
+          {!released.length && <p>No waveform has been released.</p>}
+          {missing.map(id => <label key={id}><input type="checkbox" checked onChange={() =>
+            edit({ ...draft, cited: draft.cited.filter(value => value !== id) })} />Remove unavailable evidence {id}</label>)}
         </fieldset>}
         <label>Leading diagnosis<select required value={draft.leading}
-          onChange={event => setDraft({ ...draft, leading: event.target.value })}>
+          onChange={event => edit({ ...draft, leading: event.target.value })}>
           <option value="">Select a label</option><option>DX-A</option><option>DX-B</option>
         </select></label>
         <label>Alternative diagnosis<select value={draft.alternative}
-          onChange={event => setDraft({ ...draft, alternative: event.target.value })}>
+          onChange={event => edit({ ...draft, alternative: event.target.value })}>
           <option value="">None</option><option>DX-A</option><option>DX-B</option>
         </select></label>
-        <label>Reasoning<textarea rows={4} maxLength={1200} value={draft.reasoning}
-          onChange={event => setDraft({ ...draft, reasoning: event.target.value })} /></label>
-        <button type="submit">Submit diagnosis</button>
+        <div className="work-field"><label htmlFor="draft-reasoning">Reasoning</label>
+          <textarea id="draft-reasoning" rows={4} maxLength={1200} value={draft.reasoning}
+            onChange={event => edit({ ...draft, reasoning: event.target.value })} /></div>
+        {error && <p role="alert">{error}</p>}
+        <button type="submit">Review submission</button>
       </fieldset>
     </form>
+  </section>;
+}
+
+function ReviewScreen({ review, current, busy, error, back, again, confirm }: {
+  review: SubmissionReview; current: boolean; busy: boolean; error: string;
+  back: () => void; again: () => void; confirm: () => void;
+}) {
+  return <section className="work-card"><h2>Review submission</h2>
+    <p className="work-muted">Encounter revision {review.binding.revision} · {formatTime(review.elapsedMs)}</p>
+    <DraftSummary draft={review.draft} />
+    <h3>Evidence to cite</h3>
+    {review.evidence.length ? <ul className="work-list">{review.evidence.map(item =>
+      <li key={item.id}><div><strong>{item.label}</strong><small>{item.id}</small>
+        <small>Acquired {item.acquiredAt === null ? "unknown" : formatTime(item.acquiredAt)} · Released {item.releasedAt === null ? "unknown" : formatTime(item.releasedAt)}</small>
+        {item.checksum && <small className="work-checksum">SHA-256 {item.checksum}</small>}</div></li>)}</ul> : <p>No waveform selected.</p>}
+    {!!review.automaticEvidence.length && <><h3>Released fixture results</h3>
+      <p>These results are included automatically by the authority.</p>
+      <ul>{review.automaticEvidence.map(item => <li key={item.id}>{item.id}</li>)}</ul></>}
+    <h3>Outstanding investigations</h3>
+    {review.outstanding.length ? <><p>Submission closes these investigations.</p>
+      <ul>{review.outstanding.map(item => <li key={item.id}>{item.label} · {item.status}</li>)}</ul></> : <p>None.</p>}
+    {!current && <p role="alert">The encounter or draft changed. Review the current submission again.</p>}
+    {error && <p role="alert">{error}</p>}
+    <div className="work-actions">
+      <button className="work-secondary" disabled={busy} onClick={back}>Back to reasoning</button>
+      {!current ? <button disabled={busy} onClick={again}>Review again</button> :
+        <button disabled={busy} onClick={confirm}>Confirm submission</button>}
+    </div>
   </section>;
 }
 
 function App() {
   const state = useSyncExternalStore(client.subscribe, client.getSnapshot);
   const [section, setSection] = useState<Section>("overview");
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [cited, updateCited] = useState<string[]>([]);
+  const [review, setReview] = useState<SubmissionReview | null>(null);
+  const [reviewError, setReviewError] = useState("");
+  const [reviewBusy, setReviewBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const restoredReview = useRef(false);
   const play = state.projection?.target_id || "";
-  const evidenceKey = play && state.databaseId ? `medical-game.evidence-draft.v1:${state.databaseId}:${play}` : "";
+  const session = useMemo(() => play && state.databaseId ? new DraftSession({
+    store: draftStore, key: draftKey(state.databaseId, play), journal,
+    writer: crypto.randomUUID(), uuid: () => crypto.randomUUID(),
+  }) : null, [play, state.databaseId]);
+  const view = useSyncExternalStore(session?.subscribe || noSubscribe, session?.getSnapshot || noDraft);
   useEffect(() => { void client.initialize(new URL(location.href).searchParams.get("play") || ""); }, []);
-  useEffect(() => { setDraft(emptyDraft()); }, [play]);
   useEffect(() => {
-    let ids: string[] = [];
-    try {
-      const saved = evidenceKey ? JSON.parse(sessionStorage.getItem(evidenceKey) || "[]") : [];
-      if (Array.isArray(saved) && saved.every(id => typeof id === "string")) ids = saved;
-    } catch { /* Draft storage is optional. */ }
-    updateCited(ids);
-  }, [evidenceKey]);
+    if (!session) return;
+    void session.open();
+    return () => session.dispose();
+  }, [session]);
   useEffect(() => {
-    if (evidenceKey && state.projection?.status === "encounter_complete") {
-      try { sessionStorage.removeItem(evidenceKey); } catch { /* Draft storage is optional. */ }
-      updateCited([]);
+    if (!session || view.status !== "error" || !session.hasUnsavedChanges()) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [session, view.status]);
+  useEffect(() => {
+    setReview(null); setReviewError("");
+  }, [play, state.databaseId]);
+  useEffect(() => {
+    if (restoredReview.current || state.phase !== "ready" ||
+        (session && ["loading", "saving"].includes(view.status))) return;
+    restoredReview.current = true;
+    if (!session || !state.projection || state.pending || state.issue) { forgetReview(journal); return; }
+    const recovered = recoverReview(journal, state.databaseId, state.projection, view.draft);
+    if (recovered.review && view.status === "ready") {
+      setReview(recovered.review); setSection("reasoning");
+    } else if (recovered.stale || recovered.review) {
+      forgetReview(journal); setSection("reasoning");
+      setReviewError("The saved review changed. Review the current submission again.");
     }
-  }, [evidenceKey, state.projection?.status]);
-  function setCited(ids: string[]) {
-    updateCited(ids);
-    if (evidenceKey) try { sessionStorage.setItem(evidenceKey, JSON.stringify(ids)); } catch { /* Draft storage is optional. */ }
-  }
+  }, [session, view, state]);
+  useEffect(() => {
+    if (session && state.projection?.status === "encounter_complete" && !state.pending && !state.issue) {
+      void session.seal(submittedDraft(state.projection));
+      forgetReview(journal);
+      setReview(null);
+    }
+  }, [session, state.projection, state.pending, state.issue]);
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible" && client.canAct()) void client.refresh(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, []);
   useEffect(() => {
     if (state.phase !== "ready") return;
     const url = new URL(location.href);
@@ -267,15 +400,53 @@ function App() {
     history.replaceState(history.state, "", url);
   }, [play, state.phase]);
   function navigate(id: Section) {
-    setSection(id);
+    forgetReview(journal); setSection(id); setReview(null); setReviewError("");
     requestAnimationFrame(() => heading.current?.focus());
   }
-  function select(id: string) {
-    void client.select(id).then(ok => { if (ok) navigate("overview"); });
+  async function leaveDraft() {
+    if (!session?.hasUnsavedChanges()) return true;
+    await session.flush();
+    return !session.hasUnsavedChanges() || window.confirm(
+      "The draft could not be saved. Copy its fields before leaving. Leave this encounter anyway?");
+  }
+  async function select(id: string) {
+    if (await leaveDraft() && await client.select(id)) navigate("overview");
+  }
+  async function start(id: string, provider?: string) {
+    if (await leaveDraft() && await client.start(id, provider)) navigate("overview");
+  }
+  async function startReview() {
+    if (!session || reviewBusy) return;
+    setReviewBusy(true); setReviewError("");
+    try {
+      if (!await client.refresh() || !await session.flush()) throw Error("Save the draft and reconnect before reviewing.");
+      const latest = client.getSnapshot();
+      if (latest.databaseId !== state.databaseId || latest.projection?.target_id !== play)
+        throw Error("The encounter changed. Open the current draft again.");
+      const next = makeReview(latest.databaseId, latest.projection!, session.getSnapshot().draft);
+      rememberReview(journal, next);
+      setReview(next);
+    } catch (error) { setReviewError(error instanceof Error ? error.message : "The review could not be prepared."); }
+    finally { setReviewBusy(false); }
+  }
+  async function confirmReview() {
+    if (!review || !session || reviewBusy) return;
+    setReviewBusy(true); setReviewError("");
+    try {
+      if (!await client.refresh() || !await session.flush()) throw Error("Save the draft and reconnect before submitting.");
+      const latest = client.getSnapshot();
+      if (!reviewIsCurrent(review, latest.databaseId, latest.projection, session.getSnapshot().draft)) {
+        setReviewError("Nothing was submitted. Review the updated encounter."); return;
+      }
+      const ok = await client.command("submit_diagnosis", review.payload, review.binding);
+      if (ok) { forgetReview(journal); setReview(null); }
+      else if (!client.getSnapshot().pending) setReviewError("Submission was not confirmed. Review the current encounter.");
+    } catch (error) { setReviewError(error instanceof Error ? error.message : "Submission could not be checked."); }
+    finally { setReviewBusy(false); }
   }
   const title = sections.find(s => s.id === section)!.label;
   return <div className="work-shell">
-    <Sidebar state={state} section={section} navigate={navigate} select={select} />
+    <Sidebar state={state} section={section} navigate={navigate} select={id => void select(id)} start={(id, provider) => void start(id, provider)} />
     <main id="main-content" tabIndex={-1} className="work-main">
       <div className="work-topline"><span>Local clinical workspace</span><span className="work-badge">Engineering fixture</span></div>
       <header className="work-heading"><div><p className="work-eyebrow">Clinical workspace</p>
@@ -299,7 +470,13 @@ function App() {
       </section>}
       {section === "overview" && <Overview projection={state.projection} navigate={navigate} />}
       {section === "investigations" && <Investigations state={state} />}
-      {section === "reasoning" && <Reasoning state={state} draft={draft} setDraft={setDraft} cited={cited} setCited={setCited} />}
+      {session && <DraftRecovery session={session} view={view} />}
+      {section === "reasoning" && (review && state.projection?.status === "active" ?
+        <ReviewScreen review={review} current={view.status === "ready" && reviewIsCurrent(review, state.databaseId, state.projection, view.draft)}
+          busy={reviewBusy || state.busy || state.pending || !!state.issue} error={reviewError}
+          back={() => { forgetReview(journal); setReview(null); setReviewError(""); }} again={() => void startReview()} confirm={() => void confirmReview()} /> :
+        <Reasoning state={state} view={view} session={session} busy={reviewBusy}
+          error={reviewError} startReview={() => void startReview()} />)}
       <footer className="work-footer"><a href="./workspace-third-party-notices.txt">Third-party notices</a></footer>
     </main>
   </div>;

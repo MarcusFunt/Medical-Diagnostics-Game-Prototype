@@ -1217,6 +1217,16 @@
         "sampling": {
           "$ref": "#/$defs/Sampling"
         },
+        "acquired_at_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "released_at_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
         "channels": {
           "type": "array",
           "items": {

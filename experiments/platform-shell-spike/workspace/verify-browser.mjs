@@ -101,7 +101,8 @@ try {
   await page.getByRole("region", { name: "Released result" }).waitFor();
   await page.getByRole("button", { name: "Reasoning", exact: true }).click();
   await page.getByLabel("Leading diagnosis").selectOption("DX-A");
-  await page.getByRole("button", { name: "Submit diagnosis" }).click();
+  await page.getByRole("button", { name: "Review submission" }).click();
+  await page.getByRole("button", { name: "Confirm submission" }).click();
   await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
   await page.getByRole("button", { name: "Skip review" }).click();
   await page.getByText("Post-case review:", { exact: false }).waitFor();
@@ -141,7 +142,8 @@ try {
   await page.getByRole("button", { name: "Reasoning", exact: true }).click();
   await page.getByRole("checkbox", { name: /Cite engineering_waveform/ }).check();
   await page.getByLabel("Leading diagnosis").selectOption("DX-A");
-  await page.getByRole("button", { name: "Submit diagnosis" }).click();
+  await page.getByRole("button", { name: "Review submission" }).click();
+  await page.getByRole("button", { name: "Confirm submission" }).click();
   await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
   await page.getByText("Released waveform · engineering_waveform", { exact: true }).waitFor();
   await page.reload();

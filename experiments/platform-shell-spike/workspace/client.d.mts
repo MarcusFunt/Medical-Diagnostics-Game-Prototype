@@ -1,5 +1,8 @@
 import type { DecodedWaveform } from "./waveform.mjs";
-export interface PlatformArtifact { artifact_id: string; modality: string; format: string }
+export interface PlatformArtifact {
+  artifact_id: string; modality: string; format: string;
+  acquired_at_ms?: number; released_at_ms?: number; sha256?: string;
+}
 export interface PlatformOrder {
   order_id: string; investigation_id: string; status: string; ordered_at_ms: number;
   artifact_ids?: string[]; observation_ids?: string[];
@@ -45,6 +48,7 @@ export interface Snapshot {
   issue: string | null;
   message: string;
 }
+export interface ReviewBinding { databaseId: string; playthroughId: string; revision: number }
 export class WorkspaceClient {
   constructor(options: { fetcher: typeof fetch; storage: Pick<Storage, "getItem" | "setItem" | "removeItem">; uuid: () => string });
   getSnapshot: () => Snapshot;
@@ -53,7 +57,8 @@ export class WorkspaceClient {
   canAct(): boolean;
   select(play: string): Promise<boolean>;
   start(caseId: string, providerConfiguration?: string): Promise<boolean>;
-  command(kind: string, payload: Record<string, unknown>): Promise<boolean>;
+  refresh(): Promise<boolean>;
+  command(kind: string, payload: Record<string, unknown>, reviewed?: ReviewBinding): Promise<boolean>;
   inspect(item: string): Promise<boolean>;
   inspectWaveform(artifactId: string): Promise<boolean>;
   closeArtifact(): void;

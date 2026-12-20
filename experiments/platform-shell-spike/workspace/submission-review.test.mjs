@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
+
+const db = "a".repeat(32);
+const draft = { leading: "DX-A", alternative: "DX-B", reasoning: "Compare the signals.", cited: ["wave-1"] };
+const projection = () => ({ target_id: "play-1", revision: 4, elapsed_ms: 9000, status: "active",
+  data: { platform: {
+    orders: [{ order_id: "order-1", investigation_id: "engineering_waveform", status: "released", artifact_ids: ["wave-1"] },
+      { order_id: "order-2", investigation_id: "other", status: "processing" }],
+    artifacts: [{ artifact_id: "wave-1", modality: "waveform", acquired_at_ms: 1000, released_at_ms: 3000, sha256: "f".repeat(64) }],
+    observations: [],
+  } } });
+
+test("review freezes the exact payload, evidence provenance and pending closeout", () => {
+  const p = projection(), d = structuredClone(draft);
+  const review = makeReview(db, p, d);
+  d.reasoning = "Changed"; d.cited.length = 0; p.revision++;
+  assert.deepEqual(review.payload, { leading_diagnosis: "DX-A", differential: ["DX-A", "DX-B"],
+    reasoning: "Compare the signals.", evidence_ids: ["wave-1"] });
+  assert.equal(review.binding.revision, 4);
+  assert.deepEqual(review.evidence[0], { id: "wave-1", label: "engineering_waveform",
+    acquiredAt: 1000, releasedAt: 3000, checksum: "f".repeat(64) });
+  assert.deepEqual(review.outstanding, [{ id: "order-2", label: "other", status: "processing" }]);
+  assert.equal(reviewIsCurrent(review, db, p, draft), false);
+});
+
+test("review rejects stale or unreleased evidence and duplicate diagnoses", () => {
+  assert.throws(() => makeReview(db, projection(), { ...draft, cited: ["unknown"] }), /evidence/i);
+  assert.throws(() => makeReview(db, projection(), { ...draft, alternative: "DX-A" }), /diagnos/i);
+  const review = makeReview(db, projection(), draft);
+  assert.equal(reviewIsCurrent(review, "b".repeat(32), projection(), draft), false);
+  assert.equal(reviewIsCurrent(review, db, projection(), { ...draft, reasoning: "Changed" }), false);
+  assert.equal(reviewIsCurrent(review, db, projection(), draft), true);
+});
+
+test("review intent is restored only for the same authority revision and draft", () => {
+  const values = new Map(), storage = { getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const p = projection(), review = makeReview(db, p, draft);
+  rememberReview(storage, review);
+  assert.deepEqual(recoverReview(storage, db, p, draft).review, review);
+  p.revision++;
+  assert.deepEqual(recoverReview(storage, db, p, draft), { review: null, stale: true });
+  assert.deepEqual(recoverReview(storage, db, p, draft), { review: null, stale: false });
+  rememberReview(storage, review);
+  assert.equal(recoverReview(storage, db, projection(), { ...draft, reasoning: "Changed" }).stale, true);
+  rememberReview(storage, review); forgetReview(storage);
+  assert.equal(values.size, 0);
+});

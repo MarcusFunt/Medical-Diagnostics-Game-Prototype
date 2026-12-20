@@ -28,6 +28,8 @@ class WaveformStoreTests(unittest.TestCase):
         self.manifest.update(visibility="released", released_at_ms=2000)
         public = public_manifest(self.manifest)
         self.assertEqual(decode_waveform(public, self.data), [(3, 0), (-5, 1)])
+        self.assertEqual(public["acquired_at_ms"], 1000)
+        self.assertEqual(public["released_at_ms"], 2000)
         self.assertNotIn("provenance_id", public)
         self.assertNotIn("acquisition_id", public)
 
