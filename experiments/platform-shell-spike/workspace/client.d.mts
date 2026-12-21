@@ -99,6 +99,7 @@ export class WorkspaceClient {
   refresh(): Promise<boolean>;
   command(kind: string, payload: Record<string, unknown>, reviewed?: ReviewBinding): Promise<boolean>;
   inspect(item: string): Promise<boolean>;
+  monitorPreview(projection: Projection): Promise<DecodedWaveform>;
   inspectWaveform(artifactId: string): Promise<boolean>;
   inspectVolume(artifactId: string): Promise<boolean>;
   inspectCine(artifactId: string): Promise<boolean>;

@@ -1,0 +1,395 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "schema_version": 1,
+      "profile_id": "engineering-reference",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 35,
+        "sex": "unspecified"
+      },
+      "initial_parameters": [
+        {
+          "code": "fixture-gain",
+          "unit": "1",
+          "value": 1
+        }
+      ],
+      "context": "Independent recorded ECG references for engineering review",
+      "provenance_id": "prov-engineering-reference",
+      "allowed_capabilities": [
+        "engineering-reference"
+      ]
+    }
+  ],
+  "providers": [
+    {
+      "schema_version": 1,
+      "provider_id": "engineering-reference",
+      "provider_version": "1",
+      "pin": "ptb-xl-1",
+      "domain": "waveform",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "fixture-gain",
+          "unit": "1",
+          "min": 1,
+          "max": 1,
+          "mutable": false
+        }
+      ],
+      "outputs": [
+        {
+          "code": "volume-intensity",
+          "unit": "1"
+        },
+        {
+          "code": "lead-i",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-ii",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-iii",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-avr",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-avl",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-avf",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v1",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v2",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v3",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v4",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v5",
+          "unit": "mV"
+        },
+        {
+          "code": "lead-v6",
+          "unit": "mV"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 100000
+      },
+      "validation_scope": "Pinned recorded ECGs and internal image fixture only; no simulated patient mapping"
+    }
+  ],
+  "investigations": [
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_image_stack",
+      "version": "1",
+      "label": "Synthetic image stack",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-reference",
+          "code": "volume-intensity",
+          "unit": "1"
+        }
+      ],
+      "collection_delay_ms": 1000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "ptb_xl_00001_lr",
+      "version": "1",
+      "label": "PTB-XL record 00001_lr, 12-lead ECG",
+      "specimen": "",
+      "method": "Recorded PTB-XL 1.0.3, 100 Hz",
+      "requirements": [
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-i",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-ii",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-iii",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-avr",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-avl",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-avf",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v1",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v2",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v3",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v4",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v5",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v6",
+          "unit": "mV"
+        }
+      ],
+      "collection_delay_ms": 10000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "ptb_xl_00002_lr",
+      "version": "1",
+      "label": "PTB-XL record 00002_lr, 12-lead ECG",
+      "specimen": "",
+      "method": "Recorded PTB-XL 1.0.3, 100 Hz",
+      "requirements": [
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-i",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-ii",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-iii",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-avr",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-avl",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-avf",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v1",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v2",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v3",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v4",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v5",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v6",
+          "unit": "mV"
+        }
+      ],
+      "collection_delay_ms": 10000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    }
+  ],
+  "configurations": [
+    {
+      "schema_version": 1,
+      "configuration_id": "ptb-xl-1",
+      "profile_id": "engineering-reference",
+      "profile_version": "1",
+      "providers": [
+        {
+          "provider_id": "engineering-reference",
+          "provider_version": "1"
+        }
+      ],
+      "owners": [
+        {
+          "provider_id": "engineering-reference",
+          "code": "volume-intensity",
+          "unit": "1"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-i",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-ii",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-iii",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-avr",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-avl",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-avf",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v1",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v2",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v3",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v4",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v5",
+          "unit": "mV"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "lead-v6",
+          "unit": "mV"
+        }
+      ]
+    }
+  ],
+  "provenance": [
+    {
+      "schema_version": 1,
+      "provenance_id": "prov-engineering-reference",
+      "source_kind": "procedural",
+      "model_id": "engineering-reference",
+      "model_version": "1",
+      "input_ids": [],
+      "seed": null,
+      "source_reference": "Internal fictional image stack",
+      "transforms": [
+        "Procedural frames and time series encoded in declared units"
+      ],
+      "rights": "internal_derived",
+      "validation_status": "engineering_verified"
+    },
+    {
+      "schema_version": 1,
+      "provenance_id": "prov-ptb-xl-1-0-3",
+      "source_kind": "recorded",
+      "model_id": "ptb-xl",
+      "model_version": "1.0.3",
+      "input_ids": [],
+      "seed": null,
+      "source_reference": "Wagner et al., PTB-XL 1.0.3, https://doi.org/10.13026/kfzx-aw45",
+      "transforms": [
+        "WFDB format 16, 100 Hz, 12 leads, digital samples converted to mV using header gain and baseline"
+      ],
+      "rights": "licensed",
+      "validation_status": "engineering_verified"
+    }
+  ]
+}

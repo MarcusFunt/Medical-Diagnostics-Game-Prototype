@@ -170,3 +170,7 @@ Cite released artifacts in submission review.
 
 The outputs are engineering fixtures without clinical validation. See
 [ADR 006](../../../docs/platform/ADR-006-extended-investigations.md) for boundaries.
+
+## Synchronized physiology and recorded ECGs
+
+See [Pulse cardiovascular signals and PTB-XL references](../../../docs/platform/PULSE-CARDIO-PTBXL-REFERENCE.md) for the shared native clock, the independent recorded ECG importer, and verification instructions.

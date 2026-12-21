@@ -34,6 +34,7 @@ class ProviderRuntimeError(RuntimeError):
 
 MAX_CLINICAL_TIME_MS = 2**31 - 1
 MAX_SAME_TIME_EVENTS = 1000
+_UNPREPARED = object()
 SCHEMA_VERSION = 1
 DISPLAY_PREVIEW_LEADS = ("I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6")
 FIXTURE_VERSIONS = {
@@ -178,7 +179,7 @@ class SQLiteAuthority:
         receipt = self._execute(actor, command)
         return public_receipt(receipt) if self.player_safe and getattr(actor, "role", None) == "learner" else receipt
 
-    def _execute(self, actor: Actor, command: Command) -> Receipt:
+    def _execute(self, actor: Actor, command: Command, dialogue_response=_UNPREPARED) -> Receipt:
         """Authorize, deduplicate, revise and commit a single command atomically."""
         target_id = command.target_id if isinstance(command, Command) and isinstance(command.target_id, str) else ""
         if not _valid_command_envelope(actor, command):
@@ -238,6 +239,27 @@ class SQLiteAuthority:
                     connection.rollback()
                     return Receipt("revision_conflict", command.target_id, current_revision)
 
+            # Model inference may take seconds. Release the write lock before
+            # calling it, then recheck authorization, receipts and revision in
+            # a fresh transaction before accepting the response.
+            if (command.kind == "ask_patient" and dialogue_response is _UNPREPARED
+                    and play is not None and play["status"] == "active"):
+                question = command.payload.get("question")
+                if not isinstance(question, str) or not question.strip():
+                    connection.rollback()
+                    return Receipt("invalid_command", command.target_id, play["revision"])
+                facts = list(state["cases"][play["case_id"]].get("dialogue_facts", []))
+                context = {"question": question, "facts": facts, "role": "patient",
+                           **({"patient_context": patient_context(play, facts)} if "physiology" in play else {})}
+                connection.rollback()
+                connection.close()
+                connection = None
+                try:
+                    response = self.luna.complete("dialogue", context)
+                except Exception:
+                    response = {"status": "error"}
+                return self._execute(actor, command, response)
+
             # Only after authorization, idempotency and revision validation.
             if play is not None and "physiology" in play and play["status"] == "active":
                 blob = self._checkpoint(connection, play)
@@ -255,7 +277,7 @@ class SQLiteAuthority:
                     raise PhysiologyError("restore_blocked") from exc
                 play["_provider_pending"] = {}
                 play["_provider_connection"] = connection
-            receipt, changed = self._dispatch(state, actor, command)
+            receipt, changed = self._dispatch(state, actor, command, dialogue_response)
             if changed and command.kind == "start_playthrough":
                 started = state["plays"][receipt.data["playthrough_id"]]
                 condition_id = command.payload.get("pulse_condition")
@@ -412,7 +434,7 @@ class SQLiteAuthority:
         return actor.role == "learner" and actor.actor_id == play["owner_id"]
 
     def _dispatch(
-        self, state: dict[str, Any], actor: Actor, command: Command
+        self, state: dict[str, Any], actor: Actor, command: Command, dialogue_response=_UNPREPARED
     ) -> tuple[Receipt, bool]:
         if command.kind == "generate_case":
             return self._generate_case(state, command)
@@ -453,7 +475,7 @@ class SQLiteAuthority:
         if command.kind == "request_interpretation":
             return self._request_interpretation(play, command)
         if command.kind == "ask_patient":
-            return self._ask_patient(play, state["cases"][play["case_id"]], command)
+            return self._ask_patient(play, state["cases"][play["case_id"]], command, dialogue_response)
         if command.kind == "review_case":
             return self._review_case(play, command)
         if command.kind == "skip_review":
@@ -1814,16 +1836,14 @@ class SQLiteAuthority:
         play: dict[str, Any],
         case: Mapping[str, Any],
         command: Command,
+        response,
     ) -> tuple[Receipt, bool]:
         question = command.payload.get("question")
         if not isinstance(question, str) or not question.strip():
             return Receipt("invalid_command", command.target_id, play["revision"]), False
         allowed_facts = list(case.get("dialogue_facts", []))
-        response = self.luna.complete(
-            "dialogue",
-            {"question": question, "facts": allowed_facts, "role": "patient",
-             **({"patient_context": patient_context(play, allowed_facts)} if "physiology" in play else {})},
-        )
+        if not isinstance(response, Mapping):
+            response = {"status": "error"}
         if response.get("status") != "success":
             return Receipt("dialogue_blocked", command.target_id, play["revision"], {"cause": response.get("status", "error")}), False
         text = response.get("text")
@@ -2219,6 +2239,44 @@ class SQLiteAuthority:
                 raise PermissionError(status)
             return self._platform_dispatch(play).projection(play["platform"], playthrough_id,
                 play["revision"], play["elapsed_ms"], play["status"])
+
+    def read_monitor_preview(self, actor, playthrough_id, revision):
+        """Read a four-second native fork. This preview is never submission evidence."""
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
+            play = self._load_state(connection)["plays"].get(playthrough_id)
+            if play is None:
+                return ArtifactAccess("not_found")
+            if actor.role != "learner" or actor.actor_id != play["owner_id"]:
+                return ArtifactAccess("forbidden")
+            if type(revision) is not int or revision != play["revision"]:
+                return ArtifactAccess("revision_conflict")
+            if play["status"] != "active" or "physiology" not in play:
+                return ArtifactAccess("unavailable")
+            if not self._continuation_available(play, connection, playthrough_id):
+                return ArtifactAccess("restore_blocked")
+            blob = self._checkpoint(connection, play)
+            if blob is None or self.physiology is None or not self.physiology.verify_available():
+                return ArtifactAccess("restore_blocked")
+            meta = play["physiology"]
+            source_ms, values, checksum = meta["source_time_ms"], list(meta["values"]), meta["state_sha256"]
+        from pulse_cardio import read_trace, CHANNELS
+        try:
+            rows = read_trace(self.physiology, blob, source_ms, values, source_ms + pulse_traces.DURATION_MS, None)
+            request = {"encounter_id": playthrough_id, "source_revision": revision,
+                       "acquisition_id": "preview-" + _sha256([playthrough_id, revision, checksum]),
+                       "source_time_ms": source_ms + pulse_traces.DURATION_MS}
+            manifest, data = __import__("waveform_store").encode_waveform(
+                rows, CHANNELS, request=request, modality="ecg",
+                sampling={"sample_rate_hz": 50, "start_ms": source_ms, "duration_ms": pulse_traces.DURATION_MS},
+                provenance_id="prov-pulse-cardio-synchronized-v1")
+            # A preview has no release time and is never stored or offered as evidence.
+            public = {key: manifest[key] for key in ("artifact_id", "modality", "format", "shape", "channels",
+                       "sampling", "byte_length", "sha256", "acquired_at_ms")}
+            require_valid("PublicArtifact", public)
+            return ArtifactAccess("available", {"manifest": public, "data": data})
+        except (PhysiologyError, pulse_traces.PulseSignalUnavailable, ValueError):
+            return ArtifactAccess("unavailable")
 
     def read_waveform(self, actor, playthrough_id, artifact_id):
         with closing(self._connect()) as connection:

@@ -6,6 +6,7 @@ import re
 from contracts.platform_v1 import canonical_sha256, require_valid
 from pulse_adapter import PhysiologyError, STEP_MS, MAX_BYTES, finite_values
 from waveform_store import encode_waveform, get as get_waveform, public_manifest, validate_waveform_manifest
+from pulse_cardio import TRACE_ID as CARDIO_TRACE, CHANNELS as CARDIO_CHANNELS
 
 DURATION_MS = 4000
 VERSION = "pulse-traces/1"
@@ -14,6 +15,7 @@ DOPPLER_TRACE = "pulse-doppler-velocity-v1"
 # 1 mL = 1 cm³, so dividing by cm² yields the mean speed in cm/s.
 DOPPLER_AREA_CM2 = 3.0
 SPECS = {
+    CARDIO_TRACE: {"label": "Pulse synchronized cardiovascular recording", "channels": CARDIO_CHANNELS},
     "pulse-arterial-pressure-v1": {"label": "Pulse arterial pressure waveform", "code": "arterial-pressure",
                                   "channel": "Arterial pressure", "unit": "mm[Hg]"},
     "pulse-capnography-v1": {"label": "Pulse capnography waveform", "code": "tracheal-co2",
@@ -21,6 +23,11 @@ SPECS = {
     DOPPLER_TRACE: {"label": "Pulse Doppler velocity estimate", "code": "left-heart-outflow-velocity-estimate",
                     "channel": "Left-heart outflow velocity estimate", "unit": "cm/s"},
 }
+
+
+def channels_for(spec):
+    return spec.get("channels") or [{"code": spec["code"], "label": spec["channel"], "unit": spec["unit"],
+                                    "scale": 1, "offset": 0}]
 
 
 def trace_value(trace_id, raw):
@@ -107,11 +114,10 @@ def validate(connection, play):
             if (m["encounter_id"] != play["playthrough_id"] or m["acquisition_id"] != acquisition_id(play["playthrough_id"], order_id)
                     or m["source_revision"] != o["source_revision"] or type(o["source_revision"]) is not int
                     or not 0 <= o["source_revision"] <= play["revision"]
-                    or m["acquired_at_ms"] != source_ms or m["shape"] != [DURATION_MS // STEP_MS, 1]
+                    or m["acquired_at_ms"] != source_ms or m["shape"] != [DURATION_MS // STEP_MS, len(channels_for(spec))]
                     or m["sampling"] != {"sample_rate_hz": 1000 // STEP_MS, "start_ms": o["origin_source_ms"],
                                          "duration_ms": DURATION_MS}
-                    or m["channels"] != [{"code": spec["code"], "label": spec["channel"], "unit": spec["unit"],
-                                          "scale": 1, "offset": 0}]
+                    or m["channels"] != channels_for(spec)
                     or m["provenance_id"] != "prov-" + o["trace_id"]):
                 raise ValueError("invalid Pulse trace artifact")
             get_waveform(connection, m)
@@ -151,8 +157,7 @@ def capture(connection, runtime, play, order_id, order, end_ms, end_vitals):
     spec = SPECS[order["trace_id"]]
     request = {"encounter_id": play["playthrough_id"], "acquisition_id": acquisition_id(play["playthrough_id"], order_id),
                "source_revision": play["revision"] + 1, "source_time_ms": end_ms}
-    manifest, data = encode_waveform(rows, [{"code": spec["code"], "label": spec["channel"], "unit": spec["unit"],
-                                           "scale": 1, "offset": 0}], request=request,
+    manifest, data = encode_waveform(rows, channels_for(spec), request=request,
         sampling={"sample_rate_hz": 1000 // STEP_MS, "start_ms": order["origin_source_ms"], "duration_ms": DURATION_MS},
         provenance_id="prov-" + order["trace_id"])
     from waveform_store import put as put_waveform

@@ -369,9 +369,15 @@ async function handle(req,res) {
     if (u.pathname==="/api/start") return reply(res,200,await queuedPython({op:"start",case_id:body.case_id,
       command_id:body.command_id,database_id:body.database_id,provider_configuration:body.provider_configuration,
       pulse_condition:body.pulse_condition}));
-    if (u.pathname==="/api/action") return reply(res,200,await queuedPython({
-      op:"command",playthrough_id:body.playthrough_id,kind:body.kind,payload:body.payload,
-      command_id:body.command_id,expected_revision:body.expected_revision,database_id:body.database_id}));
+    if (u.pathname==="/api/action") {
+      const command={op:"command",playthrough_id:body.playthrough_id,kind:body.kind,payload:body.payload,
+        command_id:body.command_id,expected_revision:body.expected_revision,database_id:body.database_id};
+      // Interview inference runs outside the SQLite write transaction. Let
+      // other requests reach the authority while it is in flight.
+      return reply(res,200,await (body.kind==="ask_patient" ? python(command) : queuedPython(command)));
+    }
+    if (u.pathname==="/api/monitor-preview")
+      return reply(res,200,await python({op:"monitor_preview",playthrough_id:body.playthrough_id,revision:body.revision}));
     if (u.pathname==="/api/waveform")
       return reply(res,200,await queuedPython({op:"waveform",playthrough_id:body.playthrough_id,artifact_id:body.artifact_id}));
     if (u.pathname==="/api/volume")

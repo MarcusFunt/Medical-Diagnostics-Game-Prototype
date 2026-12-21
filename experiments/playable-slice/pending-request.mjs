@@ -20,7 +20,7 @@ export function parsePending(raw){
     const extra=legacy?[]:["database_id"];
     const config=Object.hasOwn(b,"provider_configuration");
     const condition=Object.hasOwn(b,"pulse_condition");
-    if(r.path==="/api/start"&&(!config||(!legacy&&!condition&&["waveform-1","waveform-adapters-1","investigations-1","investigations-2","reference-data-1"].includes(b.provider_configuration)))&&
+    if(r.path==="/api/start"&&(!config||(!legacy&&!condition&&["waveform-1","waveform-adapters-1","investigations-1","investigations-2","reference-data-1","ptb-xl-1"].includes(b.provider_configuration)))&&
        (!condition||(!legacy&&b.case_id==="Fixture-A"&&conditions.has(b.pulse_condition)))&&
        keys(b,["case_id","command_id",...extra,...(config?["provider_configuration"]:[]),...(condition?["pulse_condition"]:[])])&&matches(identifier,b.case_id)){
       return {...r,version:2,body:{...b,database_id:r.databaseId}};

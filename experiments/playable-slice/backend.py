@@ -99,11 +99,11 @@ def ensure_fixture(authority):
 
 def handle(request):
     op = request.get("op")
-    if op not in {"bootstrap", "start", "command", "asset", "metadata", "waveform", "volume", "cine"}:
+    if op not in {"bootstrap", "start", "command", "asset", "metadata", "waveform", "volume", "cine", "monitor_preview"}:
         return {"status": "unsupported_operation"}
     configuration = request.get("provider_configuration") if op == "start" else None
     condition = request.get("pulse_condition") if op == "start" else None
-    if configuration is not None and configuration not in ("waveform-1", "waveform-adapters-1", "investigations-1", "investigations-2", "reference-data-1"):
+    if configuration is not None and configuration not in ("waveform-1", "waveform-adapters-1", "investigations-1", "investigations-2", "reference-data-1", "ptb-xl-1"):
         return {"status": "invalid_command"}
     if condition is not None and (not isinstance(condition, str) or configuration is not None):
         return {"status": "invalid_command"}
@@ -170,6 +170,13 @@ def handle(request):
     play_id = request.get("playthrough_id")
     if not known_session(play_id):
         return {"status": "not_found"}
+    if op == "monitor_preview":
+        access = authority.read_monitor_preview(LEARNER, play_id, request.get("revision"))
+        if access.status != "available":
+            return {"status": access.status}
+        return {"status": "available", "revision": request.get("revision"), "encoding": "f32le-base64",
+                "manifest": access.artifact["manifest"],
+                "data_base64": base64.b64encode(access.artifact["data"]).decode("ascii")}
     if op in {"waveform", "volume", "cine"}:
         artifact_id = request.get("artifact_id")
         if not isinstance(artifact_id, str):

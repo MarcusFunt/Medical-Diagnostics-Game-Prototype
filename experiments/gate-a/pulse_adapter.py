@@ -123,6 +123,9 @@ class NativePulseRuntime:
                 or end_ms != source_ms + DURATION_MS or not finite_values(expected_values)
                 or not finite_values(end_values)):
             raise PhysiologyError("restore_blocked")
+        from pulse_cardio import TRACE_ID, read_trace as read_cardio
+        if trace_id == TRACE_ID:
+            return read_cardio(self, blob, source_ms, expected_values, end_ms, end_values)
         self._setup()
         try:
             from pulse.cdm.engine import SEDataRequest as R, SEDataRequestManager as M

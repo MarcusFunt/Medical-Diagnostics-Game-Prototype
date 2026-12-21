@@ -1,1 +1,3 @@
 research/source-inputs/*.md -text
+fixtures/reference/ptb-xl-1.0.3/*.hea -text
+fixtures/reference/ptb-xl-1.0.3/*.dat -text

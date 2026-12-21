@@ -26,7 +26,7 @@ spec.loader.exec_module(backend)
 class ReferenceContracts(unittest.TestCase):
     def test_pins_catalog_and_source_rights(self):
         sources = reference_sources.catalog()
-        self.assertEqual({s["id"] for s in sources if s["availability"] == "Bundled derivative"}, {"fecgsyn", "cirs"})
+        self.assertEqual({s["id"] for s in sources if s["availability"] == "Bundled derivative"}, {"fecgsyn", "cirs", "ptb-xl"})
         for spec in SPECS_BY_ID.values():
             data = read_reference(spec)
             self.assertEqual(hashlib.sha256(data).hexdigest(), spec["sha256"])

@@ -6,6 +6,7 @@ import { WorkspaceClient } from "./client.mjs";
 import type { Projection, Snapshot } from "./client.mjs";
 import { formatTime, investigations, previewPoints } from "./view-model.mjs";
 import { WaveformViewer } from "./waveform-viewer";
+import { PulseMonitorPreview } from "./pulse-monitor-preview";
 import { VolumeViewer } from "./volume-viewer";
 import { CineViewer } from "./cine-viewer";
 import { SpirometryViewer } from "./spirometry-viewer";
@@ -65,6 +66,9 @@ function Sidebar({ state, section, navigate, select, start }: {
       {state.platformCatalog.some(item => item.configuration_id === "waveform-adapters-1") &&
         <button disabled={!enabled} onClick={() => start("Fixture-A", "waveform-adapters-1")}>
           New waveform adapter encounter</button>}
+      {state.platformCatalog.some(item => item.configuration_id === "ptb-xl-1") &&
+        <button disabled={!enabled} onClick={() => start("Fixture-A", "ptb-xl-1")}>
+          New PTB-XL reference encounter</button>}
       {state.platformCatalog.some(item => item.configuration_id === "reference-data-1") &&
         <button disabled={!enabled} onClick={() => start("Fixture-A", "reference-data-1")}>
           New reference dataset encounter</button>}
@@ -315,7 +319,9 @@ function PlatformInvestigations({ state }: { state: Snapshot }) {
   const disabled = !client.canAct() || p.status !== "active";
   return <>
     <section className="work-card"><h2>Provider investigations</h2>
-      <p className="work-muted">{p.data.platform_configuration === "reference-data-1"
+      <p className="work-muted">{p.data.platform_configuration === "ptb-xl-1"
+        ? "Independent PTB-XL recordings. These records have no validated mapping to the simulated patient."
+        : p.data.platform_configuration === "reference-data-1"
         ? "Public simulated reference data. Results appear after collection, processing and release."
         : "Fictional engineering data. Results appear after collection, processing and release."}</p>
       <ul className="work-list">{state.platformCatalog.filter(definition =>
@@ -330,7 +336,7 @@ function PlatformInvestigations({ state }: { state: Snapshot }) {
       <div className="work-actions" aria-label="Advance clinical time">
         <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 1000 })}>Advance 1 s</button>
         <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 5000 })}>Advance 5 s</button>
-        {["waveform-adapters-1", "reference-data-1"].includes(p.data.platform_configuration || "") &&
+        {["waveform-adapters-1", "reference-data-1", "ptb-xl-1"].includes(p.data.platform_configuration || "") &&
           <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 10000 })}>Advance 10 s</button>}
       </div>
     </section>
@@ -363,6 +369,10 @@ function PlatformInvestigations({ state }: { state: Snapshot }) {
     {state.artifact?.waveform && <section className="work-card" aria-label="Released result">
       <div className="work-card-heading"><h2>Released waveform</h2>
         <button className="work-secondary" onClick={() => client.closeArtifact()}>Close result</button></div>
+      {p.data.platform_configuration === "ptb-xl-1" && <p className="work-muted">
+        PTB-XL 1.0.3 · independent recorded ECG · CC BY 4.0 ·
+        {" "}<a href="https://physionet.org/content/ptb-xl/1.0.3/" target="_blank" rel="noreferrer">Source and attribution</a>
+      </p>}
       {state.artifact.waveform.manifest.modality === "spirometry" && <SpirometryViewer waveform={state.artifact.waveform} />}
       <WaveformViewer key={state.artifact.item} waveform={state.artifact.waveform} />
     </section>}
@@ -676,8 +686,10 @@ function App() {
         <button onClick={() => location.reload()}>Reload workspace</button>}
       {state.projection && section !== "developer" && <section className="work-card"><h2>Patient monitor</h2>
         <p className="work-muted">Committed readings are shown when a Pulse-backed encounter is available.
-          The optional monitor illustration is synthetic.</p>
+          The PME illustration uses synthetic sinus timing. The native preview uses Pulse model signals.</p>
         <Monitor key={state.projection.target_id} projection={state.projection} />
+        <PulseMonitorPreview key={state.projection.target_id} projection={state.projection}
+          load={p => client.monitorPreview(p)} />
       </section>}
       {signInResult === "failed" && section === "interview" &&
         <p className="work-recovery" role="alert">Sign-in did not complete. You can try again.</p>}

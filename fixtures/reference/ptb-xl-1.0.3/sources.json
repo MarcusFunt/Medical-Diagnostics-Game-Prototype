@@ -1,0 +1,63 @@
+{
+  "dataset": "PTB-XL",
+  "version": "1.0.3",
+  "doi": "10.13026/kfzx-aw45",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "records": [
+    {
+      "investigation_id": "ptb_xl_00001_lr",
+      "record": "00001_lr",
+      "header": "https://physionet.org/files/ptb-xl/1.0.3/records100/00000/00001_lr.hea",
+      "samples": "https://physionet.org/files/ptb-xl/1.0.3/records100/00000/00001_lr.dat",
+      "header_sha256": "051aa38ee3f530df1f2dd35ec097439a54befceef18c60d4157da2a5628aefbb",
+      "samples_sha256": "308012fb657e1eea29a86902a8576e2e173594bd16f11ec1f45c7445cec97572",
+      "sample_format": "16-bit little-endian interleaved",
+      "sample_rate_hz": 100,
+      "frames": 1000,
+      "lead_order": [
+        "I",
+        "II",
+        "III",
+        "aVR",
+        "aVL",
+        "aVF",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6"
+      ],
+      "gain_adc_per_mV": 1000,
+      "baseline_adc": 0
+    },
+    {
+      "investigation_id": "ptb_xl_00002_lr",
+      "record": "00002_lr",
+      "header": "https://physionet.org/files/ptb-xl/1.0.3/records100/00000/00002_lr.hea",
+      "samples": "https://physionet.org/files/ptb-xl/1.0.3/records100/00000/00002_lr.dat",
+      "header_sha256": "031eafd383317f3849f8c9737ae15ab0ad817dbf3669dabb377df5367cfaa74b",
+      "samples_sha256": "b4c507d5e9b3350743b06ed3d91a33f35474b3ef873f09e1d7183fee44837346",
+      "sample_format": "16-bit little-endian interleaved",
+      "sample_rate_hz": 100,
+      "frames": 1000,
+      "lead_order": [
+        "I",
+        "II",
+        "III",
+        "aVR",
+        "aVL",
+        "aVF",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6"
+      ],
+      "gain_adc_per_mV": 1000,
+      "baseline_adc": 0
+    }
+  ]
+}

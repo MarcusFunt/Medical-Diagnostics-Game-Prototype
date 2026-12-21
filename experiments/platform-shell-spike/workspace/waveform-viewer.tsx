@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { SynchronizedWaveform } from "./synchronized-waveform";
 import { channelSeries, measureSamples, sampleStatistics, sampleWindow } from "./waveform.mjs";
 import type { DecodedWaveform } from "./waveform.mjs";
 
@@ -35,6 +36,8 @@ export function WaveformViewer({ waveform }: { waveform: DecodedWaveform }) {
   return <section className="work-waveform" aria-label="Calibrated waveform viewer">
     <h3>Calibrated waveform</h3>
     <p className="work-muted">Calibrated signal · {number(sampling.sample_rate_hz)} Hz · verified checksum</p>
+    {manifest.channels.length > 1 && <details><summary>Compare synchronized channels</summary>
+      <SynchronizedWaveform waveform={waveform} /></details>}
     <div className="work-wave-controls">
       <label>Waveform channel<select value={channel} onChange={event => { setChannel(Number(event.target.value)); resetCursors(); }}>
         {manifest.channels.map((c, i) => <option key={c.code} value={i}>{c.label} ({c.unit})</option>)}

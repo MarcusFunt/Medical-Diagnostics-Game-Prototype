@@ -330,6 +330,18 @@ export class WorkspaceClient {
     });
   }
   closeArtifact() { this.update({ artifact: null }); }
+  async monitorPreview(projection) {
+    const response = await this.json("/api/monitor-preview", {
+      playthrough_id: projection.target_id, revision: projection.revision,
+    });
+    if (response.status !== "available" || response.revision !== projection.revision ||
+        response.manifest?.sampling?.start_ms !== Math.floor(projection.elapsed_ms / 20) * 20 ||
+        response.manifest?.sampling?.sample_rate_hz !== 50 ||
+        response.manifest?.shape?.join(",") !== "200,4" ||
+        response.manifest?.channels?.map(c => c.code).join(",") !== "arterial-pressure,lead-iii,heart-rate,heart-rhythm")
+      throw Error("The native preview is unavailable or stale.");
+    return decodeWaveform(response);
+  }
   async inspectWaveform(artifactId) {
     const projection = this.snapshot.projection;
     const released = projection?.data?.platform?.artifacts?.some(item => item.artifact_id === artifactId) ||

@@ -204,3 +204,18 @@ test("a reviewed submission cannot use a newer encounter revision", async () => 
   assert.equal(server.requests.length, count);
   assert.equal(client.getSnapshot().pending, false);
 });
+
+test("native monitor previews reject stale or unbound signals without changing client state", async () => {
+  const projection = { target_id: "play-1", revision: 3, elapsed_ms: 41 };
+  let reply = { status: "available", revision: 2, manifest: {
+    sampling: { start_ms: 40, sample_rate_hz: 50 }, shape: [200, 4],
+    channels: ["arterial-pressure", "lead-iii", "heart-rate", "heart-rhythm"].map(code => ({ code })),
+  } };
+  const client = new WorkspaceClient({ fetcher: async () => ({ ok: true, json: async () => reply }),
+    storage: storage(), uuid: () => uuid });
+  await assert.rejects(() => client.monitorPreview(projection), /stale/);
+  reply.revision = 3;
+  reply.manifest.sampling.start_ms = 20;
+  await assert.rejects(() => client.monitorPreview(projection), /stale/);
+  assert.equal(client.getSnapshot().projection, null);
+});
