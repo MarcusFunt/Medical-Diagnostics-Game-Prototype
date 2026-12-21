@@ -23,7 +23,7 @@ export function WaveformViewer({ waveform }: { waveform: DecodedWaveform }) {
   const points = series.points.map(p => `${x(p.time_ms).toFixed(2)},${y(p.value).toFixed(2)}`).join(" ");
   return <section className="work-waveform" aria-label="Calibrated waveform viewer">
     <h3>Calibrated waveform</h3>
-    <p className="work-muted">Fictional engineering signal · {number(sampling.sample_rate_hz)} Hz · verified checksum</p>
+    <p className="work-muted">Calibrated signal · {number(sampling.sample_rate_hz)} Hz · verified checksum</p>
     <div className="work-wave-controls">
       <label>Waveform channel<select value={channel} onChange={event => setChannel(Number(event.target.value))}>
         {manifest.channels.map((c, i) => <option key={c.code} value={i}>{c.label} ({c.unit})</option>)}

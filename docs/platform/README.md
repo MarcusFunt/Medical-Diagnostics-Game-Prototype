@@ -15,3 +15,5 @@ remains the production entry point. The shell spike is an isolated preview.
 
 - [Incremental investigation capabilities](ADR-005-investigation-modalities.md)
 - [Extended investigation fixtures](ADR-006-extended-investigations.md)
+- [Native Pulse condition investigations and data sources](ADR-007-pulse-condition-investigations.md)
+- [Pulse condition validation](VALIDATION-2026-12-21-pulse-conditions.md)

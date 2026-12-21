@@ -68,6 +68,9 @@ A clean-machine native rebuild is not yet certified. See
 
 An opt-in React workspace connects to the existing local player API at
 [http://127.0.0.1:8787/workspace/](http://127.0.0.1:8787/workspace/).
+The configured native Pulse installation also enables six fixed engineering
+conditions, pressure and CO₂ traces, and a hemodynamics panel. See the
+[Pulse investigation decision and data-source review](docs/platform/ADR-007-pulse-condition-investigations.md).
 Build and test it using the [workspace guide](experiments/platform-shell-spike/workspace/README.md).
 The default player remains at the root URL.
 

@@ -17,6 +17,8 @@ const python = process.env.GAME_TEST_PYTHON || process.env.PYTHON ||
   (existsSync("D:/pulse-stage1-20261124/venv-isolated/Scripts/python.exe")
     ? "D:/pulse-stage1-20261124/venv-isolated/Scripts/python.exe" : "python");
 const native = process.env.WORKSPACE_TEST_NATIVE === "1";
+const pulseOnly = process.env.WORKSPACE_TEST_PULSE_ONLY === "1";
+if (pulseOnly && !native) throw Error("Pulse-only browser checks require WORKSPACE_TEST_NATIVE=1.");
 if (native) {
   const pinned = [
     [process.env.GAME_PULSE_INSTALL, "bin/PyPulse.cp311-win_amd64.pyd", "98d508df18094801477c9cd49bd18cefda2cd791089f62abb4882d6ce92dcc86"],
@@ -71,6 +73,7 @@ try {
   await page.getByRole("button", { name: "New play · Fixture-A" }).waitFor();
   await page.keyboard.press("Tab");
   assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Skip to workspace");
+  if (!pulseOnly) {
   await page.getByRole("button", { name: "New play · Fixture-A" }).click();
   await page.getByRole("heading", { name: "Patient monitor" }).waitFor();
   if (native) await page.waitForFunction(() =>
@@ -276,6 +279,48 @@ try {
   await page.getByRole("button", { name: "Confirm submission" }).click();
   await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
   await page.getByText("Released cine · engineering_ultrasound_cine", { exact: true }).waitFor();
+  }
+  if (native) {
+    // A native condition survives a lost start response, trace release and reload.
+    await page.getByLabel("Pulse engineering condition").selectOption("copd");
+    await page.route("**/api/start", async route => {
+      const result = await route.fetch();
+      assert.equal((await result.json()).status, "committed");
+      await route.abort("failed");
+    }, { times: 1 });
+    await page.getByRole("button", { name: "New Pulse condition encounter" }).click();
+    await page.getByRole("button", { name: "Retry same request" }).waitFor();
+    assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("medical-game.pending.v1")).body.pulse_condition), "copd");
+    await page.reload();
+    await page.getByRole("button", { name: "Retry same request" }).click();
+    await page.getByRole("button", { name: "Investigations", exact: true }).click();
+    await page.getByRole("button", { name: "Order Pulse arterial pressure waveform" }).click();
+    await page.getByRole("button", { name: "Order Pulse capnography waveform" }).click();
+    await page.getByRole("button", { name: "Order Pulse Doppler velocity estimate" }).click();
+    await page.getByRole("button", { name: "Order Pulse hemodynamics" }).click();
+    await page.getByRole("button", { name: "Advance Pulse 5 s" }).click();
+    await page.getByRole("listitem").filter({ hasText: "Pulse arterial pressure waveform" })
+      .getByRole("button", { name: "Inspect Pulse waveform" }).click();
+    await page.getByRole("heading", { name: "Calibrated waveform" }).waitFor();
+    await page.getByRole("img", { name: /Arterial pressure.*mm\[Hg\]/ }).waitFor();
+    await page.getByRole("row", { name: /Mean arterial pressure.*mmHg/ }).waitFor();
+    await page.reload();
+    await page.getByRole("button", { name: "Investigations", exact: true }).click();
+    await page.getByRole("listitem").filter({ hasText: "Pulse capnography waveform" })
+      .getByRole("button", { name: "Inspect Pulse waveform" }).click();
+    await page.getByRole("img", { name: /Tracheal CO2 pressure.*mm\[Hg\]/ }).waitFor();
+    await page.getByRole("listitem").filter({ hasText: "Pulse Doppler velocity estimate" })
+      .getByRole("button", { name: "Inspect Pulse waveform" }).click();
+    await page.getByRole("img", { name: /Left-heart outflow velocity estimate.*cm\/s/ }).waitFor();
+    await page.getByRole("button", { name: "Reasoning", exact: true }).click();
+    await page.getByRole("checkbox", { name: /Cite pulse-arterial-pressure-v1/ }).check();
+    await page.getByRole("checkbox", { name: /Cite pulse-capnography-v1/ }).check();
+    await page.getByRole("checkbox", { name: /Cite pulse-doppler-velocity-v1/ }).check();
+    await page.getByLabel("Leading diagnosis").selectOption("DX-A");
+    await page.getByRole("button", { name: "Review submission" }).click();
+    await page.getByRole("button", { name: "Confirm submission" }).click();
+    await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
+  }
   const notices = await page.request.get(origin + "/workspace/workspace-third-party-notices.txt");
   assert.equal(notices.status(), 200);
   assert.match(await notices.text(), /MIT License/);

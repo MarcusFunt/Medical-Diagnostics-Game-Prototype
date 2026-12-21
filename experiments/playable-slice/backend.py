@@ -21,6 +21,7 @@ from authority import SQLiteAuthority
 from port import Actor, Command
 from workers import StubWorker
 from pulse_adapter import NativePulseRuntime
+import pulse_conditions
 from provider_dispatch import WaveformDispatchers
 
 DB = Path(os.environ.get("GAME_DB_PATH", str(HERE / "local-demo.sqlite3"))).resolve()
@@ -100,7 +101,10 @@ def handle(request):
     if op not in {"bootstrap", "start", "command", "asset", "metadata", "waveform", "volume", "cine"}:
         return {"status": "unsupported_operation"}
     configuration = request.get("provider_configuration") if op == "start" else None
+    condition = request.get("pulse_condition") if op == "start" else None
     if configuration is not None and configuration not in ("waveform-1", "waveform-adapters-1", "investigations-1", "investigations-2"):
+        return {"status": "invalid_command"}
+    if condition is not None and (not isinstance(condition, str) or configuration is not None):
         return {"status": "invalid_command"}
     sessions_table()
     # A recovered browser command must never mutate a replacement database.
@@ -111,8 +115,9 @@ def handle(request):
     # Existing root-player starts retain their original fixture. The workspace
     # explicitly opts in, and restored provider encounters always need the runtime.
     dispatcher = WaveformDispatchers() if op != "start" or configuration is not None else None
+    physiology = NativePulseRuntime(install) if install else None
     authority = SQLiteAuthority(DB, worker=StubWorker(auto_prepare=True), luna=LunaPipe(),
-                                physiology=NativePulseRuntime(install) if install else None, demo_release=True, player_safe=True,
+                                physiology=physiology, demo_release=True, player_safe=True,
                                 provider_dispatch=dispatcher,
                                 expected_database_id=request.get("database_id") if op in {"start", "command"} else None)
     if not ensure_fixture(authority):
@@ -133,7 +138,9 @@ def handle(request):
             selected_projection = None
         projection = to_dict(selected_projection) if selected_projection else None
         return {"status": "ok", "database_id": database_identity(), "catalog": to_dict(cases), "sessions": entries,
-                **({"platform_catalog": dispatcher.catalog()} if request.get("view") == "workspace" else {}),
+                **({"platform_catalog": dispatcher.catalog(),
+                    "pulse_conditions": pulse_conditions.catalog() if physiology and physiology.verify_available() else []}
+                   if request.get("view") == "workspace" else {}),
                 "projection": projection}
     if op == "start":
         if request.get("case_id") != "Fixture-A":
@@ -150,7 +157,8 @@ def handle(request):
         result = authority.execute(LEARNER, Command(
             "start-" + play_id, "case:Fixture-A", None,
             "start_playthrough", {"playthrough_id": play_id,
-                **({"provider_configuration": configuration} if configuration is not None else {})},
+                **({"provider_configuration": configuration} if configuration is not None else {}),
+                **({"pulse_condition": condition} if condition is not None else {})},
         ))
         if result.status == "database_mismatch":
             return {"status": "database_mismatch"}
@@ -182,7 +190,7 @@ def handle(request):
                   if op == "asset" else authority.artifact_metadata(LEARNER, play_id, item))
         return to_dict(result)
     kind = request.get("kind")
-    allowed = {"order_tests", "order_platform_investigation", "order_pulse_laboratory", "open_platform_artifact", "wait", "ask_patient", "open_artifact",
+    allowed = {"order_tests", "order_platform_investigation", "order_pulse_laboratory", "order_pulse_trace", "open_platform_artifact", "wait", "ask_patient", "open_artifact",
                "request_interpretation", "submit_diagnosis", "review_case", "skip_review"}
     if kind not in allowed:
         return {"status": "unsupported_command"}

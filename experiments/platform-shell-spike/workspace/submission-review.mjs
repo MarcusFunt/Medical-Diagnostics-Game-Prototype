@@ -30,11 +30,14 @@ export function makeReview(databaseId, projection, draft) {
     throw Error("The submission draft is invalid.");
 
   const platform = projection.data?.platform;
+  const pulse = projection.data?.pulse_investigations;
+  const selectable = !!(platform || pulse);
   const evidence = [];
-  if (platform) {
+  if (selectable) {
     for (const id of draft.cited) {
-      const artifact = platform.artifacts.find(item => item.artifact_id === id);
-      const order = platform.orders.find(item => item.status === "released" && item.artifact_ids?.includes(id));
+      const trace = pulse?.orders?.find(item => item.status === "released" && item.artifact?.artifact_id === id);
+      const artifact = platform?.artifacts.find(item => item.artifact_id === id) || trace?.artifact;
+      const order = platform?.orders.find(item => item.status === "released" && item.artifact_ids?.includes(id)) || trace;
       const supported = artifact && ((artifact.format === "f32le" &&
         ["waveform", "ecg", "eeg", "emg", "spirometry"].includes(artifact.modality)) ||
         (artifact.format === "u16le-volume" && artifact.modality === "image") ||
@@ -45,7 +48,7 @@ export function makeReview(databaseId, projection, draft) {
           !Number.isSafeInteger(artifact.released_at_ms) || artifact.released_at_ms < artifact.acquired_at_ms ||
           artifact.released_at_ms > projection.elapsed_ms)
         throw Error("A selected evidence item is no longer released. Review the evidence selection.");
-      evidence.push({ id, label: order.investigation_id, acquiredAt: artifact.acquired_at_ms ?? null,
+      evidence.push({ id, label: order.investigation_id || order.trace_id, acquiredAt: artifact.acquired_at_ms ?? null,
         releasedAt: artifact.released_at_ms ?? null, checksum: artifact.sha256 ?? null });
     }
   } else if (draft.cited.length) {
@@ -57,6 +60,10 @@ export function makeReview(databaseId, projection, draft) {
     : Object.entries(projection.data?.orders || {})
       .filter(([, order]) => ["ordered", "collecting", "processing", "ready_withheld"].includes(order.status))
       .map(([id, order]) => ({ id, label: id, status: order.status }));
+  for (const order of pulse?.orders || []) {
+    if (["ordered", "processing"].includes(order.status))
+      outstanding.push({ id: order.order_id, label: order.trace_id, status: order.status });
+  }
   const labOrders = projection.data?.laboratory?.orders || [];
   if (!Array.isArray(labOrders)) throw Error("Laboratory evidence is invalid.");
   const laboratoryEvidence = [];
@@ -64,7 +71,7 @@ export function makeReview(databaseId, projection, draft) {
     if (["ordered", "processing"].includes(order.status)) {
       outstanding.push({ id: order.order_id, label: "Pulse laboratory", status: order.status });
     } else if (order.status === "released") {
-      if (!["pulse-basic-v1", "pulse-chemistry-v1", "pulse-gas-v1"].includes(order.panel_id) || typeof order.order_id !== "string" ||
+      if (!["pulse-basic-v1", "pulse-chemistry-v1", "pulse-gas-v1", "pulse-hemodynamics-v1"].includes(order.panel_id) || typeof order.order_id !== "string" ||
           !/^[0-9a-f]{64}$/.test(order.sha256 || "") ||
           !Number.isSafeInteger(order.source_revision) || order.source_revision < 0 ||
           order.source_revision > projection.revision || !Number.isSafeInteger(order.source_time_ms) ||
@@ -75,14 +82,14 @@ export function makeReview(databaseId, projection, draft) {
         releasedAt: order.released_at_ms, checksum: order.sha256 });
     }
   }
-  const automaticEvidence = platform ? [] : Object.entries(projection.data?.released_results || {})
+  const automaticEvidence = selectable ? [] : Object.entries(projection.data?.released_results || {})
     .map(([id, result]) => ({ id, releasedAt: result.released_at_ms ?? null }));
   return freeze(clone({
     binding: { databaseId, playthroughId: projection.target_id, revision: projection.revision },
     elapsedMs: projection.elapsed_ms, draft, evidence, automaticEvidence, laboratoryEvidence, outstanding,
     payload: { leading_diagnosis: draft.leading,
       differential: draft.alternative ? [draft.leading, draft.alternative] : [draft.leading],
-      reasoning: draft.reasoning, ...(platform ? { evidence_ids: [...draft.cited] } : {}) },
+      reasoning: draft.reasoning, ...(selectable ? { evidence_ids: [...draft.cited] } : {}) },
   }));
 }
 

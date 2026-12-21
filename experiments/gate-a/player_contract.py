@@ -69,6 +69,9 @@ def public_projection(projection):
     if "laboratory" in data:
         # Constructed by pulse_laboratory.projection, which withholds private samples.
         result["laboratory"] = data["laboratory"]
+    if "pulse_investigations" in data:
+        # The trace projection contains released public manifests only.
+        result["pulse_investigations"] = data["pulse_investigations"]
     if "released_results" in data:
         result["released_results"] = {
             key: public_result(value) for key, value in data["released_results"].items()

@@ -35,9 +35,10 @@ const client = new WorkspaceClient({
 
 function Sidebar({ state, section, navigate, select, start }: {
   state: Snapshot; section: Section; navigate: (id: Section) => void; select: (id: string) => void;
-  start: (id: string, provider?: string) => void;
+  start: (id: string, provider?: string, condition?: string) => void;
 }) {
   const enabled = client.canAct();
+  const [condition, setCondition] = useState("");
   return <aside className="work-sidebar">
     <div className="work-brand"><span className="work-mark" aria-hidden="true">+</span>
       <div><strong>Medical Diagnostics</strong><small>Clinical workspace</small></div></div>
@@ -63,6 +64,14 @@ function Sidebar({ state, section, navigate, select, start }: {
       {state.platformCatalog.some(item => item.configuration_id === "waveform-adapters-1") &&
         <button disabled={!enabled} onClick={() => start("Fixture-A", "waveform-adapters-1")}>
           New waveform adapter encounter</button>}
+      {!!state.pulseConditions.length && <div className="work-field">
+        <label>Pulse engineering condition<select value={condition} onChange={event => setCondition(event.target.value)}>
+          <option value="">Select a condition</option>
+          {state.pulseConditions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select></label>
+        <button disabled={!enabled || !condition} onClick={() => start("Fixture-A", undefined, condition)}>
+          New Pulse condition encounter</button>
+      </div>}
     </div>
     <div className="work-side-group"><h2>Saved encounters</h2>
       {state.sessions.length ? state.sessions.map((session, index) =>
@@ -220,6 +229,9 @@ function PulseLaboratory({ state }: { state: Snapshot }) {
     sodium: "Sodium", potassium: "Potassium", chloride: "Chloride", bicarbonate: "Bicarbonate",
     albumin: "Albumin", "total-protein": "Total protein", "oxygen-saturation": "Oxygen saturation",
     "arterial-oxygen-pressure": "Arterial oxygen pressure", "arterial-carbon-dioxide-pressure": "Arterial carbon dioxide pressure",
+    "systolic-pressure": "Systolic pressure", "diastolic-pressure": "Diastolic pressure",
+    "mean-arterial-pressure": "Mean arterial pressure", "cardiac-output": "Cardiac output",
+    "ejection-fraction": "Ejection fraction", "end-tidal-co2": "End-tidal CO₂",
   };
   return <section className="work-card">
     <h2>Pulse laboratory</h2>
@@ -246,6 +258,40 @@ function PulseLaboratory({ state }: { state: Snapshot }) {
       </>}
     </article>) : <p>No laboratory panels ordered.</p>}
   </section>;
+}
+
+function PulseTraces({ state }: { state: Snapshot }) {
+  const p = state.projection, traces = p?.data.pulse_investigations;
+  if (!p || !traces) return null;
+  const disabled = !client.canAct() || !traces.available;
+  return <>
+    <section className="work-card">
+      <h2>Pulse waveform investigations</h2>
+      <p className="work-muted">Native Pulse engineering output
+        {traces.condition ? " · " + traces.condition.label : ""}. Recordings contain four seconds of model samples.</p>
+      <p className="work-muted">The Doppler velocity estimate divides left-heart outflow by an assumed 3 cm²
+        cross-sectional area. It has no ultrasound image, beam angle or spectral information.</p>
+      <div className="work-actions">{traces.traces.map(trace =>
+        <button key={trace.id} disabled={disabled} onClick={() => void client.command("order_pulse_trace", {
+          order_id: "trace-" + crypto.randomUUID(), trace_id: trace.id,
+        })}>Order {trace.label}</button>)}</div>
+      <div className="work-actions"><button className="work-secondary" disabled={disabled}
+        onClick={() => void client.command("wait", { duration_ms: 5000 })}>Advance Pulse 5 s</button></div>
+      {!traces.available && <p role="status">Pulse waveform ordering is unavailable.</p>}
+      {traces.orders.length ? <ul className="work-list">{traces.orders.map(order => <li key={order.order_id}>
+        <div><strong>{traces.traces.find(t => t.id === order.trace_id)?.label || order.trace_id}</strong>
+          <small>{order.status} · {formatTime(order.ordered_at_ms)}</small></div>
+        {order.status === "released" && order.artifact &&
+          <button className="work-secondary" disabled={!client.canAct()}
+            onClick={() => void client.inspectWaveform(order.artifact!.artifact_id)}>Inspect Pulse waveform</button>}
+      </li>)}</ul> : <p>No Pulse recordings ordered.</p>}
+    </section>
+    {!p.data.platform && state.artifact?.waveform && <section className="work-card" aria-label="Released result">
+      <div className="work-card-heading"><h2>Released waveform</h2>
+        <button className="work-secondary" onClick={() => client.closeArtifact()}>Close result</button></div>
+      <WaveformViewer key={state.artifact.item} waveform={state.artifact.waveform} />
+    </section>}
+  </>;
 }
 
 function PlatformInvestigations({ state }: { state: Snapshot }) {
@@ -400,18 +446,22 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
   const disabled = !session || !client.canAct() || busy || p.status !== "active" ||
     p.data.continuation_status === "restore_blocked" || !["ready", "saving"].includes(view.status);
   const edit = (value: Draft) => { session?.edit(value); };
-  const released = p.data.platform?.orders.filter(order => order.status === "released")
-    .flatMap(order => (order.artifact_ids || []).map(id => ({ id, order }))) || [];
+  const released = [
+    ...(p.data.platform?.orders.filter(order => order.status === "released")
+      .flatMap(order => (order.artifact_ids || []).map(id => ({ id, label: order.investigation_id, orderId: order.order_id }))) || []),
+    ...(p.data.pulse_investigations?.orders.filter(order => order.status === "released" && order.artifact)
+      .map(order => ({ id: order.artifact!.artifact_id, label: order.trace_id, orderId: order.order_id })) || []),
+  ];
   const missing = draft.cited.filter(id => !released.some(item => item.id === id));
   return <section className="work-card"><h2>Prepare a diagnosis</h2>
     <p className="work-muted">The current fixture uses fictional labels only.</p>
     <form className="work-form" onSubmit={event => { event.preventDefault(); startReview(); }}>
       <fieldset disabled={disabled}>
-        {p.data.platform && <fieldset className="work-evidence"><legend>Released artifact evidence</legend>
-          {released.map(({ id, order }, index) =>
+        {(p.data.platform || p.data.pulse_investigations) && <fieldset className="work-evidence"><legend>Released artifact evidence</legend>
+          {released.map(({ id, label, orderId }, index) =>
             <label key={id}><input type="checkbox" checked={draft.cited.includes(id)} onChange={event =>
               edit({ ...draft, cited: event.target.checked ? [...draft.cited, id] : draft.cited.filter(value => value !== id) })} />
-              Cite {order.investigation_id} {index ? "(" + (index + 1) + ") " : ""}· {order.order_id.slice(-8)}
+              Cite {label} {index ? "(" + (index + 1) + ") " : ""}· {orderId.slice(-8)}
             </label>)}
           {!released.length && <p>No artifact has been released.</p>}
           {missing.map(id => <label key={id}><input type="checkbox" checked onChange={() =>
@@ -549,8 +599,8 @@ function App() {
   async function select(id: string) {
     if (await leaveDraft() && await client.select(id)) navigate("overview");
   }
-  async function start(id: string, provider?: string) {
-    if (await leaveDraft() && await client.start(id, provider)) navigate("overview");
+  async function start(id: string, provider?: string, condition?: string) {
+    if (await leaveDraft() && await client.start(id, provider, condition)) navigate("overview");
   }
   async function signIn() {
     if (!await leaveDraft()) return;
@@ -588,7 +638,7 @@ function App() {
   }
   const title = sections.find(s => s.id === section)!.label;
   return <div className="work-shell">
-    <Sidebar state={state} section={section} navigate={navigate} select={id => void select(id)} start={(id, provider) => void start(id, provider)} />
+    <Sidebar state={state} section={section} navigate={navigate} select={id => void select(id)} start={(id, provider, condition) => void start(id, provider, condition)} />
     <main id="main-content" tabIndex={-1} className="work-main">
       <div className="work-topline"><span>{section === "developer" ? "Local developer workspace" : "Local clinical workspace"}</span><span className="work-badge">Engineering fixture</span></div>
       <header className="work-heading"><div><p className="work-eyebrow">{section === "developer" ? "Developer workspace" : "Clinical workspace"}</p>
@@ -616,6 +666,7 @@ function App() {
       {section === "overview" && <Overview projection={state.projection} navigate={navigate} />}
       {section === "interview" && <Interview state={state} signIn={() => void signIn()} />}
       {section === "investigations" && <Investigations state={state} />}
+      {section === "investigations" && <PulseTraces state={state} />}
       {section === "investigations" && <PulseLaboratory state={state} />}
       {section === "developer" && <DeveloperSandbox csrf={() => client.csrfToken()} />}
       {session && section !== "developer" && <DraftRecovery session={session} view={view} />}

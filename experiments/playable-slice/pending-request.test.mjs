@@ -45,3 +45,18 @@ test("waveform adapter starts retain their exact configuration across reload", (
     case_id: "Fixture-A", command_id, provider_configuration: "unregistered"
   }));
 });
+
+test("Pulse condition and trace requests retain their identities across reload", () => {
+  for (const pulse_condition of ["copd", "pneumonia", "ards", "anemia", "systolic-dysfunction", "dehydration"]) {
+    const body = { case_id: "Fixture-A", command_id, pulse_condition };
+    assert.deepEqual(parsePending(encodePending(db, "/api/start", body)).body, { ...body, database_id: db });
+  }
+  assert.throws(() => encodePending(db, "/api/start", {
+    case_id: "Fixture-A", command_id, pulse_condition: "unknown",
+  }));
+  assert.throws(() => encodePending(db, "/api/start", {
+    case_id: "Fixture-A", command_id, pulse_condition: "copd", provider_configuration: "waveform-1",
+  }));
+  const action = { ...body, kind: "order_pulse_trace", payload: { order_id: "trace-1", trace_id: "pulse-capnography-v1" } };
+  assert.deepEqual(parsePending(encodePending(db, "/api/action", action)).body, { ...action, database_id: db });
+});

@@ -25,6 +25,8 @@ from artifact_store import create_tables as create_waveform_tables, put as put_w
 from contracts.platform_v1 import require_valid
 from pulse_adapter import (PhysiologyError, PROFILE, MAX_WAIT_MS, valid_checkpoint, metadata, monitor_packet, patient_context)
 import pulse_laboratory as laboratory
+import pulse_conditions
+import pulse_investigations as pulse_traces
 
 class ProviderRuntimeError(RuntimeError):
     """The provider could not produce a valid candidate for this transaction."""
@@ -141,6 +143,7 @@ class SQLiteAuthority:
             connection.execute("CREATE TABLE IF NOT EXISTS physiology_checkpoints (playthrough_id TEXT PRIMARY KEY, snapshot BLOB NOT NULL)")
             connection.execute("CREATE TABLE IF NOT EXISTS physiology_observations (playthrough_id TEXT NOT NULL, source_time_ms INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(playthrough_id,source_time_ms))")
             create_waveform_tables(connection)
+            pulse_traces.create_tables(connection)
             if self.demo_release:
                 connection.execute("CREATE TABLE IF NOT EXISTS local_sessions (playthrough_id TEXT PRIMARY KEY, case_id TEXT NOT NULL)")
             connection.execute(
@@ -241,6 +244,7 @@ class SQLiteAuthority:
                 if blob is None or self.physiology is None:
                     raise PhysiologyError("restore_blocked")
                 play["_pulse_blob"] = blob
+                play["_pulse_connection"] = connection
             if play is not None and "platform" in play:
                 try:
                     if self.provider_dispatch is None:
@@ -254,11 +258,13 @@ class SQLiteAuthority:
             receipt, changed = self._dispatch(state, actor, command)
             if changed and command.kind == "start_playthrough":
                 started = state["plays"][receipt.data["playthrough_id"]]
+                condition_id = command.payload.get("pulse_condition")
                 if self.physiology is not None and started["case_id"] == "Fixture-A":
-                    session = self.physiology.open()
+                    session = (self.physiology.open_condition(condition_id) if condition_id is not None
+                               else self.physiology.open())
                     self._persist_pulse(connection, started, session, session.snapshot())
                     self._update_continuation(started)
-                if self.provider_dispatch is not None and started["case_id"] == "Fixture-A":
+                if self.provider_dispatch is not None and started["case_id"] == "Fixture-A" and condition_id is None:
                     try:
                         dispatch = self.provider_dispatch.for_configuration(command.payload.get("provider_configuration") or "waveform-1")
                         started["platform"] = dispatch.initialize(started["playthrough_id"], started["revision"])
@@ -280,6 +286,7 @@ class SQLiteAuthority:
                         put_waveform(connection, manifest, payload)
                 session = play.pop("_pulse_session", None)
                 blob = play.pop("_pulse_blob", None)
+                play.pop("_pulse_connection", None)
                 if changed and "physiology" in play:
                     if session is not None:
                         self._persist_pulse(connection, play, session, session.snapshot())
@@ -366,7 +373,9 @@ class SQLiteAuthority:
         if time_ms//20*20 == play["physiology"]["source_time_ms"] and "_pulse_session" not in play:
             return
         if "_pulse_session" not in play:
-            session = self.physiology.open(play["_pulse_blob"],play["physiology"]["source_time_ms"])
+            meta = play["physiology"]
+            session = (self.physiology.open(play["_pulse_blob"], meta["source_time_ms"], meta["condition_id"])
+                       if "condition_id" in meta else self.physiology.open(play["_pulse_blob"], meta["source_time_ms"]))
             if not all(math.isclose(a,b,rel_tol=1e-8,abs_tol=1e-6)
                        for a,b in zip(session.values,play["physiology"]["values"])):
                 raise PhysiologyError("restore_blocked")
@@ -421,6 +430,8 @@ class SQLiteAuthority:
             return self._order_platform(play, command)
         if command.kind == "order_pulse_laboratory":
             return self._order_laboratory(play, command)
+        if command.kind == "order_pulse_trace":
+            return self._order_pulse_trace(play, command)
         if command.kind == "release_platform_result":
             return self._release_platform(play, command)
         if command.kind == "open_platform_artifact":
@@ -525,6 +536,15 @@ class SQLiteAuthority:
         case_id = command.target_id.removeprefix("case:")
         playthrough_id = command.payload.get("playthrough_id", "")
         configuration = command.payload.get("provider_configuration")
+        condition_id = command.payload.get("pulse_condition")
+        if condition_id is not None:
+            if (case_id != "Fixture-A" or configuration is not None or self.physiology is None
+                    or not self.physiology.verify_available()):
+                return Receipt("unsupported_physiology", command.target_id), False
+            try:
+                pulse_conditions.descriptor(condition_id)
+            except (OSError, KeyError, TypeError, ValueError):
+                return Receipt("invalid_command", command.target_id), False
         if configuration is not None:
             if self.provider_dispatch is None or case_id != "Fixture-A":
                 return Receipt("invalid_command", command.target_id), False
@@ -663,6 +683,56 @@ class SQLiteAuthority:
         play["revision"] += 1
         return Receipt("committed", command.target_id, play["revision"], {"order_id": order_id}), True
 
+    def _order_pulse_trace(self, play, command):
+        if ("physiology" not in play or self.physiology is None or not self.physiology.verify_available()
+                or set(command.payload) != {"order_id", "trace_id"}
+                or not isinstance(command.payload["trace_id"], str)
+                or command.payload["trace_id"] not in pulse_traces.SPECS):
+            return Receipt("unsupported_investigation", command.target_id, play["revision"]), False
+        order_id, trace_id = command.payload["order_id"], command.payload["trace_id"]
+        require_valid("Identifier", order_id)
+        orders = play.setdefault("pulse_investigations", {"schema": pulse_traces.VERSION, "orders": {}, "views": []})["orders"]
+        if order_id in orders:
+            return Receipt("order_exists", command.target_id, play["revision"]), False
+        if len(orders) >= 16 or play["elapsed_ms"] + 5000 > MAX_CLINICAL_TIME_MS:
+            return Receipt("capacity_exceeded", command.target_id, play["revision"]), False
+        order = pulse_traces.start(play["_pulse_connection"], play, order_id, trace_id)
+        orders[order_id] = order
+        now = play["elapsed_ms"]
+        self._append_event(play, now, 2, "pulse_trace_ordered", order_id, {"trace_id": trace_id})
+        for field, phase, kind in (("capture_at_ms", 3, "pulse_trace_capture"),
+                                   ("process_at_ms", 4, "pulse_trace_process"),
+                                   ("release_at_ms", 5, "pulse_trace_release")):
+            self._schedule(play, order[field], phase, kind, order_id, {})
+        play["revision"] += 1
+        return Receipt("committed", command.target_id, play["revision"], {"order_id": order_id}), True
+
+    def _process_pulse_trace(self, play, kind, order_id, time_ms):
+        order = play["pulse_investigations"]["orders"][order_id]
+        if order["status"] in {"cancelled", "unavailable"}:
+            return True
+        if kind == "pulse_trace_capture":
+            if order["status"] != "ordered" or time_ms != order["capture_at_ms"]:
+                raise ValueError("Pulse capture out of sequence")
+            session = play.get("_pulse_session")
+            if session is None:
+                raise PhysiologyError("restore_blocked")
+            pulse_traces.capture(play["_pulse_connection"], self.physiology, play, order_id, order,
+                                 session.source_ms, session.values)
+        elif kind == "pulse_trace_process":
+            if order["status"] != "processing" or time_ms != order["process_at_ms"]:
+                raise ValueError("Pulse processing out of sequence")
+            get_waveform(play["_pulse_connection"], order["manifest"])
+        else:
+            if order["status"] != "processing" or time_ms != order["release_at_ms"]:
+                raise ValueError("Pulse release out of sequence")
+            get_waveform(play["_pulse_connection"], order["manifest"])
+            order["manifest"].update(visibility="released", released_at_ms=time_ms)
+            order.update(status="released", released_at_ms=time_ms)
+        self._append_event(play, time_ms, {"pulse_trace_capture": 3, "pulse_trace_process": 4,
+                                         "pulse_trace_release": 5}[kind], kind, order_id, {})
+        return True
+
     def _process_laboratory(self, play, kind, order_id, time_ms):
         order = play["laboratory"]["orders"][order_id]
         if order["status"] == "cancelled":
@@ -677,7 +747,7 @@ class SQLiteAuthority:
                 meta = play["physiology"]
                 blob, source_ms, vitals = play["_pulse_blob"], meta["source_time_ms"], meta["values"]
             order["sample"] = laboratory.capture(self.physiology, blob, source_ms, vitals, play["playthrough_id"],
-                play["case_version_id"], order_id, play["revision"] + 1, time_ms, order["panel_id"])
+                play["case_version_id"], order_id, play["revision"] + 1, time_ms, order["panel_id"], play["physiology"]["profile"])
             order["status"] = "processing"
         elif kind == "laboratory_process":
             if order["status"] != "processing" or order["sample"] is None:
@@ -778,6 +848,23 @@ class SQLiteAuthority:
         return Receipt("committed", command.target_id, play["revision"], {"order_id": order_id}), True
 
     def _open_platform_artifact(self, play, command):
+        if set(command.payload) == {"artifact_id"} and "pulse_investigations" in play:
+            artifact_id = command.payload["artifact_id"]
+            require_valid("Identifier", artifact_id)
+            traces = play["pulse_investigations"]
+            for order_id, order in traces["orders"].items():
+                manifest = order["manifest"]
+                if order["status"] != "released" or manifest["artifact_id"] != artifact_id:
+                    continue
+                get_waveform(play["_pulse_connection"], manifest)
+                if len(traces["views"]) >= 1024:
+                    return Receipt("capacity_exceeded", command.target_id, play["revision"]), False
+                view = {"artifact_id": artifact_id, "order_id": order_id,
+                        "acquisition_id": manifest["acquisition_id"], "at_ms": play["elapsed_ms"]}
+                traces["views"].append(view)
+                self._append_event(play, play["elapsed_ms"], 6, "pulse_trace_opened", artifact_id, view)
+                play["revision"] += 1
+                return Receipt("committed", command.target_id, play["revision"], view), True
         if "platform" not in play or set(command.payload) != {"artifact_id"}:
             return Receipt("invalid_command", command.target_id, play["revision"]), False
         artifact_id = command.payload["artifact_id"]
@@ -998,6 +1085,8 @@ class SQLiteAuthority:
             return self._process_provider_event(play, kind, subject_id, time_ms)
         if kind in {"laboratory_capture", "laboratory_process", "laboratory_release"}:
             return self._process_laboratory(play, kind, subject_id, time_ms)
+        if kind in {"pulse_trace_capture", "pulse_trace_process", "pulse_trace_release"}:
+            return self._process_pulse_trace(play, kind, subject_id, time_ms)
         if kind == "disease_transition":
             play["state"].update(payload)
             self._append_event(play, time_ms, 1, kind, subject_id, payload)
@@ -1463,7 +1552,9 @@ class SQLiteAuthority:
                 or len(cited) != len(set(cited)) or len(cited) > 64):
             return Receipt("invalid_command", command.target_id, play["revision"]), False
         platform_evidence = self._platform_evidence(play) if "platform" in play else []
-        released_ids = {item["artifact_id"] for item in platform_evidence if item["kind"] in {"waveform", "volume", "cine"}}
+        pulse_evidence = pulse_traces.evidence(play)
+        released_ids = {item["artifact_id"] for item in platform_evidence + pulse_evidence
+                        if item["kind"] in {"waveform", "volume", "cine"}}
         if not set(cited).issubset(released_ids):
             return Receipt("invalid_command", command.target_id, play["revision"]), False
         submission = {
@@ -1485,7 +1576,8 @@ class SQLiteAuthority:
             "artifact_views": [dict(view) for view in play["artifact_views"] if view["at_ms"] <= submitted_at],
             "interpretation_aids": [dict(aid) for aid in play["interpretation_aids"] if aid["delivered_at_ms"] <= submitted_at],
             **({"platform_evidence": platform_evidence, "cited_artifact_ids": list(cited)}
-               if "platform" in play else {}),
+               if "platform" in play or "pulse_investigations" in play else {}),
+            **({"pulse_evidence": pulse_evidence} if "pulse_investigations" in play else {}),
             **({"laboratory_evidence": laboratory.evidence(play)} if "laboratory" in play else {}),
         }
 
@@ -1504,6 +1596,13 @@ class SQLiteAuthority:
                     play["schedule"] = [event for event in play["schedule"] if not (
                         event["subject_id"] == order_id and event["kind"] in
                         {"laboratory_capture", "laboratory_process", "laboratory_release"})]
+        if "pulse_investigations" in play:
+            for order_id, order in play["pulse_investigations"]["orders"].items():
+                if order["status"] in {"ordered", "processing"}:
+                    order["status"] = "cancelled"
+                    play["schedule"] = [event for event in play["schedule"] if not (
+                        event["subject_id"] == order_id and event["kind"] in
+                        {"pulse_trace_capture", "pulse_trace_process", "pulse_trace_release"})]
         # Freeze adjudication inputs before changing any outstanding order states.
         play["submission"] = submission
         play["debrief"] = self._build_debrief(play, case, submission, accessible_evidence)
@@ -1555,10 +1654,11 @@ class SQLiteAuthority:
         leading = submission["leading_diagnosis"]
         differential = submission["differential"]
         reasoning = submission["reasoning"]
-        if "platform" in play:
-            evidence = submission["platform_evidence"]
+        if "platform" in play or "pulse_investigations" in play:
+            evidence = submission["platform_evidence"] + submission.get("pulse_evidence", [])
             cited = set(submission["cited_artifact_ids"])
-            selected = sorted({order["investigation_id"] for order in play["platform"]["orders"].values()})
+            selected = sorted({order["investigation_id"] for order in play.get("platform", {}).get("orders", {}).values()}
+                              | {order["trace_id"] for order in play.get("pulse_investigations", {}).get("orders", {}).values()})
             return {
                 "rubric_version": "fixture-provider-rubric-v1",
                 "submitted_at_ms": submission["submitted_at_ms"],
@@ -1569,7 +1669,8 @@ class SQLiteAuthority:
                     "differential_quality": {"status": "reference_ranked" if differential == case.get("reference_differential", [])
                                              else "partial", "reference_order": list(case.get("reference_differential", []))},
                     "test_selection": ({"status": "engineering_only", "required": [], "selected": selected}
-                        if play["platform"]["configuration_id"] in {"investigations-1", "investigations-2"} else
+                        if "pulse_investigations" in play or
+                           play["platform"]["configuration_id"] in {"investigations-1", "investigations-2"} else
                         {"status": "required_tests_selected" if "engineering_waveform" in selected
                          else "missing_required_tests", "required": ["engineering_waveform"], "selected": selected}),
                     "evidence_binding": {"status": "linked" if cited else "none_cited",
@@ -1919,6 +2020,10 @@ class SQLiteAuthority:
                 if "physiology" not in play:
                     return False
                 laboratory.validate_orders(play)
+            if "pulse_investigations" in play:
+                if "physiology" not in play:
+                    return False
+                pulse_traces.validate(connection, play)
             continuation = play["continuation"]
             version = continuation["schema_version"]
             if type(version) is not int or version not in (1, 2):
@@ -1927,7 +2032,7 @@ class SQLiteAuthority:
             if continuation != {**basis, "integrity_sha256": _sha256(basis)}:
                 return False
             return version == 2 or self._legacy_continuation_valid(play, connection)
-        except (KeyError, TypeError, ValueError, OverflowError):
+        except (KeyError, TypeError, ValueError, OverflowError, PhysiologyError, OSError):
             return False
 
     @staticmethod
@@ -2069,6 +2174,9 @@ class SQLiteAuthority:
                 **({"laboratory": laboratory.projection(play, self.physiology is not None
                     and self.physiology.verify_available() and play["status"] == "active"
                     and continuation_status == "available")} if "physiology" in play else {}),
+                **({"pulse_investigations": pulse_traces.projection(play, self.physiology is not None
+                    and self.physiology.verify_available() and play["status"] == "active"
+                    and continuation_status == "available")} if "physiology" in play else {}),
                 "history": {"verified_prior_episodes": 0},
                 "subjective_reports": {
                     # This fixture represents one distinct episode, not one episode per utterance.
@@ -2113,6 +2221,23 @@ class SQLiteAuthority:
                 play["revision"], play["elapsed_ms"], play["status"])
 
     def read_waveform(self, actor, playthrough_id, artifact_id):
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
+            play = self._load_state(connection)["plays"].get(playthrough_id)
+            if play is not None and "pulse_investigations" in play:
+                if actor.role != "learner" or actor.actor_id != play["owner_id"]:
+                    return ArtifactAccess("forbidden")
+                if not self._continuation_available(play, connection, playthrough_id):
+                    return ArtifactAccess("restore_blocked")
+                for order in play["pulse_investigations"]["orders"].values():
+                    manifest = order["manifest"]
+                    if (order["status"] == "released" and manifest["artifact_id"] == artifact_id
+                            and manifest["visibility"] == "released"):
+                        try:
+                            return ArtifactAccess("available", {"manifest": public_manifest(manifest),
+                                                               "data": get_waveform(connection, manifest)})
+                        except (ValueError, KeyError, TypeError):
+                            return ArtifactAccess("corrupt_artifact")
         return self._read_platform_artifact(actor, playthrough_id, artifact_id, "f32le")
 
     def read_volume(self, actor, playthrough_id, artifact_id):

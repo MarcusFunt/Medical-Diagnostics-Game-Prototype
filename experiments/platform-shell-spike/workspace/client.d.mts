@@ -24,6 +24,14 @@ export interface LaboratoryOrder {
   observations?: { code: string; unit: string; value: number | null; status: string }[];
 }
 export interface LaboratoryProjection { panel_id: string; panels?: { id: string; label: string }[]; available: boolean; orders: LaboratoryOrder[] }
+export interface PulseTraceOrder {
+  order_id: string; trace_id: string; status: string; ordered_at_ms: number;
+  released_at_ms?: number; artifact?: PlatformArtifact;
+}
+export interface PulseTraceProjection {
+  available: boolean; condition?: { id: string; label: string } | null;
+  traces: { id: string; label: string }[]; orders: PulseTraceOrder[];
+}
 export interface PatientUtterance {
   question: string; answer: string; fact_refs: string[]; subjective_report: boolean; at_ms: number;
 }
@@ -40,6 +48,7 @@ export interface Projection {
     platform?: PlatformProjection;
     platform_configuration?: string;
     laboratory?: LaboratoryProjection;
+    pulse_investigations?: PulseTraceProjection;
     dialogue_history?: PatientUtterance[];
     monitor?: unknown;
     [key: string]: unknown;
@@ -57,6 +66,7 @@ export interface Snapshot {
   databaseId: string;
   catalog: string[];
   platformCatalog: PlatformDefinition[];
+  pulseConditions: { id: string; label: string }[];
   sessions: Session[];
   projection: Projection | null;
   artifact: { item: string; data: Record<string, unknown>; text: string; waveform?: DecodedWaveform; volume?: DecodedVolume; cine?: DecodedCine } | null;
@@ -81,7 +91,7 @@ export class WorkspaceClient {
   beginSignIn(): Promise<string | false>;
   signOut(): Promise<boolean>;
   select(play: string): Promise<boolean>;
-  start(caseId: string, providerConfiguration?: string): Promise<boolean>;
+  start(caseId: string, providerConfiguration?: string, pulseCondition?: string): Promise<boolean>;
   refresh(): Promise<boolean>;
   command(kind: string, payload: Record<string, unknown>, reviewed?: ReviewBinding): Promise<boolean>;
   inspect(item: string): Promise<boolean>;

@@ -367,7 +367,8 @@ async function handle(req,res) {
     if (u.pathname==="/api/auth/start") return reply(res,200,await startAuth(body?.return_to));
     if (u.pathname==="/api/auth/logout") {await logout();return reply(res,200,{connected:false});}
     if (u.pathname==="/api/start") return reply(res,200,await queuedPython({op:"start",case_id:body.case_id,
-      command_id:body.command_id,database_id:body.database_id,provider_configuration:body.provider_configuration}));
+      command_id:body.command_id,database_id:body.database_id,provider_configuration:body.provider_configuration,
+      pulse_condition:body.pulse_condition}));
     if (u.pathname==="/api/action") return reply(res,200,await queuedPython({
       op:"command",playthrough_id:body.playthrough_id,kind:body.kind,payload:body.payload,
       command_id:body.command_id,expected_revision:body.expected_revision,database_id:body.database_id}));

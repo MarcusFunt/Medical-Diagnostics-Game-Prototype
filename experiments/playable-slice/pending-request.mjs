@@ -3,7 +3,8 @@ export const PENDING_KEY="medical-game.pending.v1";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const database=/^[0-9a-f]{32}$/;
 const identifier=/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
-const kinds=new Set(["order_tests","order_platform_investigation","order_pulse_laboratory","open_platform_artifact","wait","ask_patient","open_artifact","request_interpretation","submit_diagnosis","review_case","skip_review"]);
+const kinds=new Set(["order_tests","order_platform_investigation","order_pulse_laboratory","order_pulse_trace","open_platform_artifact","wait","ask_patient","open_artifact","request_interpretation","submit_diagnosis","review_case","skip_review"]);
+const conditions=new Set(["copd","pneumonia","ards","anemia","systolic-dysfunction","dehydration"]);
 const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const matches=(pattern,v)=>typeof v==="string"&&pattern.test(v);
 const keys=(v,expected)=>object(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
@@ -18,8 +19,10 @@ export function parsePending(raw){
     if(!legacy&&b.database_id!==r.databaseId)return null;
     const extra=legacy?[]:["database_id"];
     const config=Object.hasOwn(b,"provider_configuration");
-    if(r.path==="/api/start"&&(!config||(!legacy&&["waveform-1","waveform-adapters-1","investigations-1","investigations-2"].includes(b.provider_configuration)))&&
-       keys(b,["case_id","command_id",...extra,...(config?["provider_configuration"]:[])])&&matches(identifier,b.case_id)){
+    const condition=Object.hasOwn(b,"pulse_condition");
+    if(r.path==="/api/start"&&(!config||(!legacy&&!condition&&["waveform-1","waveform-adapters-1","investigations-1","investigations-2"].includes(b.provider_configuration)))&&
+       (!condition||(!legacy&&b.case_id==="Fixture-A"&&conditions.has(b.pulse_condition)))&&
+       keys(b,["case_id","command_id",...extra,...(config?["provider_configuration"]:[]),...(condition?["pulse_condition"]:[])])&&matches(identifier,b.case_id)){
       return {...r,version:2,body:{...b,database_id:r.databaseId}};
     }
     if(r.path==="/api/action"&&keys(b,["playthrough_id","kind","expected_revision","payload","command_id",...extra])&&

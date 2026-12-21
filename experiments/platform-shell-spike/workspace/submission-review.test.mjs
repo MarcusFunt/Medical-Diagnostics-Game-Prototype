@@ -97,3 +97,25 @@ test("review binds released cine evidence", () => {
   p.data.platform.artifacts[0].modality = "image";
   assert.throws(() => makeReview(db, p, draft), /evidence/i);
 });
+
+test("review binds Pulse traces and hemodynamics and rejects private traces", () => {
+  const p = projection();
+  delete p.data.platform;
+  p.data.pulse_investigations = { orders: [
+    { order_id: "trace-1", trace_id: "pulse-capnography-v1", status: "released",
+      artifact: { artifact_id: "wave-1", modality: "waveform", format: "f32le",
+        acquired_at_ms: 4000, released_at_ms: 5000, sha256: "f".repeat(64) } },
+    { order_id: "trace-2", trace_id: "pulse-arterial-pressure-v1", status: "processing" },
+  ] };
+  p.data.laboratory = { orders: [
+    { order_id: "hemo", panel_id: "pulse-hemodynamics-v1", status: "released", source_revision: 3,
+      source_time_ms: 1000, released_at_ms: 3000, sha256: "a".repeat(64) },
+  ] };
+  const review = makeReview(db, p, draft);
+  assert.equal(review.evidence[0].label, "pulse-capnography-v1");
+  assert.deepEqual(review.payload.evidence_ids, ["wave-1"]);
+  assert.equal(review.laboratoryEvidence[0].id, "hemo");
+  assert.equal(review.outstanding[0].id, "trace-2");
+  p.data.pulse_investigations.orders[0].status = "processing";
+  assert.throws(() => makeReview(db, p, draft), /evidence/i);
+});

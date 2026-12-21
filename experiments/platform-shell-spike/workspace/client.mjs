@@ -23,7 +23,7 @@ function interviewFailure(cause) {
 }
 const initial = () => ({
   phase: "loading", busy: false, databaseId: "", catalog: [], sessions: [],
-  projection: null, artifact: null, platformCatalog: [], pending: false, issue: null,
+  projection: null, artifact: null, platformCatalog: [], pulseConditions: [], pending: false, issue: null,
   auth: { connected: false, model: null }, interviewQuestion: "", interviewIssue: null,
   interviewDraftError: false, message: "Loading local workspace…",
 });
@@ -88,6 +88,7 @@ export class WorkspaceClient {
       phase: "ready", databaseId: state.database_id,
       catalog: state.catalog.data.playable_case_ids, sessions: state.sessions,
       platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
+      pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [],
       projection: selection.projection, artifact: null,
       message: selection.missing ? "That saved encounter was not found." :
         selection.playId ? "Encounter restored." : "Choose a fictional encounter.",
@@ -204,10 +205,12 @@ export class WorkspaceClient {
       message: status === "committed" ? "Change saved." : "No change: " + status + "." });
     return status === "committed";
   }
-  async start(caseId, providerConfiguration) {
+  async start(caseId, providerConfiguration, pulseCondition) {
     if (!this.canAct() || !this.snapshot.catalog.includes(caseId)) return false;
+    if (pulseCondition && (providerConfiguration || !this.snapshot.pulseConditions.some(c => c.id === pulseCondition))) return false;
     return this.run(() => this.begin("/api/start", { case_id: caseId, command_id: this.uuid(),
-      ...(providerConfiguration ? { provider_configuration: providerConfiguration } : {}) }));
+      ...(providerConfiguration ? { provider_configuration: providerConfiguration } : {}),
+      ...(pulseCondition ? { pulse_condition: pulseCondition } : {}) }));
   }
   // Refresh only the read model. An unresolved mutation must be reconciled first.
   async refresh() {
@@ -222,7 +225,8 @@ export class WorkspaceClient {
       else {
         this.csrf = state.csrf;
         this.update({ auth: authState(state), sessions: state.sessions, catalog: state.catalog.data.playable_case_ids,
-          platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [] });
+          platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
+          pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [] });
       }
       return true;
     });
@@ -324,7 +328,9 @@ export class WorkspaceClient {
   closeArtifact() { this.update({ artifact: null }); }
   async inspectWaveform(artifactId) {
     const projection = this.snapshot.projection;
-    const released = projection?.data?.platform?.artifacts?.some(item => item.artifact_id === artifactId);
+    const released = projection?.data?.platform?.artifacts?.some(item => item.artifact_id === artifactId) ||
+      projection?.data?.pulse_investigations?.orders?.some(order =>
+        order.status === "released" && order.artifact?.artifact_id === artifactId);
     if (!this.canAct() || !released) return false;
     return this.run(async () => {
       if (projection.status === "active" &&

@@ -1,0 +1,14 @@
+{
+  "schema": "pulse-condition-profiles/1",
+  "engine_pin": "a1b46e061e400209cc5782068709153c7d487fbf",
+  "binding_sha256": "98d508df18094801477c9cd49bd18cefda2cd791089f62abb4882d6ce92dcc86",
+  "patient_sha256": "df99d070d06ae3b7f81e863e991499eabbe092f7c72c884146f293bf4c87eaa2",
+  "profiles": {
+    "copd": {"label": "COPD", "condition": "copd", "bronchitis": 0.45, "emphysema": 0.45},
+    "pneumonia": {"label": "Pneumonia", "condition": "pneumonia", "severity": 0.45},
+    "ards": {"label": "Acute respiratory distress syndrome", "condition": "ards", "severity": 0.65},
+    "anemia": {"label": "Chronic anemia", "condition": "anemia", "reduction": 0.25},
+    "systolic-dysfunction": {"label": "Chronic ventricular systolic dysfunction", "condition": "cvsd"},
+    "dehydration": {"label": "Dehydration", "condition": "dehydration", "severity": 0.15}
+  }
+}

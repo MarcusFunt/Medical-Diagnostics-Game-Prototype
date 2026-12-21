@@ -51,10 +51,19 @@ GAS = (
     ("oxygen-saturation", "physiology", "OxygenSaturation", None, None, "%", 100, 0, 100),
     CHEMISTRY[3],
 )
+HEMODYNAMICS = (
+    ("systolic-pressure", "physiology", "SystolicArterialPressure", None, "pressure", "mmHg", 1, 0, 800),
+    ("diastolic-pressure", "physiology", "DiastolicArterialPressure", None, "pressure", "mmHg", 1, 0, 800),
+    ("mean-arterial-pressure", "physiology", "MeanArterialPressure", None, "pressure", "mmHg", 1, 0, 800),
+    ("cardiac-output", "physiology", "CardiacOutput", None, "flow", "L/min", 1, 0, 50),
+    ("ejection-fraction", "physiology", "HeartEjectionFraction", None, None, "%", 100, 0, 100),
+    ("end-tidal-co2", "physiology", "EndTidalCarbonDioxidePressure", None, "pressure", "mmHg", 1, 0, 300),
+)
 PANELS = {
     PANEL: ("Pulse laboratory panel", MEASUREMENTS),
     "pulse-chemistry-v1": ("Pulse chemistry panel", CHEMISTRY),
     "pulse-gas-v1": ("Pulse blood gas panel", GAS),
+    "pulse-hemodynamics-v1": ("Pulse hemodynamics", HEMODYNAMICS),
 }
 
 
@@ -95,15 +104,25 @@ def read_native(runtime, blob, source_ms, expected_vitals, panel=PANEL):
     runtime._setup()
     try:
         from pulse.cdm.engine import SEDataRequest, SEDataRequestManager
-        from pulse.cdm.scalars import FrequencyUnit, PressureUnit, AmountPerVolumeUnit, MassPerVolumeUnit
+        from pulse.cdm.scalars import FrequencyUnit, PressureUnit, AmountPerVolumeUnit, MassPerVolumeUnit, VolumePerTimeUnit
         requests = [SEDataRequest.create_physiology_request(
             name, unit=FrequencyUnit.Per_min if unit == "1/min" else PressureUnit.mmHg)
             for _, name, unit, _ in FIELDS]
+        # Pulse deduplicates identical requests. Reuse the vital columns for
+        # panel measurements that request the same native quantity.
+        positions = {("physiology", name, None, "pressure" if unit == "mmHg" else "frequency"): i + 1
+                     for i, (_, name, unit, _) in enumerate(FIELDS)}
+        panel_positions = []
         units = {"count": AmountPerVolumeUnit.ct_Per_uL, "mass": MassPerVolumeUnit.mg_Per_dL,
-                 "protein": MassPerVolumeUnit.g_Per_dL, "pressure": PressureUnit.mmHg, None: None}
+                 "protein": MassPerVolumeUnit.g_Per_dL, "pressure": PressureUnit.mmHg,
+                 "flow": VolumePerTimeUnit.L_Per_min, None: None}
         for _, kind, name, substance, unit, *_ in PANELS[panel][1]:
-            requests.append(SEDataRequest.create_physiology_request(name, unit=units[unit]) if kind == "physiology"
-                            else SEDataRequest.create_substance_request(substance, name, unit=units[unit]))
+            key = (kind, name, substance, unit)
+            if key not in positions:
+                positions[key] = len(requests) + 1
+                requests.append(SEDataRequest.create_physiology_request(name, unit=units[unit]) if kind == "physiology"
+                                else SEDataRequest.create_substance_request(substance, name, unit=units[unit]))
+            panel_positions.append(positions[key])
         with tempfile.TemporaryDirectory(prefix="pulse-laboratory-", ignore_cleanup_errors=True) as td:
             path = Path(td) / "state.bin"
             path.write_bytes(blob)
@@ -112,7 +131,11 @@ def read_native(runtime, blob, source_ms, expected_vitals, panel=PANEL):
             engine.set_log_filename(str(Path(td) / "native.log"))
             if not engine.serialize_from_file(str(path), SEDataRequestManager(requests)):
                 raise PhysiologyError("restore_blocked")
-            result = decode_row(list(engine.pull_data()), source_ms, expected_vitals, panel)
+            row = list(engine.pull_data())
+            if len(row) != len(requests) + 1:
+                raise PhysiologyError("restore_blocked")
+            result = decode_row(row[:len(FIELDS) + 1] + [row[i] for i in panel_positions],
+                                source_ms, expected_vitals, panel)
             del engine
             return result
     except PhysiologyError:
@@ -121,9 +144,9 @@ def read_native(runtime, blob, source_ms, expected_vitals, panel=PANEL):
         raise PhysiologyError() from exc
 
 
-def capture(runtime, blob, source_ms, vitals, play_id, case_version, order_id, revision, capture_ms, panel=PANEL):
+def capture(runtime, blob, source_ms, vitals, play_id, case_version, order_id, revision, capture_ms, panel=PANEL, profile=PROFILE):
     observations = read_native(runtime, blob, source_ms, vitals, panel)
-    body = {"schema": VERSION, "panel_id": panel, "engine_pin": PIN, "profile": PROFILE,
+    body = {"schema": VERSION, "panel_id": panel, "engine_pin": PIN, "profile": profile,
             "playthrough_id": play_id, "case_version_id": case_version, "order_id": order_id,
             "source_revision": revision, "capture_at_ms": capture_ms, "source_time_ms": source_ms,
             "checkpoint_sha256": digest(blob), "observations": observations}
@@ -138,7 +161,8 @@ def validate_sample(sample, play, order_id, order):
         keys = {"schema", "panel_id", "engine_pin", "profile", "playthrough_id", "case_version_id",
                 "order_id", "source_revision", "capture_at_ms", "source_time_ms", "checkpoint_sha256", "observations"}
         if (set(b) != keys or canonical_sha256(b) != sample["sha256"] or b["schema"] != VERSION
-                or b["panel_id"] not in PANELS or b["panel_id"] != order["panel_id"] or b["engine_pin"] != PIN or b["profile"] != PROFILE
+                or b["panel_id"] not in PANELS or b["panel_id"] != order["panel_id"] or b["engine_pin"] != PIN
+                or b["profile"] != play["physiology"]["profile"]
                 or b["playthrough_id"] != play["playthrough_id"] or b["case_version_id"] != play["case_version_id"]
                 or b["order_id"] != order_id or b["capture_at_ms"] != order["capture_at_ms"]
                 or b["source_time_ms"] != order["capture_at_ms"] // STEP_MS * STEP_MS

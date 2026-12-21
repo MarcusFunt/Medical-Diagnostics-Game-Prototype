@@ -1,0 +1,33 @@
+{
+  "binding_sha256": "98d508df18094801477c9cd49bd18cefda2cd791089f62abb4882d6ce92dcc86",
+  "engine_pin": "a1b46e061e400209cc5782068709153c7d487fbf",
+  "patient_sha256": "df99d070d06ae3b7f81e863e991499eabbe092f7c72c884146f293bf4c87eaa2",
+  "profiles_sha256": "28a49d9e4fca11c2350a3dc64923f9bd92b5fe161a4aa3d14c3c422ff5c682da",
+  "schema": "pulse-condition-states/1",
+  "states": {
+    "anemia": {
+      "byte_length": 436303,
+      "sha256": "5715fa9237d085285387cad50e4274f3afa785a7af42947d4337321a35249666"
+    },
+    "ards": {
+      "byte_length": 435875,
+      "sha256": "b9fcd069d0e178227960f154f436882e54d5d0fec63dc2d8d5e84a3a40c0ef31"
+    },
+    "copd": {
+      "byte_length": 436040,
+      "sha256": "5310e9ea69de9d82b450bdc3e58ce7516c9ef3b8a4ad605185869c9ccaea6188"
+    },
+    "dehydration": {
+      "byte_length": 436532,
+      "sha256": "790e2d9c4e2ddf75ba9cf0b4cc8f47e05ebf8e310d5acb7a2b03901ebe31bba5"
+    },
+    "pneumonia": {
+      "byte_length": 435924,
+      "sha256": "63fe7337799658df24aef7781b5f06b15d3c5b5a1d37bf5c68f22c61d6bfb3f8"
+    },
+    "systolic-dysfunction": {
+      "byte_length": 436303,
+      "sha256": "e71684bca7a99376871bbb43982cbad4784c3314d5762d51a57dd5125f9c0bfa"
+    }
+  }
+}

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import pulse_conditions
 
 PIN = "a1b46e061e400209cc5782068709153c7d487fbf"
 BINDING_SHA = "98d508df18094801477c9cd49bd18cefda2cd791089f62abb4882d6ce92dcc86"
@@ -34,11 +35,17 @@ def valid_checkpoint(meta, blob, play):
     try:
         fields = {"schema","profile","engine_pin","adapter_version","format","playthrough_id","case_version_id",
                   "revision","gate_time_ms","source_time_ms","step_ms","origin_ms","remainder_ms","values","state_sha256"}
+        conditioned = meta.get("profile") == pulse_conditions.PROFILE
+        if conditioned:
+            fields |= {"condition_id", "initial_state_sha256"}
+            _, state = pulse_conditions.descriptor(meta["condition_id"])
+            if meta["initial_state_sha256"] != state["sha256"]:
+                return False
         integers = ("revision","gate_time_ms","source_time_ms","step_ms","origin_ms","remainder_ms")
         return (isinstance(meta,dict) and set(meta)==fields and meta["schema"]=="pulse-continuation/1" and
                 all(type(meta[k]) is int and meta[k]>=0 for k in integers) and
                 type(play["revision"]) is int and type(play["elapsed_ms"]) is int and
-                meta["profile"] == PROFILE and meta["engine_pin"] == PIN and
+                meta["profile"] in (PROFILE, pulse_conditions.PROFILE) and meta["engine_pin"] == PIN and
                 meta["adapter_version"] == VERSION and meta["format"] == "protobuf-binary" and
                 meta["playthrough_id"] == play["playthrough_id"] and
                 meta["case_version_id"] == play["case_version_id"] and
@@ -48,7 +55,7 @@ def valid_checkpoint(meta, blob, play):
                 meta["remainder_ms"] == play["elapsed_ms"] % STEP_MS and
                 finite_values(meta["values"]) and isinstance(blob,bytes) and 0 < len(blob) <= MAX_BYTES and
                 digest(blob)==meta["state_sha256"])
-    except (KeyError,TypeError,ValueError):
+    except (KeyError,TypeError,ValueError,OSError,AttributeError):
         return False
 
 class NativePulseRuntime:
@@ -97,13 +104,77 @@ class NativePulseRuntime:
         except PhysiologyError: raise
         except Exception as exc: raise PhysiologyError("restore_blocked") from exc
 
-    def open(self, blob=None, source_ms=0):
+    def open(self, blob=None, source_ms=0, condition_id=None):
         self._setup()
-        return NativeSession(self,blob,source_ms)
+        return NativeSession(self,blob,source_ms,condition_id)
+
+    def open_condition(self, condition_id):
+        try:
+            blob = pulse_conditions.load_state(condition_id)
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            raise PhysiologyError("restore_blocked") from exc
+        return self.open(blob, 0, condition_id)
+
+    def read_trace(self, blob, source_ms, expected_values, end_ms, end_values, trace_id):
+        """Replay a bounded read-only fork and check it against the live continuation."""
+        from pulse_investigations import DOPPLER_TRACE, DURATION_MS, PulseSignalUnavailable, SPECS, trace_value
+        if (trace_id not in SPECS or not isinstance(blob, bytes) or not 0 < len(blob) <= MAX_BYTES
+                or type(source_ms) is not int or source_ms < 0 or source_ms % STEP_MS
+                or end_ms != source_ms + DURATION_MS or not finite_values(expected_values)
+                or not finite_values(end_values)):
+            raise PhysiologyError("restore_blocked")
+        self._setup()
+        try:
+            from pulse.cdm.engine import SEDataRequest as R, SEDataRequestManager as M
+            from pulse.cdm.scalars import FrequencyUnit as F, PressureUnit as P, VolumePerTimeUnit as V
+            requests = [R.create_physiology_request(name, unit=F.Per_min if unit == "1/min" else P.mmHg)
+                        for _, name, unit, _ in FIELDS]
+            if trace_id == DOPPLER_TRACE:
+                requests.append(R.create_liquid_compartment_request("LeftHeart", "Outflow", V.mL_Per_s))
+            elif trace_id == "pulse-arterial-pressure-v1":
+                requests.append(R.create_physiology_request("ArterialPressure", P.mmHg))
+            else:
+                requests.append(R.create_gas_compartment_substance_request("Trachea", "CarbonDioxide", "PartialPressure", P.mmHg))
+            with tempfile.TemporaryDirectory(prefix="pulse-trace-", ignore_cleanup_errors=True) as td:
+                path = Path(td) / "state.bin"
+                path.write_bytes(blob)
+                engine = self.engine_cls()
+                engine.log_to_console(False)
+                engine.set_log_filename(str(Path(td) / "native.log"))
+                if not engine.serialize_from_file(str(path), M(requests)) or abs(engine._dt_s - STEP_MS / 1000) > 1e-12:
+                    raise PhysiologyError("restore_blocked")
+
+                def read(t):
+                    row = list(map(float, engine.pull_data()))
+                    if len(row) != 6 or not math.isfinite(row[0]) or abs(row[0] - t / 1000) > 1e-6:
+                        raise PhysiologyError("restore_blocked")
+                    return row
+
+                def bound(row, values):
+                    return finite_values(row[1:5]) and all(math.isclose(a, b, rel_tol=1e-8, abs_tol=1e-6)
+                                                           for a, b in zip(row[1:5], values))
+
+                row = read(source_ms)
+                if not bound(row, expected_values):
+                    raise PhysiologyError("restore_blocked")
+                samples = []
+                for t in range(source_ms, end_ms, STEP_MS):
+                    samples.append([trace_value(trace_id, row[5])])
+                    if not engine.advance_time():
+                        raise PhysiologyError()
+                    row = read(t + STEP_MS)
+                if not bound(row, end_values):
+                    raise PhysiologyError("restore_blocked")
+                del engine
+                return samples
+        except (PhysiologyError, PulseSignalUnavailable):
+            raise
+        except Exception as exc:
+            raise PhysiologyError() from exc
 
 class NativeSession:
-    def __init__(self, runtime, blob, source_ms):
-        self.runtime=runtime; self.source_ms=source_ms; self.samples={}
+    def __init__(self, runtime, blob, source_ms, condition_id=None):
+        self.runtime=runtime; self.source_ms=source_ms; self.samples={}; self.condition_id=condition_id
         try:
             self.engine=runtime.engine_cls()
             self.engine.log_to_console(False)
@@ -154,11 +225,16 @@ class NativeSession:
         except Exception as exc:raise PhysiologyError() from exc
 
 def metadata(play, session, blob):
-    return {"schema":"pulse-continuation/1","profile":PROFILE,"engine_pin":PIN,"adapter_version":VERSION,
+    condition_id = getattr(session, "condition_id", None)
+    condition = {}
+    if condition_id is not None:
+        _, state = pulse_conditions.descriptor(condition_id)
+        condition = {"condition_id": condition_id, "initial_state_sha256": state["sha256"]}
+    return {"schema":"pulse-continuation/1","profile":pulse_conditions.PROFILE if condition else PROFILE,"engine_pin":PIN,"adapter_version":VERSION,
             "format":"protobuf-binary","playthrough_id":play["playthrough_id"],"case_version_id":play["case_version_id"],
             "revision":play["revision"],"gate_time_ms":play["elapsed_ms"],"source_time_ms":session.source_ms,
             "step_ms":STEP_MS,"origin_ms":0,"remainder_ms":play["elapsed_ms"]%STEP_MS,
-            "values":list(session.values),"state_sha256":digest(blob)}
+            "values":list(session.values),"state_sha256":digest(blob), **condition}
 
 def monitor_packet(play, valid):
     meta=play["physiology"]
