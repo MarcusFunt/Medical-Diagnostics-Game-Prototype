@@ -14,6 +14,7 @@ Diagnosis-only remains the gameplay scope unless explicitly revised.
 - Player UI, HTTP server and AI bridge: [experiments/playable-slice](experiments/playable-slice/)
 - Transactional clinical clock and case authority: [experiments/gate-a](experiments/gate-a/)
 - Dependency pins and Pulse repair: [tools/pulse](tools/pulse/)
+- Public MIMIC-IV demo importer: [tools/mimic_iv](tools/mimic_iv/README.md)
 - Historical selection and experiment records: [research](research/)
 - Retired Python UI: [legacy](legacy/README.md)
 
