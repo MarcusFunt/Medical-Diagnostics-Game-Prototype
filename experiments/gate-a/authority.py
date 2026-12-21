@@ -1670,7 +1670,7 @@ class SQLiteAuthority:
                                              else "partial", "reference_order": list(case.get("reference_differential", []))},
                     "test_selection": ({"status": "engineering_only", "required": [], "selected": selected}
                         if "pulse_investigations" in play or
-                           play["platform"]["configuration_id"] in {"investigations-1", "investigations-2"} else
+                           play["platform"]["configuration_id"] in {"investigations-1", "investigations-2", "reference-data-1"} else
                         {"status": "required_tests_selected" if "engineering_waveform" in selected
                          else "missing_required_tests", "required": ["engineering_waveform"], "selected": selected}),
                     "evidence_binding": {"status": "linked" if cited else "none_cited",

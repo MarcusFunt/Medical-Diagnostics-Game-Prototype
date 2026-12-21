@@ -1,0 +1,65 @@
+[
+  {
+    "id": "fecgsyn",
+    "title": "FECGSYNDB",
+    "url": "https://physionet.org/content/fecgsyndb/1.0.0/",
+    "rights": "ODC Attribution 1.0",
+    "availability": "Bundled derivative",
+    "scope": "Two abdominal projections of a simulated fetal ECG component. Source units are dimensionless.",
+    "citation": "Andreotti, Behar, Zaunseder, Oster and Clifford, Physiol. Meas. 37, 627–648, 2016. DOI 10.13026/C21P4T."
+  },
+  {
+    "id": "cirs",
+    "title": "Off-Grid Ultrasound, CIRS simulation",
+    "url": "https://zenodo.org/records/14925758",
+    "rights": "MIT",
+    "availability": "Bundled derivative",
+    "scope": "A relative-intensity image reconstructed from simulated RF. The image is independent of the Pulse patient.",
+    "citation": "Vincent van de Schaft, Off-Grid Ultrasound Imaging by Stochastic Optimization, Zenodo, 2025. DOI 10.5281/zenodo.14925758."
+  },
+  {
+    "id": "vitaldb",
+    "title": "VitalDB",
+    "url": "https://vitaldb.net/dataset/?query=overview",
+    "rights": "CC BY 4.0",
+    "availability": "Research reference",
+    "scope": "Surgical waveforms including arterial pressure and capnography. Track availability varies. No records are bundled.",
+    "citation": "Lee et al., VitalDB, a high-fidelity multi-parameter vital signs database in surgical patients, Scientific Data, 2022."
+  },
+  {
+    "id": "ptb-xl",
+    "title": "PTB-XL",
+    "url": "https://physionet.org/content/ptb-xl/1.0.3/",
+    "rights": "CC BY 4.0",
+    "availability": "Research reference",
+    "scope": "Clinical 12-lead ECG records. No records are bundled.",
+    "citation": "Wagner et al., PTB-XL, PhysioNet version 1.0.3. DOI 10.13026/kfzx-aw45."
+  },
+  {
+    "id": "mimic-echo",
+    "title": "MIMIC-IV-Echo",
+    "url": "https://physionet.org/content/mimic-iv-echo/1.0.1/",
+    "rights": "Credentialed data use agreement",
+    "availability": "Research reference",
+    "scope": "Echocardiography DICOM and measurements linked to MIMIC-IV. Access and redistribution are restricted.",
+    "citation": "PhysioNet MIMIC-IV-Echo, version 1.0.1. Consult the source for access and citation requirements."
+  },
+  {
+    "id": "echoxflow",
+    "title": "EchoXFlow",
+    "url": "https://huggingface.co/datasets/Ahus-AIM/EchoXFlow",
+    "rights": "CC BY-NC-SA 4.0",
+    "availability": "Research reference",
+    "scope": "Echocardiographic B-mode and Doppler recordings. Noncommercial and share-alike terms apply.",
+    "citation": "Ahus-AIM, EchoXFlow. Consult the dataset card for attribution and limitations."
+  },
+  {
+    "id": "open-h-rf",
+    "title": "Open-H-RF",
+    "url": "https://open-h.github.io/Open-H-RF/",
+    "rights": "CC BY 4.0, check individual subsets",
+    "availability": "Research reference",
+    "scope": "Ultrasound RF channel data and reconstruction geometry. Subset permissions must be checked.",
+    "citation": "Open-H-RF dataset collection. Cite the selected subset and its original publication."
+  }
+]

@@ -60,6 +60,9 @@ export interface Session {
   status: string;
   elapsed_ms: number;
 }
+export interface ReferenceSource {
+  id: string; title: string; url: string; rights: string; availability: string; scope: string; citation: string;
+}
 export interface Snapshot {
   phase: "loading" | "ready" | "blocked" | "error";
   busy: boolean;
@@ -67,6 +70,7 @@ export interface Snapshot {
   catalog: string[];
   platformCatalog: PlatformDefinition[];
   pulseConditions: { id: string; label: string }[];
+  referenceSources: ReferenceSource[];
   sessions: Session[];
   projection: Projection | null;
   artifact: { item: string; data: Record<string, unknown>; text: string; waveform?: DecodedWaveform; volume?: DecodedVolume; cine?: DecodedCine } | null;

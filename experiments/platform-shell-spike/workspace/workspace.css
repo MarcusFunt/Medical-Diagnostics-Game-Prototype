@@ -184,3 +184,7 @@ h2 { font-size: 1.2rem; }
 .work-volume-frame canvas { display: block; cursor: crosshair; }
 .work-pixel-input { display: flex; flex-wrap: wrap; gap: .75rem; margin: .5rem 0; }
 .work-pixel-input input { width: 5rem; }
+
+.work-wave-cursor { stroke: #b45309; fill: #b45309; }
+.work-wave-cursor line { stroke-width: 1.5; stroke-dasharray: 4 3; }
+.work-wave-cursor text { stroke: none; font-size: 12px; font-weight: 700; }

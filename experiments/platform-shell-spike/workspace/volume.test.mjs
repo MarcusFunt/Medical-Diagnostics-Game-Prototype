@@ -32,3 +32,9 @@ test("volume rejects corrupt bytes, invalid geometry and oversized shapes", asyn
     const packet = fixture(); change(packet); await assert.rejects(() => decodeVolume(packet));
   }
 });
+
+test("image window defaults can use the actual intensity range", async () => {
+  const { volumeRange } = await import("./volume.mjs");
+  const volume = await decodeVolume(fixture());
+  assert.deepEqual(volumeRange(volume), { min: 0, max: 1100 });
+});

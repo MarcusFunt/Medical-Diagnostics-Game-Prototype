@@ -23,7 +23,7 @@ function interviewFailure(cause) {
 }
 const initial = () => ({
   phase: "loading", busy: false, databaseId: "", catalog: [], sessions: [],
-  projection: null, artifact: null, platformCatalog: [], pulseConditions: [], pending: false, issue: null,
+  projection: null, artifact: null, platformCatalog: [], pulseConditions: [], referenceSources: [], pending: false, issue: null,
   auth: { connected: false, model: null }, interviewQuestion: "", interviewIssue: null,
   interviewDraftError: false, message: "Loading local workspace…",
 });
@@ -89,6 +89,8 @@ export class WorkspaceClient {
       catalog: state.catalog.data.playable_case_ids, sessions: state.sessions,
       platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
       pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [],
+      referenceSources: Array.isArray(state.reference_sources) ? state.reference_sources.filter(source =>
+        source && typeof source.url === "string" && source.url.startsWith("https://")) : [],
       projection: selection.projection, artifact: null,
       message: selection.missing ? "That saved encounter was not found." :
         selection.playId ? "Encounter restored." : "Choose a fictional encounter.",
@@ -226,7 +228,9 @@ export class WorkspaceClient {
         this.csrf = state.csrf;
         this.update({ auth: authState(state), sessions: state.sessions, catalog: state.catalog.data.playable_case_ids,
           platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
-          pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [] });
+          pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [],
+          referenceSources: Array.isArray(state.reference_sources) ? state.reference_sources.filter(source =>
+            source && typeof source.url === "string" && source.url.startsWith("https://")) : [] });
       }
       return true;
     });

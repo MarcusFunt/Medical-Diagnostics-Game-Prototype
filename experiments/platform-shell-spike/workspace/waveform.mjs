@@ -74,3 +74,40 @@ export function channelSeries(wave, channel, window = {}) {
   }
   return { points, startMs, endMs, min: bounds[channel].min, max: bounds[channel].max, label: c.label, unit: c.unit };
 }
+
+// Cursor measurements always use original calibrated samples, including when
+// the displayed line is an envelope of a longer recording.
+export function sampleAt(wave, channel, frame) {
+  const { manifest: m, view } = wave;
+  if (!integer(channel) || channel >= m.channels.length || !integer(frame) || frame >= m.shape[0])
+    throw Error("Invalid waveform sample.");
+  const c = m.channels[channel], s = m.sampling;
+  return { time_ms: s.start_ms + frame * 1000 / s.sample_rate_hz,
+    value: view.getFloat32((frame * m.shape[1] + channel) * 4, true) * c.scale + c.offset };
+}
+
+export function sampleWindow(wave, startMs, endMs) {
+  const s = wave.manifest.sampling, frames = wave.manifest.shape[0];
+  if (!finite(startMs) || !finite(endMs) || endMs <= startMs) throw Error("Invalid sample window.");
+  const first = Math.max(0, Math.ceil((startMs - s.start_ms) * s.sample_rate_hz / 1000 - 1e-9));
+  const last = Math.min(frames - 1, Math.ceil((endMs - s.start_ms) * s.sample_rate_hz / 1000 - 1e-9) - 1);
+  return first <= last ? { first, last } : null;
+}
+
+export function measureSamples(wave, channel, a, b) {
+  const from = sampleAt(wave, channel, a), to = sampleAt(wave, channel, b);
+  return { from, to, deltaMs: to.time_ms - from.time_ms, deltaValue: to.value - from.value };
+}
+
+export function sampleStatistics(wave, channel, startMs, endMs) {
+  const range = sampleWindow(wave, startMs, endMs);
+  if (!range) return null;
+  let min = Infinity, max = -Infinity, sum = 0, peakFrame = range.first;
+  for (let frame = range.first; frame <= range.last; frame++) {
+    const { value } = sampleAt(wave, channel, frame);
+    min = Math.min(min, value);
+    if (value > max) { max = value; peakFrame = frame; }
+    sum += value;
+  }
+  return { min, max, mean: sum / (range.last - range.first + 1), peakFrame };
+}

@@ -33,3 +33,25 @@ test("corrupt bytes, invalid dimensions, and invalid calibration are rejected", 
   const calibration = fixture(); calibration.manifest.channels[0].scale = 0;
   await assert.rejects(() => decodeWaveform(calibration));
 });
+
+test("cursor measurements use original calibrated frames and enforce bounds", async () => {
+  const { sampleAt, sampleWindow, measureSamples } = await import("./waveform.mjs");
+  const wave = await decodeWaveform(fixture());
+  assert.deepEqual(sampleAt(wave, 1, 2), { time_ms: 2000, value: -30 });
+  assert.deepEqual(sampleWindow(wave, 1250, 2000), { first: 1, last: 1 });
+  assert.equal(sampleWindow(wave, 2100, 2500), null);
+  assert.deepEqual(measureSamples(wave, 1, 0, 2), {
+    from: { time_ms: 1000, value: -10 }, to: { time_ms: 2000, value: -30 },
+    deltaMs: 1000, deltaValue: -20,
+  });
+  assert.throws(() => sampleAt(wave, 0, 3));
+  assert.throws(() => sampleAt(wave, 2, 0));
+  assert.throws(() => sampleWindow(wave, NaN, 2000));
+});
+
+test("window statistics use every original sample", async () => {
+  const { sampleStatistics } = await import("./waveform.mjs");
+  const wave = await decodeWaveform(fixture());
+  assert.deepEqual(sampleStatistics(wave, 0, 1000, 2500), { min: 3, max: 7, mean: 5, peakFrame: 2 });
+  assert.equal(sampleStatistics(wave, 0, 2100, 2500), null);
+});

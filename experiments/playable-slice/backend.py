@@ -22,6 +22,7 @@ from port import Actor, Command
 from workers import StubWorker
 from pulse_adapter import NativePulseRuntime
 import pulse_conditions
+import reference_sources
 from provider_dispatch import WaveformDispatchers
 
 DB = Path(os.environ.get("GAME_DB_PATH", str(HERE / "local-demo.sqlite3"))).resolve()
@@ -102,7 +103,7 @@ def handle(request):
         return {"status": "unsupported_operation"}
     configuration = request.get("provider_configuration") if op == "start" else None
     condition = request.get("pulse_condition") if op == "start" else None
-    if configuration is not None and configuration not in ("waveform-1", "waveform-adapters-1", "investigations-1", "investigations-2"):
+    if configuration is not None and configuration not in ("waveform-1", "waveform-adapters-1", "investigations-1", "investigations-2", "reference-data-1"):
         return {"status": "invalid_command"}
     if condition is not None and (not isinstance(condition, str) or configuration is not None):
         return {"status": "invalid_command"}
@@ -138,7 +139,7 @@ def handle(request):
             selected_projection = None
         projection = to_dict(selected_projection) if selected_projection else None
         return {"status": "ok", "database_id": database_identity(), "catalog": to_dict(cases), "sessions": entries,
-                **({"platform_catalog": dispatcher.catalog(),
+                **({"platform_catalog": dispatcher.catalog(), "reference_sources": reference_sources.catalog(),
                     "pulse_conditions": pulse_conditions.catalog() if physiology and physiology.verify_available() else []}
                    if request.get("view") == "workspace" else {}),
                 "projection": projection}

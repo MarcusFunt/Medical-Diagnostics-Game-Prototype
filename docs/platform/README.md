@@ -17,3 +17,6 @@ remains the production entry point. The shell spike is an isolated preview.
 - [Extended investigation fixtures](ADR-006-extended-investigations.md)
 - [Native Pulse condition investigations and data sources](ADR-007-pulse-condition-investigations.md)
 - [Pulse condition validation](VALIDATION-2026-12-21-pulse-conditions.md)
+
+- [Simulated reference data and measurement tools](ADR-008-reference-data-and-measurements.md)
+- [Reference data and measurement validation](VALIDATION-2026-12-21-reference-data.md)

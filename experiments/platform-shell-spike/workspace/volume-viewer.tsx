@@ -1,11 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
-import { pixelDistance, volumeSlice } from "./volume.mjs";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { pixelDistance, volumeSlice, volumeRange } from "./volume.mjs";
 import type { DecodedVolume, Pixel } from "./volume.mjs";
 
 export function VolumeViewer({ volume }: { volume: DecodedVolume }) {
   const [slices, rows, columns] = volume.manifest.shape;
   const [slice, setSlice] = useState(Math.floor(slices / 2));
-  const [width, setWidth] = useState(3000), [level, setLevel] = useState(1500), [zoom, setZoom] = useState(4);
+  const bounds = useMemo(() => volumeRange(volume), [volume]);
+  const [width, setWidth] = useState(Math.max(1, bounds.max - bounds.min));
+  const [level, setLevel] = useState((bounds.min + bounds.max) / 2), [zoom, setZoom] = useState(4);
   const [a, setA] = useState<Pixel | null>(null), [b, setB] = useState<Pixel | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -16,7 +18,7 @@ export function VolumeViewer({ volume }: { volume: DecodedVolume }) {
   const changeSlice = (n: number) => { setSlice(n); setA(null); setB(null); };
   const distance = a && b ? pixelDistance(volume, a, b) : null;
   return <section className="work-waveform" aria-label="Image stack viewer">
-    <h3>Synthetic image stack</h3>
+    <h3>Image stack</h3>
     <p className="work-muted">{slices} slices · spacing {volume.manifest.spatial.spacing_mm.join(" × ")} mm
       (slice, row, column) · verified checksum</p>
     <div className="work-wave-controls">
@@ -30,7 +32,7 @@ export function VolumeViewer({ volume }: { volume: DecodedVolume }) {
         {[1, 2, 4, 6, 8].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
     </div>
     <div className="work-volume-frame"><canvas ref={canvas} width={columns} height={rows}
-      role="img" aria-label={"Synthetic image slice " + (slice + 1)}
+      role="img" aria-label={"Image slice " + (slice + 1)}
       style={{ width: columns * zoom, height: rows * zoom, imageRendering: "pixelated" }}
       onClick={e => {
         const rect = e.currentTarget.getBoundingClientRect();

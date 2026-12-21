@@ -50,6 +50,12 @@ def configure_condition(config, spec):
         conditions.get_chronic_anemia().get_reduction_factor().set_value(spec["reduction"])
     elif kind == "cvsd":
         conditions.get_chronic_ventricular_systolic_dysfunction()
+    elif kind == "fibrosis":
+        conditions.get_pulmonary_fibrosis().get_severity().set_value(spec["severity"])
+    elif kind == "renal-stenosis":
+        condition = conditions.get_chronic_renal_stenosis()
+        condition.get_left_kidney_severity().set_value(spec["severity"])
+        condition.get_right_kidney_severity().set_value(spec["severity"])
     elif kind == "dehydration":
         conditions.get_dehydration().get_severity().set_value(spec["severity"])
     else:

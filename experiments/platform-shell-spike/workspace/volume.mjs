@@ -46,3 +46,13 @@ export function pixelDistance(volume, a, b) {
   const [, dy, dx] = volume.manifest.spatial.spacing_mm;
   return Math.hypot((a.row - b.row) * dy, (a.column - b.column) * dx);
 }
+
+export function volumeRange(volume) {
+  const count = volume.manifest.byte_length / 2;
+  let min = Infinity, max = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const value = volume.view.getUint16(i * 2, true);
+    min = Math.min(min, value); max = Math.max(max, value);
+  }
+  return { min, max };
+}

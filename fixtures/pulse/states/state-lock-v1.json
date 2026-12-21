@@ -2,7 +2,7 @@
   "binding_sha256": "98d508df18094801477c9cd49bd18cefda2cd791089f62abb4882d6ce92dcc86",
   "engine_pin": "a1b46e061e400209cc5782068709153c7d487fbf",
   "patient_sha256": "df99d070d06ae3b7f81e863e991499eabbe092f7c72c884146f293bf4c87eaa2",
-  "profiles_sha256": "28a49d9e4fca11c2350a3dc64923f9bd92b5fe161a4aa3d14c3c422ff5c682da",
+  "profiles_sha256": "1cc102ea4d2caa085275cae8d1149dd1e2a08909769f0e91472ba4aaeb74e2a2",
   "schema": "pulse-condition-states/1",
   "states": {
     "anemia": {
@@ -21,9 +21,17 @@
       "byte_length": 436532,
       "sha256": "790e2d9c4e2ddf75ba9cf0b4cc8f47e05ebf8e310d5acb7a2b03901ebe31bba5"
     },
+    "fibrosis": {
+      "byte_length": 435767,
+      "sha256": "f4b755d4e9d382b4e9fa88b695ef3b7b2a6a0ea882e7e4a5588ba70dcbc45248"
+    },
     "pneumonia": {
       "byte_length": 435924,
       "sha256": "63fe7337799658df24aef7781b5f06b15d3c5b5a1d37bf5c68f22c61d6bfb3f8"
+    },
+    "renal-stenosis": {
+      "byte_length": 436498,
+      "sha256": "d2f292cb04a29e363710a7da68cd39f357a91db232cd4c7d11cec456d5dd073f"
     },
     "systolic-dysfunction": {
       "byte_length": 436303,

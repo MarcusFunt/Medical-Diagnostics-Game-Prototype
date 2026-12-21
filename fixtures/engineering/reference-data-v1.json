@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "schema_version": 1,
+      "profile_id": "engineering-reference",
+      "profile_version": "1",
+      "demographics": {
+        "age_years": 35,
+        "sex": "unspecified"
+      },
+      "initial_parameters": [
+        {
+          "code": "fixture-gain",
+          "unit": "1",
+          "value": 1
+        }
+      ],
+      "context": "Public simulated reference data for engineering review",
+      "provenance_id": "prov-engineering-reference",
+      "allowed_capabilities": [
+        "engineering-reference"
+      ]
+    }
+  ],
+  "providers": [
+    {
+      "schema_version": 1,
+      "provider_id": "engineering-reference",
+      "provider_version": "1",
+      "pin": "reference-data-1",
+      "domain": "waveform",
+      "kind": "continuous",
+      "inputs": [
+        {
+          "code": "fixture-gain",
+          "unit": "1",
+          "min": 1,
+          "max": 1,
+          "mutable": false
+        }
+      ],
+      "outputs": [
+        {
+          "code": "volume-intensity",
+          "unit": "1"
+        },
+        {
+          "code": "fecg-abdominal-one",
+          "unit": "1"
+        },
+        {
+          "code": "fecg-abdominal-two",
+          "unit": "1"
+        }
+      ],
+      "dependencies": [],
+      "step_ms": null,
+      "restore": "serialized",
+      "resource_limits": {
+        "max_advance_ms": 900000,
+        "max_samples": 100000
+      },
+      "validation_scope": "Procedural engineering fixtures only"
+    }
+  ],
+  "investigations": [
+    {
+      "schema_version": 1,
+      "investigation_id": "engineering_image_stack",
+      "version": "1",
+      "label": "Synthetic image stack",
+      "specimen": "",
+      "method": "Fictional engineering fixture",
+      "requirements": [
+        {
+          "provider_id": "engineering-reference",
+          "code": "volume-intensity",
+          "unit": "1"
+        }
+      ],
+      "collection_delay_ms": 1000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "reference_fecgsyn",
+      "version": "1",
+      "label": "FECGSYNDB simulated fetal ECG",
+      "specimen": "",
+      "method": "Public simulated dataset derivative",
+      "requirements": [
+        {
+          "provider_id": "engineering-reference",
+          "code": "fecg-abdominal-one",
+          "unit": "1"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "fecg-abdominal-two",
+          "unit": "1"
+        }
+      ],
+      "collection_delay_ms": 5000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    },
+    {
+      "schema_version": 1,
+      "investigation_id": "reference_cirs_ultrasound",
+      "version": "1",
+      "label": "CIRS simulated ultrasound reconstruction",
+      "specimen": "",
+      "method": "Public simulated dataset derivative",
+      "requirements": [
+        {
+          "provider_id": "engineering-reference",
+          "code": "volume-intensity",
+          "unit": "1"
+        }
+      ],
+      "collection_delay_ms": 1000,
+      "processing_delay_ms": 1000,
+      "release_delay_ms": 1000,
+      "release_policy": "automatic",
+      "result_schema": "ArtifactManifest",
+      "failure_disposition": "unavailable"
+    }
+  ],
+  "configurations": [
+    {
+      "schema_version": 1,
+      "configuration_id": "reference-data-1",
+      "profile_id": "engineering-reference",
+      "profile_version": "1",
+      "providers": [
+        {
+          "provider_id": "engineering-reference",
+          "provider_version": "1"
+        }
+      ],
+      "owners": [
+        {
+          "provider_id": "engineering-reference",
+          "code": "volume-intensity",
+          "unit": "1"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "fecg-abdominal-one",
+          "unit": "1"
+        },
+        {
+          "provider_id": "engineering-reference",
+          "code": "fecg-abdominal-two",
+          "unit": "1"
+        }
+      ]
+    }
+  ],
+  "provenance": [
+    {
+      "schema_version": 1,
+      "provenance_id": "prov-engineering-reference",
+      "source_kind": "procedural",
+      "model_id": "engineering-reference",
+      "model_version": "1",
+      "input_ids": [],
+      "seed": null,
+      "source_reference": "Internal fictional image stack",
+      "transforms": [
+        "Procedural frames and time series encoded in declared units"
+      ],
+      "rights": "internal_derived",
+      "validation_status": "engineering_verified"
+    },
+    {
+      "schema_version": 1,
+      "provenance_id": "prov-fecgsyn",
+      "source_kind": "simulated",
+      "model_id": "fecgsyn",
+      "model_version": "1.0.0",
+      "input_ids": [],
+      "seed": null,
+      "source_reference": "Andreotti et al. FECGSYNDB, PhysioNet, https://doi.org/10.13026/C21P4T",
+      "transforms": [
+        "First 5 s, abdominal channels 1 and 2 of simulated fetal component",
+        "WFDB signed 16-bit samples divided by source gain 3000, dimensionless nu"
+      ],
+      "rights": "licensed",
+      "validation_status": "engineering_verified"
+    },
+    {
+      "schema_version": 1,
+      "provenance_id": "prov-cirs-ultrasound",
+      "source_kind": "simulated",
+      "model_id": "off-grid-ultrasound",
+      "model_version": "14925758",
+      "input_ids": [],
+      "seed": null,
+      "source_reference": "van de Schaft. Off-Grid Ultrasound Imaging by Stochastic Optimization, https://doi.org/10.5281/zenodo.14925758",
+      "transforms": [
+        "Delay-and-sum reconstruction of three simulated RF transmissions, no lens correction",
+        "50 dB relative log envelope, 0.5 mm grid, u16 display range 0–4095"
+      ],
+      "rights": "licensed",
+      "validation_status": "engineering_verified"
+    }
+  ]
+}

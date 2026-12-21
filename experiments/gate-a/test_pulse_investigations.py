@@ -242,7 +242,7 @@ class ConditionDescriptors(unittest.TestCase):
 
     def test_catalog_and_state_integrity(self):
         profiles, states = pulse_conditions.descriptors()
-        self.assertEqual(set(profiles), {"copd", "pneumonia", "ards", "anemia", "systolic-dysfunction", "dehydration"})
+        self.assertEqual(set(profiles), {"copd", "pneumonia", "ards", "anemia", "systolic-dysfunction", "dehydration", "fibrosis", "renal-stenosis"})
         with self.assertRaises(ValueError):
             pulse_conditions.descriptor("../../outside")
         for key in states:

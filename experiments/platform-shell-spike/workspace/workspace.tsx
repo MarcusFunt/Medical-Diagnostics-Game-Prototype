@@ -15,12 +15,13 @@ import type { Draft, DraftSnapshot } from "./drafts.mjs";
 import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
 import type { SubmissionReview } from "./submission-review.mjs";
 
-type Section = "overview" | "interview" | "investigations" | "reasoning" | "developer";
+type Section = "overview" | "interview" | "investigations" | "reasoning" | "data-sources" | "developer";
 const sections: { id: Section; label: string }[] = [
   { id: "overview", label: "Encounter" },
   { id: "interview", label: "Patient interview" },
   { id: "investigations", label: "Investigations" },
   { id: "reasoning", label: "Reasoning" },
+  { id: "data-sources", label: "Data sources" },
   { id: "developer", label: "Developer sandbox" },
 ];
 const client = new WorkspaceClient({
@@ -45,7 +46,7 @@ function Sidebar({ state, section, navigate, select, start }: {
     <nav aria-label="Workspace sections" className="work-nav">
       {sections.map(s => <button key={s.id} aria-current={section === s.id ? "page" : undefined}
         disabled={state.busy || state.phase !== "ready" ||
-          (s.id !== "overview" && s.id !== "developer" && !state.projection)} onClick={() => navigate(s.id)}>{s.label}</button>)}
+          (s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && !state.projection)} onClick={() => navigate(s.id)}>{s.label}</button>)}
     </nav>
     <div className="work-side-group"><h2>Case library</h2>
       {state.catalog.map(id => <button key={id} disabled={!enabled}
@@ -64,6 +65,9 @@ function Sidebar({ state, section, navigate, select, start }: {
       {state.platformCatalog.some(item => item.configuration_id === "waveform-adapters-1") &&
         <button disabled={!enabled} onClick={() => start("Fixture-A", "waveform-adapters-1")}>
           New waveform adapter encounter</button>}
+      {state.platformCatalog.some(item => item.configuration_id === "reference-data-1") &&
+        <button disabled={!enabled} onClick={() => start("Fixture-A", "reference-data-1")}>
+          New reference dataset encounter</button>}
       {!!state.pulseConditions.length && <div className="work-field">
         <label>Pulse engineering condition<select value={condition} onChange={event => setCondition(event.target.value)}>
           <option value="">Select a condition</option>
@@ -84,6 +88,18 @@ function Sidebar({ state, section, navigate, select, start }: {
     </div>
     <a className="work-legacy-link" href="/">Open existing player</a>
   </aside>;
+}
+
+function DataSources({ state }: { state: Snapshot }) {
+  return <section className="work-card"><h2>Biomedical data sources</h2>
+    <p>Bundled derivatives can be ordered in a reference dataset encounter. Research references are links for evaluation.</p>
+    <ul className="work-list">{state.referenceSources.map(source => <li key={source.id}>
+      <div><strong>{source.title}</strong><small>{source.availability} · {source.rights}</small>
+        <p>{source.scope}</p><small>{source.citation}</small>
+        <a href={source.url} target="_blank" rel="noreferrer">Open source</a></div>
+    </li>)}</ul>
+    {!state.referenceSources.length && <p>Source catalog unavailable.</p>}
+  </section>;
 }
 
 function Monitor({ projection }: { projection: Projection }) {
@@ -299,7 +315,9 @@ function PlatformInvestigations({ state }: { state: Snapshot }) {
   const disabled = !client.canAct() || p.status !== "active";
   return <>
     <section className="work-card"><h2>Provider investigations</h2>
-      <p className="work-muted">Fictional engineering data. Results appear after collection, processing and release.</p>
+      <p className="work-muted">{p.data.platform_configuration === "reference-data-1"
+        ? "Public simulated reference data. Results appear after collection, processing and release."
+        : "Fictional engineering data. Results appear after collection, processing and release."}</p>
       <ul className="work-list">{state.platformCatalog.filter(definition =>
         (definition.configuration_id || "waveform-1") === (p.data.platform_configuration || "waveform-1")
       ).map(definition =>
@@ -312,7 +330,7 @@ function PlatformInvestigations({ state }: { state: Snapshot }) {
       <div className="work-actions" aria-label="Advance clinical time">
         <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 1000 })}>Advance 1 s</button>
         <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 5000 })}>Advance 5 s</button>
-        {p.data.platform_configuration === "waveform-adapters-1" &&
+        {["waveform-adapters-1", "reference-data-1"].includes(p.data.platform_configuration || "") &&
           <button className="work-secondary" disabled={disabled} onClick={() => void client.command("wait", { duration_ms: 10000 })}>Advance 10 s</button>}
       </div>
     </section>
@@ -664,6 +682,7 @@ function App() {
       {signInResult === "failed" && section === "interview" &&
         <p className="work-recovery" role="alert">Sign-in did not complete. You can try again.</p>}
       {section === "overview" && <Overview projection={state.projection} navigate={navigate} />}
+      {section === "data-sources" && <DataSources state={state} />}
       {section === "interview" && <Interview state={state} signIn={() => void signIn()} />}
       {section === "investigations" && <Investigations state={state} />}
       {section === "investigations" && <PulseTraces state={state} />}

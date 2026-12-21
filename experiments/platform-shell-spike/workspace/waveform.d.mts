@@ -13,3 +13,12 @@ export function channelSeries(wave: DecodedWaveform, channel: number,
     points: { time_ms: number; value: number }[]; startMs: number; endMs: number;
     min: number; max: number; label: string; unit: string;
   };
+export interface WaveSample { time_ms: number; value: number }
+export function sampleAt(wave: DecodedWaveform, channel: number, frame: number): WaveSample;
+export function sampleWindow(wave: DecodedWaveform, startMs: number, endMs: number): { first: number; last: number } | null;
+export function measureSamples(wave: DecodedWaveform, channel: number, a: number, b: number): {
+  from: WaveSample; to: WaveSample; deltaMs: number; deltaValue: number;
+};
+export function sampleStatistics(wave: DecodedWaveform, channel: number, startMs: number, endMs: number): {
+  min: number; max: number; mean: number; peakFrame: number;
+} | null;

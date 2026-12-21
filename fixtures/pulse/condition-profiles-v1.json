@@ -9,6 +9,8 @@
     "ards": {"label": "Acute respiratory distress syndrome", "condition": "ards", "severity": 0.65},
     "anemia": {"label": "Chronic anemia", "condition": "anemia", "reduction": 0.25},
     "systolic-dysfunction": {"label": "Chronic ventricular systolic dysfunction", "condition": "cvsd"},
-    "dehydration": {"label": "Dehydration", "condition": "dehydration", "severity": 0.15}
+    "dehydration": {"label": "Dehydration", "condition": "dehydration", "severity": 0.15},
+    "fibrosis": {"label": "Pulmonary fibrosis", "condition": "fibrosis", "severity": 0.4},
+    "renal-stenosis": {"label": "Chronic renal artery stenosis", "condition": "renal-stenosis", "severity": 0.4}
   }
 }

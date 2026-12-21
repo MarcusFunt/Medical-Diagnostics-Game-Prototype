@@ -207,7 +207,7 @@ try {
   await page.getByRole("button", { name: "Advance 5 s" }).click();
   await page.getByRole("button", { name: "Advance 5 s" }).click();
   await page.getByRole("button", { name: "Inspect engineering_image_stack" }).click();
-  await page.getByRole("heading", { name: "Synthetic image stack" }).waitFor();
+  await page.getByRole("heading", { name: "Image stack", exact: true }).waitFor();
   await page.getByRole("slider", { name: "Slice" }).press("ArrowRight");
   await page.getByRole("group", { name: "Point A" }).getByLabel("Row").fill("3");
   await page.getByRole("group", { name: "Point A" }).getByLabel("Column").fill("4");
@@ -229,7 +229,7 @@ try {
   await page.reload();
   await page.getByRole("button", { name: "Investigations", exact: true }).click();
   await page.getByRole("button", { name: "Inspect engineering_image_stack" }).click();
-  await page.getByRole("heading", { name: "Synthetic image stack" }).waitFor();
+  await page.getByRole("heading", { name: "Image stack", exact: true }).waitFor();
   await page.getByRole("button", { name: "Reasoning", exact: true }).click();
   for (const name of ["engineering_image_stack", "engineering_spirometry", "engineering_eeg", "engineering_emg"])
     await page.getByRole("checkbox", { name: new RegExp("Cite " + name) }).check();
@@ -279,8 +279,51 @@ try {
   await page.getByRole("button", { name: "Confirm submission" }).click();
   await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
   await page.getByText("Released cine · engineering_ultrasound_cine", { exact: true }).waitFor();
+  // The reference catalog exposes only bundled simulations for ordering.
+  await page.getByRole("button", { name: "Data sources", exact: true }).click();
+  await page.getByRole("heading", { name: "Biomedical data sources" }).waitFor();
+  await page.getByText("FECGSYNDB", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "New reference dataset encounter" }).click();
+  await page.getByRole("button", { name: "Investigations", exact: true }).click();
+  await page.getByRole("button", { name: "Order reference_fecgsyn" }).click();
+  await page.getByRole("button", { name: "Order reference_cirs_ultrasound" }).click();
+  await page.getByRole("button", { name: "Advance 5 s" }).click();
+  await page.getByRole("button", { name: "Advance 5 s" }).click();
+  await page.getByRole("button", { name: "Inspect reference_fecgsyn" }).click();
+  await page.getByRole("img", { name: /Abdominal projection 1/ }).waitFor();
+  await page.getByText("Measure waveform", { exact: true }).click();
+  await page.getByRole("slider", { name: "Cursor B" }).press("ArrowRight");
+  await page.getByRole("button", { name: "Place B at maximum" }).click();
+  await page.getByText(/Δ time.*Δ value/).waitFor();
+  await page.getByRole("button", { name: "Inspect reference_cirs_ultrasound" }).click();
+  await page.getByRole("heading", { name: "Image stack", exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Investigations", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect reference_cirs_ultrasound" }).click();
+  await page.getByRole("heading", { name: "Image stack", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Reasoning", exact: true }).click();
+  for (const name of ["reference_fecgsyn", "reference_cirs_ultrasound"])
+    await page.getByRole("checkbox", { name: new RegExp("Cite " + name) }).check();
+  await page.getByLabel("Leading diagnosis").selectOption("DX-A");
+  await page.getByRole("button", { name: "Review submission" }).click();
+  await page.getByRole("button", { name: "Confirm submission" }).click();
+  await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
+  await page.getByText("Released volume · reference_cirs_ultrasound", { exact: true }).waitFor();
   }
   if (native) {
+    // New native presets are available through the same bounded workspace.
+    for (const condition of ["fibrosis", "renal-stenosis"]) {
+      await page.getByLabel("Pulse engineering condition").selectOption(condition);
+      await page.getByRole("button", { name: "New Pulse condition encounter" }).click();
+      await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Investigations", exact: true }).click();
+      await page.getByRole("button", { name: "Order Pulse arterial pressure waveform" }).click();
+      await page.getByRole("button", { name: "Advance 5 s" }).click();
+      await page.getByRole("button", { name: "Inspect Pulse waveform" }).click();
+      await page.getByRole("heading", { name: "Calibrated waveform" }).waitFor();
+      await page.getByText("Measure waveform", { exact: true }).click();
+      await page.getByRole("button", { name: "Place B at maximum" }).click();
+    }
     // A native condition survives a lost start response, trace release and reload.
     await page.getByLabel("Pulse engineering condition").selectOption("copd");
     await page.route("**/api/start", async route => {

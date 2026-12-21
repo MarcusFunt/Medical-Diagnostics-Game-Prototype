@@ -8,3 +8,4 @@ export interface Pixel { row: number; column: number }
 export function decodeVolume(packet: unknown): Promise<DecodedVolume>;
 export function volumeSlice(volume: DecodedVolume, slice: number, width: number, level: number): Uint8ClampedArray<ArrayBuffer>;
 export function pixelDistance(volume: DecodedVolume, a: Pixel, b: Pixel): number;
+export function volumeRange(volume: DecodedVolume): { min: number; max: number };
