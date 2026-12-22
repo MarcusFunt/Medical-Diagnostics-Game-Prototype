@@ -1,0 +1,2 @@
+# Optional dependency for versioned VitalDB .vital monitor files.
+vitaldb==1.7.2

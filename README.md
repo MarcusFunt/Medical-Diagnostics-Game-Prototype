@@ -15,6 +15,7 @@ Diagnosis-only remains the gameplay scope unless explicitly revised.
 - Transactional clinical clock and case authority: [experiments/gate-a](experiments/gate-a/)
 - Dependency pins and Pulse repair: [tools/pulse](tools/pulse/)
 - Public MIMIC-IV demo importer: [tools/mimic_iv](tools/mimic_iv/README.md)
+- eICU and VitalDB observation imports: [tools/clinical_observations](tools/clinical_observations/README.md)
 - Historical selection and experiment records: [research](research/)
 - Retired Python UI: [legacy](legacy/README.md)
 
