@@ -27,6 +27,7 @@ from pulse_adapter import (PhysiologyError, PROFILE, MAX_WAIT_MS, valid_checkpoi
 import pulse_laboratory as laboratory
 import pulse_conditions
 import pulse_investigations as pulse_traces
+import clinical_cases as clinical
 
 class ProviderRuntimeError(RuntimeError):
     """The provider could not produce a valid candidate for this transaction."""
@@ -243,19 +244,25 @@ class SQLiteAuthority:
             # calling it, then recheck authorization, receipts and revision in
             # a fresh transaction before accepting the response.
             if (command.kind == "ask_patient" and dialogue_response is _UNPREPARED
-                    and play is not None and play["status"] == "active"):
+                    and play is not None and play["status"] == "active"
+                    and ("clinical" not in play or command.payload.get("use_model") is True)):
                 question = command.payload.get("question")
                 if not isinstance(question, str) or not question.strip():
                     connection.rollback()
                     return Receipt("invalid_command", command.target_id, play["revision"])
-                facts = list(state["cases"][play["case_id"]].get("dialogue_facts", []))
-                context = {"question": question, "facts": facts, "role": "patient",
-                           **({"patient_context": patient_context(play, facts)} if "physiology" in play else {})}
+                if "clinical" in play:
+                    purpose = "clinical_dialogue"
+                    context = {"question": question, "topics": clinical.topic_ids()}
+                else:
+                    purpose = "dialogue"
+                    facts = list(state["cases"][play["case_id"]].get("dialogue_facts", []))
+                    context = {"question": question, "facts": facts, "role": "patient",
+                               **({"patient_context": patient_context(play, facts)} if "physiology" in play else {})}
                 connection.rollback()
                 connection.close()
                 connection = None
                 try:
-                    response = self.luna.complete("dialogue", context)
+                    response = self.luna.complete(purpose, context)
                 except Exception:
                     response = {"status": "error"}
                 return self._execute(actor, command, response)
@@ -415,7 +422,7 @@ class SQLiteAuthority:
 
     @staticmethod
     def _authorized_command(state: Mapping[str, Any], actor: Actor, command: Command) -> bool:
-        if command.kind == "generate_case":
+        if command.kind in {"generate_case", "generate_clinical_case"}:
             return command.target_id == "catalog" and actor.role in {"learner", "authority"}
         if command.kind == "start_playthrough":
             case_id = command.target_id.removeprefix("case:")
@@ -438,6 +445,8 @@ class SQLiteAuthority:
     ) -> tuple[Receipt, bool]:
         if command.kind == "generate_case":
             return self._generate_case(state, command)
+        if command.kind == "generate_clinical_case":
+            return self._generate_clinical_case(state, command)
         if command.kind == "start_playthrough":
             return self._start_playthrough(state, actor, command)
         play = state["plays"].get(command.target_id)
@@ -448,6 +457,13 @@ class SQLiteAuthority:
             return Receipt("encounter_complete", command.target_id, play["revision"]), False
         if play["status"] == "active" and command.kind in review_commands:
             return Receipt("review_not_available", command.target_id, play["revision"]), False
+        if "clinical" in play:
+            if command.kind in {"clinical_examine", "order_clinical_investigation", "ask_patient"}:
+                return self._clinical_action(play, command, dialogue_response)
+            if command.kind == "submit_diagnosis":
+                return self._submit_clinical(play, command)
+            if command.kind not in {"wait", "review_case", "skip_review"}:
+                return Receipt("unsupported_command", command.target_id, play["revision"]), False
         if command.kind == "order_platform_investigation":
             return self._order_platform(play, command)
         if command.kind == "order_pulse_laboratory":
@@ -481,6 +497,27 @@ class SQLiteAuthority:
         if command.kind == "skip_review":
             return self._skip_review(play, command)
         return Receipt("unsupported_command", command.target_id, play["revision"]), False
+
+    def _generate_clinical_case(self, state, command):
+        try:
+            case = clinical.make_case(command.payload.get("seed"))
+        except (ValueError, TypeError):
+            return Receipt("invalid_command", command.target_id), False
+        case_id = case["case_id"]
+        if case_id in state["cases"]:
+            if state["cases"][case_id] != case:
+                return Receipt("case_conflict", command.target_id, state["catalog_revision"]), False
+            return Receipt("case_exists", command.target_id, state["catalog_revision"], {"case_id": case_id}), False
+        state["cases"][case_id] = case
+        state["catalog_revision"] += 1
+        state["publication_count"] += 1
+        state["catalog_events"].append({
+            "event_id": f"catalog-{state['catalog_revision']}", "clinical_time_ms": 0,
+            "event_sequence": state["catalog_revision"], "phase": 6, "kind": "case_published",
+            "subject_id": case_id, "payload": {"case_version_id": case["case_version_id"]},
+        })
+        return Receipt("committed", command.target_id, state["catalog_revision"],
+                       {"case_id": case_id, "case_version_id": case["case_version_id"]}), True
 
     def _generate_case(
         self, state: dict[str, Any], command: Command
@@ -613,13 +650,15 @@ class SQLiteAuthority:
             "events": [],
             "continuation": {},
         }
+        if "clinical_model" in case:
+            play["clinical"] = clinical.initialize()
         self._append_event(
             play,
             clinical_time_ms=0,
             phase=1,
             kind="case_initialized",
             subject_id=playthrough_id,
-            payload={"case_version_id": case["case_version_id"], "x": play["state"]["x"]},
+            payload={"case_version_id": case["case_version_id"], **({"x": play["state"]["x"]} if "x" in play["state"] else {})},
         )
         for transition in case["trajectory"]:
             self._schedule(
@@ -1103,6 +1142,8 @@ class SQLiteAuthority:
         kind = str(scheduled["kind"])
         subject_id = str(scheduled["subject_id"])
         payload = dict(scheduled["payload"])
+        if kind in {"clinical_capture", "clinical_release"}:
+            return self._process_clinical(play, kind, subject_id, time_ms)
         if kind in {"provider_capture", "provider_process", "provider_release"}:
             return self._process_provider_event(play, kind, subject_id, time_ms)
         if kind in {"laboratory_capture", "laboratory_process", "laboratory_release"}:
@@ -1831,6 +1872,100 @@ class SQLiteAuthority:
         play["revision"] += 1
         return Receipt("committed", command.target_id, play["revision"], {"assessment": dict(assessment), "explanation_status": explanation_status}), True
 
+    def _clinical_action(self, play, command, response):
+        model = play["_private_case"]["clinical_model"]
+        data = command.payload
+        now = play["elapsed_ms"]
+        if command.kind == "clinical_examine":
+            exam_id = data.get("exam_id")
+            if not isinstance(exam_id, str) or exam_id not in clinical.EXAMS:
+                return Receipt("invalid_command", command.target_id, play["revision"]), False
+            body, supports = clinical.exam(model, now, exam_id)
+            item = clinical.add_evidence(play, "examination", clinical.EXAMS[exam_id], body, supports,
+                                         roles=clinical.examination_roles(exam_id, supports))
+            self._append_event(play, now, 6, "clinical_examination_recorded", item["id"],
+                               {"sha256": item["sha256"], "exam_id": exam_id})
+        elif command.kind == "ask_patient":
+            question, use_model = data.get("question"), data.get("use_model", False)
+            if not isinstance(question, str) or not question.strip() or len(question) > 500 or type(use_model) is not bool:
+                return Receipt("invalid_command", command.target_id, play["revision"]), False
+            topic = None
+            if use_model:
+                if not isinstance(response, Mapping) or response.get("status") != "success" or response.get("topic_id") not in clinical.topic_ids():
+                    cause = response.get("status", "error") if isinstance(response, Mapping) else "error"
+                    return Receipt("dialogue_blocked", command.target_id, play["revision"], {"cause": cause}), False
+                topic = response["topic_id"]
+            topic, answer, supports = clinical.answer(model, question, topic)
+            utterance = {"question": question, "answer": answer, "fact_refs": [topic] if topic != "unknown" else [],
+                         "subjective_report": True, "at_ms": now}
+            item = clinical.add_evidence(play, "interview", "Patient report",
+                                         {"question": question, "answer": answer}, supports,
+                                         roles=clinical.interview_roles(topic, supports))
+            utterance["evidence_id"] = item["id"]
+            play["dialogue_history"].append(utterance)
+            self._append_event(play, now, 6, "patient_utterance_committed", "patient", utterance)
+        else:
+            test_id = data.get("test_id")
+            if not isinstance(test_id, str) or test_id not in clinical.INVESTIGATIONS:
+                return Receipt("invalid_command", command.target_id, play["revision"]), False
+            orders = play["clinical"]["orders"]
+            if any(o["test_id"] == test_id and o["status"] in {"ordered", "processing"} for o in orders.values()):
+                return Receipt("order_pending", command.target_id, play["revision"]), False
+            if len(orders) >= 100:
+                return Receipt("order_limit", command.target_id, play["revision"]), False
+            delay = clinical.INVESTIGATIONS[test_id]["delay_ms"]
+            if now + delay > MAX_CLINICAL_TIME_MS:
+                return Receipt("clock_overflow", command.target_id, play["revision"]), False
+            order_id = f"clinical-order-{len(orders) + 1:04d}"
+            order = {"order_id": order_id, "test_id": test_id, "status": "ordered",
+                     "ordered_at_ms": now, "capture_at_ms": now + 300000, "release_at_ms": now + delay}
+            orders[order_id] = order
+            self._schedule(play, order["capture_at_ms"], 3, "clinical_capture", order_id, {})
+            self._schedule(play, order["release_at_ms"], 5, "clinical_release", order_id, {})
+            self._append_event(play, now, 6, "clinical_investigation_ordered", order_id, {"test_id": test_id})
+            play["revision"] += 1
+            return Receipt("committed", command.target_id, play["revision"], {"order_id": order_id}), True
+        play["revision"] += 1
+        return Receipt("committed", command.target_id, play["revision"], {"item_id": item["id"]}), True
+
+    def _process_clinical(self, play, kind, order_id, time_ms):
+        order = play["clinical"]["orders"].get(order_id)
+        if not order or order["status"] in {"closed_at_submission", "released"}:
+            return True
+        if kind == "clinical_capture":
+            body, supports = clinical.report(play["_private_case"]["clinical_model"], time_ms, order["test_id"])
+            order["capture"] = {"body": body, "supports": supports}
+            order["status"] = "processing"
+            self._append_event(play, time_ms, 3, "clinical_investigation_captured", order_id,
+                               {"test_id": order["test_id"], "sha256": clinical.digest(body)})
+        else:
+            capture = order["capture"]
+            item = clinical.add_evidence(play, "investigation", clinical.INVESTIGATIONS[order["test_id"]]["label"],
+                                         capture["body"], capture["supports"], order["capture_at_ms"],
+                                         clinical.investigation_roles(order["test_id"], capture["supports"]))
+            order["status"], order["evidence_id"] = "released", item["id"]
+            self._append_event(play, time_ms, 5, "clinical_investigation_released", order_id,
+                               {"evidence_id": item["id"], "sha256": item["sha256"]})
+        return True
+
+    def _submit_clinical(self, play, command):
+        try:
+            submission = clinical.validate_submission(play, command.payload)
+        except (ValueError, TypeError, KeyError):
+            return Receipt("invalid_command", command.target_id, play["revision"]), False
+        submission["event_sequence_cutoff"] = play["next_event_sequence"] - 1
+        play["submission"] = submission
+        play["debrief"] = clinical.grade(play, submission)
+        for order in play["clinical"]["orders"].values():
+            if order["status"] in {"ordered", "processing"}:
+                order["status"] = "closed_at_submission"
+        play["schedule"] = [e for e in play["schedule"] if e["kind"] not in {"clinical_capture", "clinical_release"}]
+        play["status"], play["review"] = "encounter_complete", {"status": "prompted"}
+        self._append_event(play, play["elapsed_ms"], 6, "diagnosis_submitted", play["playthrough_id"],
+                           {"evidence_cutoff_ms": play["elapsed_ms"], "event_sequence_cutoff": submission["event_sequence_cutoff"]})
+        play["revision"] += 1
+        return Receipt("committed", command.target_id, play["revision"], {"submitted_at_ms": play["elapsed_ms"]}), True
+
     def _ask_patient(
         self,
         play: dict[str, Any],
@@ -1914,7 +2049,8 @@ class SQLiteAuthority:
             "next_event_sequence": play["next_event_sequence"],
             "event_history_sha256": _sha256(play["events"]),
             "private_case_sha256": _sha256(play["_private_case"]),
-            "random_stream_state": {"fixture": "Fixture-A:stable-v1"},
+            "random_stream_state": ({"clinical_seed": play["_private_case"]["clinical_model"]["seed"]}
+                                    if "clinical" in play else {"fixture": "Fixture-A:stable-v1"}),
             **({"physiology": dict(play["physiology"])} if "physiology" in play else {}),
             **({"platform": dict(play["platform"])} if "platform" in play else {}),
         }
@@ -2036,6 +2172,10 @@ class SQLiteAuthority:
                   or not isinstance(play["review"], dict)
                   or play["review"].get("status") not in {"prompted", "submitted", "skipped"}):
                 return False
+            if "clinical" in play:
+                clinical.validate_state(play)
+                if play["continuation"]["schema_version"] != 2:
+                    return False
             if "laboratory" in play:
                 if "physiology" not in play:
                     return False
@@ -2148,7 +2288,9 @@ class SQLiteAuthority:
                 state["catalog_revision"],
                 0,
                 "ready",
-                {"playable_case_ids": case_ids, "publication_count": state["publication_count"]},
+                {"playable_case_ids": case_ids, "publication_count": state["publication_count"],
+                 "clinical_cases": [clinical.public_case(state["cases"][case_id]) for case_id in case_ids
+                                    if "clinical_model" in state["cases"][case_id]]},
             )
         play = state["plays"].get(playthrough_id)
         if play is None:
@@ -2189,6 +2331,7 @@ class SQLiteAuthority:
                 **({"monitor": monitor, "continuation_status": continuation_status} if monitor is not None else {}),
                 "orders": public_orders,
                 "released_results": released_results,
+                **({"clinical": clinical.projection(play)} if "clinical" in play else {}),
                 **({"platform": platform_projection, "platform_configuration": play["platform"]["configuration_id"]}
                    if platform_projection is not None else {}),
                 **({"laboratory": laboratory.projection(play, self.physiology is not None

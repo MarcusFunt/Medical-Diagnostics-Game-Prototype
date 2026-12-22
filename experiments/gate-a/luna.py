@@ -28,6 +28,9 @@ class LunaStub:
         outcome = self.dialogue_outcome if purpose == "dialogue" else self.explanation_outcome
         if outcome != "success":
             return {"status": outcome}
+        if purpose == "clinical_dialogue":
+            from clinical_cases import classify
+            return {"status": "success", "topic_id": classify(str(safe_context.get("question", "")))}
         if purpose == "dialogue":
             facts = safe_context.get("facts", [])
             question = str(safe_context.get("question", "")).lower()

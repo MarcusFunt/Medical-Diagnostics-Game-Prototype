@@ -35,6 +35,29 @@ export interface PulseTraceProjection {
 export interface PatientUtterance {
   question: string; answer: string; fact_refs: string[]; subjective_report: boolean; at_ms: number;
 }
+export interface ClinicalVitals {
+  temperature_c: number; respiratory_rate: number; spo2_percent: number; heart_rate: number; blood_pressure: string;
+}
+export interface ClinicalEvidence {
+  id: string; kind: "interview" | "examination" | "investigation"; label: string;
+  at_ms: number; source_ms: number; sha256: string;
+  body: { question?: string; answer?: string; findings?: string[]; notes?: string[];
+    measurements?: { name: string; value: number; unit: string; reference: string }[]; vitals?: ClinicalVitals };
+}
+export interface ClinicalProjection {
+  presentation: { age: number; sex: string; chief_complaint: string; setting: string; initial_vitals: ClinicalVitals };
+  current_vitals: ClinicalVitals;
+  exams: { id: string; label: string }[]; investigations: { id: string; label: string }[];
+  diagnosis_catalog: { id: string; label: string }[];
+  orders: { order_id: string; test_id: string; status: string; ordered_at_ms: number; release_at_ms: number; evidence_id?: string }[];
+  evidence: ClinicalEvidence[];
+}
+export interface ClinicalDebrief {
+  reference_diagnoses: string[]; reference_explanation: string[]; rubric_version: string;
+  dimensions: Record<string, { status: string; [key: string]: unknown }>;
+  key_evidence: { item_id: string; observation: string; cited: boolean; supports: string[] }[];
+  uncertainty: Record<string, string>; sources: { title: string; url: string }[];
+}
 export interface Projection {
   target_id: string;
   revision: number;
@@ -42,6 +65,8 @@ export interface Projection {
   status: string;
   data: {
     case_id?: string;
+    clinical?: ClinicalProjection;
+    debrief?: ClinicalDebrief;
     continuation_status?: string;
     orders?: Record<string, { status: string }>;
     released_results?: Record<string, Record<string, unknown>>;
@@ -68,6 +93,7 @@ export interface Snapshot {
   busy: boolean;
   databaseId: string;
   catalog: string[];
+  clinicalCases?: { id: string; label: string; complaint: string }[];
   platformCatalog: PlatformDefinition[];
   pulseConditions: { id: string; label: string }[];
   referenceSources: ReferenceSource[];
@@ -91,7 +117,7 @@ export class WorkspaceClient {
   canAct(): boolean;
   csrfToken(): string;
   setInterviewQuestion(value: string): boolean;
-  askPatient(): Promise<boolean>;
+  askPatient(useModel?: boolean): Promise<boolean>;
   beginSignIn(): Promise<string | false>;
   signOut(): Promise<boolean>;
   select(play: string): Promise<boolean>;

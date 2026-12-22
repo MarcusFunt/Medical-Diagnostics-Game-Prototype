@@ -3,7 +3,8 @@
 // comparison and write across tabs, including preservation of conflicting edits.
 const dbPattern = /^[a-f0-9]{32}$/;
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
-const diagnoses = new Set(["", "DX-A", "DX-B"]);
+const diagnoses = new Set(["", "DX-A", "DX-B", "pneumonia", "iron_deficiency_anemia",
+  "viral_respiratory_infection", "asthma", "heart_failure", "anemia_unspecified"]);
 const clone = value => structuredClone(value);
 const isRevision = n => Number.isSafeInteger(n) && n >= 0;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -16,6 +17,7 @@ export function draftKey(databaseId, playthroughId) {
 export const emptyDraft = () => ({ leading: "", alternative: "", reasoning: "", cited: [] });
 function validDraft(d) {
   return d && diagnoses.has(d.leading) && diagnoses.has(d.alternative) &&
+    (d.concurrent === undefined || diagnoses.has(d.concurrent)) &&
     typeof d.reasoning === "string" && d.reasoning.length <= 1200 &&
     Array.isArray(d.cited) && d.cited.length <= 64 &&
     d.cited.every(id => typeof id === "string" && idPattern.test(id)) &&
@@ -23,7 +25,8 @@ function validDraft(d) {
 }
 function checkedDraft(d) {
   if (!validDraft(d)) throw Error("The saved draft is unreadable.");
-  return { leading: d.leading, alternative: d.alternative, reasoning: d.reasoning, cited: [...d.cited] };
+  return { leading: d.leading, alternative: d.alternative, reasoning: d.reasoning, cited: [...d.cited],
+    ...(d.concurrent !== undefined ? { concurrent: d.concurrent } : {}) };
 }
 function checkedRecord(r) {
   if (!r) return null;

@@ -1,0 +1,68 @@
+"""The workspace publishes clinical cases without changing the legacy player's catalog."""
+import os
+import tempfile
+import unittest
+import uuid
+from pathlib import Path
+from unittest.mock import patch
+
+import backend
+
+
+class ClinicalBackendTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db = Path(self.temp.name) / "game.sqlite3"
+        self.patch_db = patch.object(backend, "DB", self.db)
+        self.patch_env = patch.dict(os.environ, {"GAME_PULSE_INSTALL": ""})
+        self.patch_db.start()
+        self.patch_env.start()
+        self.boot = backend.handle({"op": "bootstrap", "view": "workspace"})
+        self.db_id = self.boot["database_id"]
+
+    def tearDown(self):
+        self.patch_env.stop()
+        self.patch_db.stop()
+        self.temp.cleanup()
+
+    def test_generate_start_replay_and_legacy_isolation(self):
+        self.assertEqual(len(self.boot["catalog"]["data"]["clinical_cases"]), 3)
+        request = {"op": "start", "case_id": "new-clinical", "command_id": str(uuid.uuid4()),
+                   "database_id": self.db_id}
+        first, replay = backend.handle(request), backend.handle(request)
+        self.assertEqual(first["status"], "committed")
+        self.assertEqual(first["playthrough_id"], replay["playthrough_id"])
+        self.assertIn("clinical", first["projection"]["data"])
+        workspace = backend.handle({"op": "bootstrap", "view": "workspace",
+                                    "playthrough_id": first["playthrough_id"]})
+        self.assertEqual(len(workspace["sessions"]), 1)
+        self.assertIn(first["projection"]["data"]["case_id"],
+                      workspace["catalog"]["data"]["playable_case_ids"])
+        legacy = backend.handle({"op": "bootstrap", "playthrough_id": first["playthrough_id"]})
+        self.assertEqual(legacy["catalog"]["data"]["playable_case_ids"], ["Fixture-A"])
+        self.assertEqual(legacy["sessions"], [])
+        self.assertIsNone(legacy["projection"])
+        rejected = backend.handle({**request, "database_id": "0" * 32})
+        self.assertEqual(rejected["status"], "database_mismatch")
+
+    def test_pending_question_and_release_restore(self):
+        case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
+        start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),
+                                "database_id": self.db_id})
+        play = start["playthrough_id"]
+        def command(kind, payload, revision, command_id=None):
+            return backend.handle({"op": "command", "kind": kind, "payload": payload,
+                "playthrough_id": play, "database_id": self.db_id, "expected_revision": revision,
+                "command_id": command_id or str(uuid.uuid4())})
+        self.assertEqual(command("ask_patient", {"question": "What brings you in?"}, 0)["receipt"]["status"], "committed")
+        order = command("order_clinical_investigation", {"test_id": "cbc"}, 1, "order-id")
+        self.assertEqual(order["receipt"]["status"], "committed")
+        self.assertTrue(command("order_clinical_investigation", {"test_id": "cbc"}, 1, "order-id")["receipt"]["replayed"])
+        self.assertEqual(command("wait", {"duration_ms": 900000}, 2)["receipt"]["status"], "committed")
+        restored = backend.handle({"op": "bootstrap", "view": "workspace", "playthrough_id": play})
+        evidence = restored["projection"]["data"]["clinical"]["evidence"]
+        self.assertEqual([e["kind"] for e in evidence], ["interview", "investigation"])
+
+
+if __name__ == "__main__":
+    unittest.main()

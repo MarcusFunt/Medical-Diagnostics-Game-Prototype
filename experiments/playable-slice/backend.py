@@ -1,4 +1,4 @@
-"""Local CLI adapter to the existing Gate A authority. Fictional engineering fixture only.
+"""Local CLI adapter to the Gate A authority for fictional teaching and engineering cases.
 
 Protocol: JSON lines over stdin/stdout. During model calls the backend emits a
 model_request and awaits a model_result from the trusted Node server.
@@ -22,6 +22,7 @@ from port import Actor, Command
 from workers import StubWorker
 from pulse_adapter import NativePulseRuntime
 import pulse_conditions
+import clinical_cases as clinical
 import reference_sources
 from provider_dispatch import WaveformDispatchers
 
@@ -97,6 +98,21 @@ def ensure_fixture(authority):
     return True
 
 
+def ensure_clinical_catalog(authority):
+    # Stable starter seeds are published once. New encounters can publish new seeds.
+    existing = {c["id"] for c in authority.project(LEARNER, "catalog").data.get("clinical_cases", [])}
+    for seed in range(3):
+        if clinical.make_case(seed)["case_id"] in existing:
+            continue
+        result = authority.execute(LEARNER, Command(
+            f"clinical-starter-{seed}", "catalog", None, "generate_clinical_case", {"seed": seed}))
+        if result.status == "database_mismatch":
+            return False
+        if result.status not in ("committed", "case_exists"):
+            raise RuntimeError("clinical_catalog_failed_" + result.status)
+    return True
+
+
 def handle(request):
     op = request.get("op")
     if op not in {"bootstrap", "start", "command", "asset", "metadata", "waveform", "volume", "cine", "monitor_preview"}:
@@ -124,18 +140,25 @@ def handle(request):
     if not ensure_fixture(authority):
         return {"status": "database_mismatch"}
     if op == "bootstrap":
+        if request.get("view") == "workspace" and not ensure_clinical_catalog(authority):
+            return {"status": "database_mismatch"}
         cases = authority.project(LEARNER, "catalog")
+        if request.get("view") != "workspace":
+            # The legacy player only renders the engineering fixture.
+            from dataclasses import replace
+            cases = replace(cases, data={**cases.data, "playable_case_ids": ["Fixture-A"], "clinical_cases": []})
         entries = []
         for play_id, case_id in session_ids():
             p = authority.project(LEARNER, play_id)
-            if request.get("view") != "workspace" and "platform" in p.data:
+            if request.get("view") != "workspace" and ("platform" in p.data or "clinical" in p.data):
                 continue
             if p.status != "not_found":
                 entries.append({"playthrough_id": play_id, "case_id": case_id,
                                 "status": p.status, "elapsed_ms": p.elapsed_ms})
         selected = request.get("playthrough_id")
         selected_projection = authority.project(LEARNER, selected) if known_session(selected) else None
-        if selected_projection and request.get("view") != "workspace" and "platform" in selected_projection.data:
+        if (selected_projection and request.get("view") != "workspace"
+                and ("platform" in selected_projection.data or "clinical" in selected_projection.data)):
             selected_projection = None
         projection = to_dict(selected_projection) if selected_projection else None
         return {"status": "ok", "database_id": database_identity(), "catalog": to_dict(cases), "sessions": entries,
@@ -144,7 +167,8 @@ def handle(request):
                    if request.get("view") == "workspace" else {}),
                 "projection": projection}
     if op == "start":
-        if request.get("case_id") != "Fixture-A":
+        case_id = request.get("case_id")
+        if not isinstance(case_id, str):
             return {"status": "case_not_found"}
         # Explicit request identity makes lost start responses replay-safe.
         request_id = request.get("command_id")
@@ -154,9 +178,25 @@ def handle(request):
             request_id = uuid.UUID(request_id)
         except (ValueError, TypeError, AttributeError):
             return {"status": "invalid_command"}
+        if case_id == "new-clinical":
+            if configuration is not None or condition is not None:
+                return {"status": "invalid_command"}
+            seed = request_id.int & 0x7fffffff
+            generated = authority.execute(LEARNER, Command(
+                "clinical-generate-" + request_id.hex, "catalog", None,
+                "generate_clinical_case", {"seed": seed}))
+            if generated.status == "database_mismatch":
+                return {"status": "database_mismatch"}
+            if generated.status not in ("committed", "case_exists"):
+                return to_dict(generated)
+            case_id = generated.data["case_id"]
+        elif case_id != "Fixture-A":
+            clinical_ids = {c["id"] for c in authority.project(LEARNER, "catalog").data.get("clinical_cases", [])}
+            if case_id not in clinical_ids:
+                return {"status": "case_not_found"}
         play_id = "demo-" + request_id.hex
         result = authority.execute(LEARNER, Command(
-            "start-" + play_id, "case:Fixture-A", None,
+            "start-" + play_id, "case:" + case_id, None,
             "start_playthrough", {"playthrough_id": play_id,
                 **({"provider_configuration": configuration} if configuration is not None else {}),
                 **({"pulse_condition": condition} if condition is not None else {})},
@@ -199,7 +239,8 @@ def handle(request):
         return to_dict(result)
     kind = request.get("kind")
     allowed = {"order_tests", "order_platform_investigation", "order_pulse_laboratory", "order_pulse_trace", "open_platform_artifact", "wait", "ask_patient", "open_artifact",
-               "request_interpretation", "submit_diagnosis", "review_case", "skip_review"}
+               "request_interpretation", "submit_diagnosis", "review_case", "skip_review",
+               "clinical_examine", "order_clinical_investigation"}
     if kind not in allowed:
         return {"status": "unsupported_command"}
     data = request.get("payload", {})

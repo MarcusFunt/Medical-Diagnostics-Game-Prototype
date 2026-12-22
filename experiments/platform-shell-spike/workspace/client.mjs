@@ -22,7 +22,7 @@ function interviewFailure(cause) {
   return "The patient response is unavailable. Your question was kept for retry.";
 }
 const initial = () => ({
-  phase: "loading", busy: false, databaseId: "", catalog: [], sessions: [],
+  phase: "loading", busy: false, databaseId: "", catalog: [], clinicalCases: [], sessions: [],
   projection: null, artifact: null, platformCatalog: [], pulseConditions: [], referenceSources: [], pending: false, issue: null,
   auth: { connected: false, model: null }, interviewQuestion: "", interviewIssue: null,
   interviewDraftError: false, message: "Loading local workspace…",
@@ -87,6 +87,7 @@ export class WorkspaceClient {
       ...interview, auth: authState(state),
       phase: "ready", databaseId: state.database_id,
       catalog: state.catalog.data.playable_case_ids, sessions: state.sessions,
+      clinicalCases: Array.isArray(state.catalog.data.clinical_cases) ? state.catalog.data.clinical_cases : [],
       platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
       pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [],
       referenceSources: Array.isArray(state.reference_sources) ? state.reference_sources.filter(source =>
@@ -208,7 +209,7 @@ export class WorkspaceClient {
     return status === "committed";
   }
   async start(caseId, providerConfiguration, pulseCondition) {
-    if (!this.canAct() || !this.snapshot.catalog.includes(caseId)) return false;
+    if (!this.canAct() || !(this.snapshot.catalog.includes(caseId) || caseId === "new-clinical")) return false;
     if (pulseCondition && (providerConfiguration || !this.snapshot.pulseConditions.some(c => c.id === pulseCondition))) return false;
     return this.run(() => this.begin("/api/start", { case_id: caseId, command_id: this.uuid(),
       ...(providerConfiguration ? { provider_configuration: providerConfiguration } : {}),
@@ -227,6 +228,7 @@ export class WorkspaceClient {
       else {
         this.csrf = state.csrf;
         this.update({ auth: authState(state), sessions: state.sessions, catalog: state.catalog.data.playable_case_ids,
+          clinicalCases: Array.isArray(state.catalog.data.clinical_cases) ? state.catalog.data.clinical_cases : [],
           platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
           pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [],
           referenceSources: Array.isArray(state.reference_sources) ? state.reference_sources.filter(source =>
@@ -260,12 +262,12 @@ export class WorkspaceClient {
       this.update({ interviewDraftError: true });
     }
   }
-  async askPatient() {
+  async askPatient(useModel = false) {
     const s = this.snapshot, p = s.projection;
     const question = s.interviewQuestion.trim();
     if (!this.canAct() || !p || p.status !== "active" || p.data?.continuation_status === "restore_blocked" ||
-        !s.auth.connected || s.interviewDraftError || !question || question.length > 500) return false;
-    return this.command("ask_patient", { question });
+        ((useModel || !p.data.clinical) && !s.auth.connected) || s.interviewDraftError || !question || question.length > 500) return false;
+    return this.command("ask_patient", { question, ...(p.data.clinical && useModel ? { use_model: true } : {}) });
   }
   async beginSignIn() {
     if (!this.canAct()) return false;

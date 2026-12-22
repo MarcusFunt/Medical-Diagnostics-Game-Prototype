@@ -11,15 +11,17 @@ import { VolumeViewer } from "./volume-viewer";
 import { CineViewer } from "./cine-viewer";
 import { SpirometryViewer } from "./spirometry-viewer";
 import { DeveloperSandbox } from "./DeveloperSandbox";
+import { ClinicalOverview, ClinicalExaminations, ClinicalInvestigations, ClinicalFeedback, clinicalTime } from "./clinical-workspace";
 import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
 import type { Draft, DraftSnapshot } from "./drafts.mjs";
 import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
 import type { SubmissionReview } from "./submission-review.mjs";
 
-type Section = "overview" | "interview" | "investigations" | "reasoning" | "data-sources" | "developer";
+type Section = "overview" | "interview" | "examinations" | "investigations" | "reasoning" | "data-sources" | "developer";
 const sections: { id: Section; label: string }[] = [
   { id: "overview", label: "Encounter" },
   { id: "interview", label: "Patient interview" },
+  { id: "examinations", label: "Examinations" },
   { id: "investigations", label: "Investigations" },
   { id: "reasoning", label: "Reasoning" },
   { id: "data-sources", label: "Data sources" },
@@ -47,12 +49,16 @@ function Sidebar({ state, section, navigate, select, start }: {
     <nav aria-label="Workspace sections" className="work-nav">
       {sections.map(s => <button key={s.id} aria-current={section === s.id ? "page" : undefined}
         disabled={state.busy || state.phase !== "ready" ||
-          (s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && !state.projection)} onClick={() => navigate(s.id)}>{s.label}</button>)}
+          (s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && !state.projection) ||
+          (s.id === "examinations" && !state.projection?.data.clinical)} onClick={() => navigate(s.id)}>{s.label}</button>)}
     </nav>
     <div className="work-side-group"><h2>Case library</h2>
-      {state.catalog.map(id => <button key={id} disabled={!enabled}
-        onClick={() => start(id)}>
-        New play · {id}</button>)}
+      <button disabled={!enabled} onClick={() => start("new-clinical")}>Generate new clinical case</button>
+      {state.catalog.map(id => {
+        const clinical = state.clinicalCases?.find(item => item.id === id);
+        return <button key={id} disabled={!enabled} onClick={() => start(id)}>
+          {clinical ? `Play · ${clinical.label} · ${id.slice(-6)}` : `New play · ${id}`}</button>;
+      })}
       {state.platformCatalog.length > 0 && state.catalog.includes("Fixture-A") &&
         <button disabled={!enabled} onClick={() => {
           start("Fixture-A", "waveform-1");
@@ -128,6 +134,7 @@ function Monitor({ projection }: { projection: Projection }) {
 }
 
 function Overview({ projection, navigate }: { projection: Projection | null; navigate: (id: Section) => void }) {
+  if (projection?.data.clinical) return <ClinicalOverview projection={projection} navigate={navigate} />;
   if (!projection) return <section className="work-card">
     <h2>Choose an encounter</h2>
     <p>Start a fictional software fixture from the case library or open a saved encounter.</p>
@@ -145,7 +152,9 @@ function Overview({ projection, navigate }: { projection: Projection | null; nav
 }
 
 function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
+  const [useModel, setUseModel] = useState(false);
   const p = state.projection;
+  const clinical = !!p?.data.clinical;
   if (!p) return null;
   const active = p.status === "active" && p.data.continuation_status !== "restore_blocked";
   const history = p.data.dialogue_history || [];
@@ -153,24 +162,28 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
   return <>
     <section className="work-card" aria-label="Patient interview">
       <h2>Patient interview</h2>
-      <p className="work-muted">Patient statements are subjective reports from the fictional fixture.</p>
+      <p className="work-muted">Patient statements are subjective reports from the fictional encounter.</p>
+      {clinical && <p>Questions are answered from the patient’s case history.</p>}
       <p role="status">{state.auth.connected
         ? `Interview connected${state.auth.model ? " · " + state.auth.model : ""}.`
-        : "Sign in to ask the patient. New responses are unavailable while disconnected."}</p>
+        : clinical ? "Local interview available. Sign in to enable model-assisted question selection."
+          : "Sign in to ask the patient. New responses are unavailable while disconnected."}</p>
       <div className="work-actions">
         {state.auth.connected
           ? <button className="work-secondary" disabled={locked} onClick={() => void client.signOut()}>Disconnect interview</button>
           : <button disabled={locked} onClick={signIn}>Sign in to interview</button>}
       </div>
       {!active && <p className="work-recovery">This encounter cannot accept new interview questions.</p>}
-      <form className="work-form" onSubmit={event => { event.preventDefault(); void client.askPatient(); }}>
+      <form className="work-form" onSubmit={event => { event.preventDefault(); void client.askPatient(clinical && useModel); }}>
         <fieldset disabled={locked || !active}>
           <label htmlFor="patient-question">Question for the patient</label>
           <textarea id="patient-question" rows={4} maxLength={500} required
             aria-describedby="patient-question-help" value={state.interviewQuestion}
             onChange={event => client.setInterviewQuestion(event.target.value)} />
           <small id="patient-question-help">Up to 500 characters · {state.interviewQuestion.length} / 500. Draft saved in this tab.</small>
-          <button type="submit" disabled={!state.auth.connected || state.interviewDraftError || !state.interviewQuestion.trim()}>
+          {clinical && <label><input type="checkbox" checked={useModel} disabled={!state.auth.connected}
+            onChange={event => setUseModel(event.target.checked)} /> Use connected model to interpret the question</label>}
+          <button type="submit" disabled={((!clinical || useModel) && !state.auth.connected) || state.interviewDraftError || !state.interviewQuestion.trim()}>
             Ask patient
           </button>
         </fieldset>
@@ -198,6 +211,7 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
 function Investigations({ state }: { state: Snapshot }) {
   const p = state.projection;
   if (!p) return null;
+  if (p.data.clinical) return <ClinicalInvestigations projection={p} client={client} />;
   if (p.data.platform) return <PlatformInvestigations state={state} />;
   const active = p.status === "active" && p.data.continuation_status !== "restore_blocked";
   const disabled = !client.canAct() || !active;
@@ -396,8 +410,10 @@ function submittedDraft(p: Projection): Draft | undefined {
   const submission = value as Record<string, unknown>, differential = submission.differential;
   if (typeof submission.leading_diagnosis !== "string" || !Array.isArray(differential) ||
       !differential.every(item => typeof item === "string")) return undefined;
-  const cited = submission.cited_artifact_ids;
+  const cited = submission.cited_evidence_ids || submission.cited_artifact_ids;
+  const concurrent = submission.concurrent_diagnoses;
   return { leading: submission.leading_diagnosis,
+    ...(Array.isArray(concurrent) && typeof concurrent[0] === "string" ? { concurrent: concurrent[0] } : {}),
     alternative: differential.find(item => item !== submission.leading_diagnosis) || "",
     reasoning: typeof submission.reasoning === "string" ? submission.reasoning : "",
     cited: Array.isArray(cited) && cited.every(item => typeof item === "string") ? cited : [] };
@@ -441,12 +457,14 @@ function DraftRecovery({ session, view }: { session: DraftSession | null; view: 
     </div>}
   </section>;
 }
-function DraftSummary({ draft }: { draft: Draft }) {
+function DraftSummary({ draft, diagnoses = [] }: { draft: Draft; diagnoses?: { id: string; label: string }[] }) {
+  const label = (id?: string) => diagnoses.find(item => item.id === id)?.label || id || "None";
   return <dl className="work-review-details">
-    <dt>Leading diagnosis</dt><dd>{draft.leading || "None"}</dd>
-    <dt>Alternative diagnosis</dt><dd>{draft.alternative || "None"}</dd>
+    <dt>Leading diagnosis</dt><dd>{label(draft.leading)}</dd>
+    <dt>Alternative diagnosis</dt><dd>{label(draft.alternative)}</dd>
+    {draft.concurrent && <><dt>Concurrent diagnosis</dt><dd>{label(draft.concurrent)}</dd></>}
     <dt>Reasoning</dt><dd>{draft.reasoning || "None"}</dd>
-    <dt>Cited waveforms</dt><dd>{draft.cited.length ? draft.cited.join(", ") : "None"}</dd>
+    <dt>Cited evidence</dt><dd>{draft.cited.length ? draft.cited.join(", ") : "None"}</dd>
   </dl>;
 }
 
@@ -456,6 +474,7 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
 }) {
   const p = state.projection;
   if (!p) return null;
+  if (p.status === "encounter_complete" && p.data.clinical) return <ClinicalFeedback projection={p} client={client} />;
   if (p.status === "encounter_complete") {
     return <section className="work-card" onSubmit={event => {
       if (!(event.target instanceof HTMLFormElement) || event.target.id !== "review-form") return;
@@ -474,7 +493,10 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
   const disabled = !session || !client.canAct() || busy || p.status !== "active" ||
     p.data.continuation_status === "restore_blocked" || !["ready", "saving"].includes(view.status);
   const edit = (value: Draft) => { session?.edit(value); };
+  const clinical = p.data.clinical;
+  const labels = clinical?.diagnosis_catalog || [{ id: "DX-A", label: "DX-A" }, { id: "DX-B", label: "DX-B" }];
   const released = [
+    ...(clinical?.evidence.map(item => ({ id: item.id, label: item.label, orderId: item.id })) || []),
     ...(p.data.platform?.orders.filter(order => order.status === "released")
       .flatMap(order => (order.artifact_ids || []).map(id => ({ id, label: order.investigation_id, orderId: order.order_id }))) || []),
     ...(p.data.pulse_investigations?.orders.filter(order => order.status === "released" && order.artifact)
@@ -482,10 +504,11 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
   ];
   const missing = draft.cited.filter(id => !released.some(item => item.id === id));
   return <section className="work-card"><h2>Prepare a diagnosis</h2>
-    <p className="work-muted">The current fixture uses fictional labels only.</p>
+    <p className="work-muted">{clinical ? "Choose a leading diagnosis, any concurrent diagnosis and the evidence supporting your reasoning."
+      : "The current fixture uses fictional labels only."}</p>
     <form className="work-form" onSubmit={event => { event.preventDefault(); startReview(); }}>
       <fieldset disabled={disabled}>
-        {(p.data.platform || p.data.pulse_investigations) && <fieldset className="work-evidence"><legend>Released artifact evidence</legend>
+        {(clinical || p.data.platform || p.data.pulse_investigations) && <fieldset className="work-evidence"><legend>{clinical ? "Recorded clinical evidence" : "Released artifact evidence"}</legend>
           {released.map(({ id, label, orderId }, index) =>
             <label key={id}><input type="checkbox" checked={draft.cited.includes(id)} onChange={event =>
               edit({ ...draft, cited: event.target.checked ? [...draft.cited, id] : draft.cited.filter(value => value !== id) })} />
@@ -497,12 +520,19 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
         </fieldset>}
         <label>Leading diagnosis<select required value={draft.leading}
           onChange={event => edit({ ...draft, leading: event.target.value })}>
-          <option value="">Select a label</option><option>DX-A</option><option>DX-B</option>
+          <option value="">Select a diagnosis</option>{labels.map(item => <option key={item.id} value={item.id}
+            disabled={item.id === draft.alternative || item.id === draft.concurrent}>{item.label}</option>)}
         </select></label>
         <label>Alternative diagnosis<select value={draft.alternative}
           onChange={event => edit({ ...draft, alternative: event.target.value })}>
-          <option value="">None</option><option>DX-A</option><option>DX-B</option>
+          <option value="">None</option>{labels.map(item => <option key={item.id} value={item.id}
+            disabled={item.id === draft.leading || item.id === draft.concurrent}>{item.label}</option>)}
         </select></label>
+        {clinical && <label>Concurrent diagnosis<select value={draft.concurrent || ""}
+          onChange={event => edit({ ...draft, concurrent: event.target.value })}>
+          <option value="">None</option>{labels.map(item => <option key={item.id} value={item.id}
+            disabled={item.id === draft.leading || item.id === draft.alternative}>{item.label}</option>)}
+        </select></label>}
         <div className="work-field"><label htmlFor="draft-reasoning">Reasoning</label>
           <textarea id="draft-reasoning" rows={4} maxLength={1200} value={draft.reasoning}
             onChange={event => edit({ ...draft, reasoning: event.target.value })} /></div>
@@ -513,13 +543,13 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
   </section>;
 }
 
-function ReviewScreen({ review, current, busy, error, back, again, confirm }: {
-  review: SubmissionReview; current: boolean; busy: boolean; error: string;
+function ReviewScreen({ review, current, busy, error, back, again, confirm, diagnoses }: {
+  review: SubmissionReview; current: boolean; busy: boolean; error: string; diagnoses?: { id: string; label: string }[];
   back: () => void; again: () => void; confirm: () => void;
 }) {
   return <section className="work-card"><h2>Review submission</h2>
     <p className="work-muted">Encounter revision {review.binding.revision} · {formatTime(review.elapsedMs)}</p>
-    <DraftSummary draft={review.draft} />
+    <DraftSummary draft={review.draft} diagnoses={diagnoses} />
     <h3>Evidence to cite</h3>
     {review.evidence.length ? <ul className="work-list">{review.evidence.map(item =>
       <li key={item.id}><div><strong>{item.label}</strong><small>{item.id}</small>
@@ -668,12 +698,12 @@ function App() {
   return <div className="work-shell">
     <Sidebar state={state} section={section} navigate={navigate} select={id => void select(id)} start={(id, provider, condition) => void start(id, provider, condition)} />
     <main id="main-content" tabIndex={-1} className="work-main">
-      <div className="work-topline"><span>{section === "developer" ? "Local developer workspace" : "Local clinical workspace"}</span><span className="work-badge">Engineering fixture</span></div>
+      <div className="work-topline"><span>{section === "developer" ? "Local developer workspace" : "Local clinical workspace"}</span><span className="work-badge">{state.projection?.data.clinical ? "Fictional clinical case" : "Engineering fixture"}</span></div>
       <header className="work-heading"><div><p className="work-eyebrow">{section === "developer" ? "Developer workspace" : "Clinical workspace"}</p>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         <p className="work-muted">{section === "developer" ? "Isolated engineering model state" :
           state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
-      </div>{section !== "developer" && <div className="work-clock"><span>Clinical time</span><strong>{formatTime(state.projection?.elapsed_ms)}</strong></div>}</header>
+      </div>{section !== "developer" && <div className="work-clock"><span>Clinical time</span><strong>{state.projection?.data.clinical ? clinicalTime(state.projection.elapsed_ms) : formatTime(state.projection?.elapsed_ms)}</strong></div>}</header>
       {section !== "developer" && <div className="work-notice" role="status" aria-live="polite">{state.message}</div>}
       {section !== "developer" && (state.projection?.status === "restore_blocked" ||
         state.projection?.data.continuation_status === "restore_blocked") &&
@@ -684,7 +714,7 @@ function App() {
         <button onClick={() => client.discard()}>Discard saved request after checking</button>}
       {(state.phase === "error" || state.issue === "storage_unavailable") &&
         <button onClick={() => location.reload()}>Reload workspace</button>}
-      {state.projection && section !== "developer" && <section className="work-card"><h2>Patient monitor</h2>
+      {state.projection && !state.projection.data.clinical && section !== "developer" && <section className="work-card"><h2>Patient monitor</h2>
         <p className="work-muted">Committed readings are shown when a Pulse-backed encounter is available.
           The PME illustration uses synthetic sinus timing. The native preview uses Pulse model signals.</p>
         <Monitor key={state.projection.target_id} projection={state.projection} />
@@ -695,6 +725,7 @@ function App() {
         <p className="work-recovery" role="alert">Sign-in did not complete. You can try again.</p>}
       {section === "overview" && <Overview projection={state.projection} navigate={navigate} />}
       {section === "data-sources" && <DataSources state={state} />}
+      {section === "examinations" && state.projection?.data.clinical && <ClinicalExaminations projection={state.projection} client={client} />}
       {section === "interview" && <Interview state={state} signIn={() => void signIn()} />}
       {section === "investigations" && <Investigations state={state} />}
       {section === "investigations" && <PulseTraces state={state} />}
@@ -702,7 +733,7 @@ function App() {
       {section === "developer" && <DeveloperSandbox csrf={() => client.csrfToken()} />}
       {session && section !== "developer" && <DraftRecovery session={session} view={view} />}
       {section === "reasoning" && (review && state.projection?.status === "active" ?
-        <ReviewScreen review={review} current={view.status === "ready" && reviewIsCurrent(review, state.databaseId, state.projection, view.draft)}
+        <ReviewScreen review={review} diagnoses={state.projection?.data.clinical?.diagnosis_catalog} current={view.status === "ready" && reviewIsCurrent(review, state.databaseId, state.projection, view.draft)}
           busy={reviewBusy || state.busy || state.pending || !!state.issue} error={reviewError}
           back={() => { forgetReview(journal); setReview(null); setReviewError(""); }} again={() => void startReview()} confirm={() => void confirmReview()} /> :
         <Reasoning state={state} view={view} session={session} busy={reviewBusy}

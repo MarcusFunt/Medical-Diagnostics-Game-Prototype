@@ -1,6 +1,6 @@
 # Clinical workspace preview
 
-This opt-in React and TypeScript workspace connects to the existing local player API. It uses Fixture-A, a fictional software test. Its readings, labels and plots have no clinical meaning. The existing player remains at the root URL.
+This opt-in React and TypeScript workspace connects to the existing local player API. It includes a bounded fictional clinical case system alongside the engineering fixtures. The existing player remains at the root URL.
 
 ## What works
 
@@ -10,7 +10,37 @@ This opt-in React and TypeScript workspace connects to the existing local player
 - Submit the fixture diagnosis and view the existing debrief and review controls.
 - Persist a command before sending it. After a lost response or reload, retry the same command identity. A changed database or unreadable request blocks changes until the saved request is explicitly discarded.
 
-The interface owns navigation and drafts. Gate A owns clinical time, release, revision and persistence. Provider dispatch is available in explicitly selected engineering encounters. The original fixture's normalized sample plot is a visual aid with no clinical scale. Patient dialogue and clinical case authoring are outside this preview.
+The interface owns navigation and drafts. Gate A owns clinical time, release, revision and persistence. Provider dispatch remains available in explicitly selected engineering encounters. The original fixture's normalized sample plot is a visual aid with no clinical scale.
+
+## Clinical cases
+
+Choose an **Adult acute assessment** case or **Generate new clinical case**. The
+starter cases and generated variations cover pneumonia, iron deficiency anaemia
+and their coexistence. Case labels and initial presentation do not disclose the
+underlying diagnosis.
+
+1. Open **Patient interview** to ask about symptoms and history. Local answers
+   are drawn from the fictional case. With a connected ChatGPT session, the
+   optional model can interpret the question as one of the supported topics.
+   Only the question and topic names are sent to the model.
+2. Use **Examinations** to record findings at the current clinical time.
+3. Order investigations and advance the clock. Collection occurs after five
+   simulated minutes. Reports release at their scheduled times. The radiograph
+   and ECG entries are fictional written reports, with no associated images or
+   waveforms.
+4. In **Reasoning**, select the leading and any concurrent diagnosis, cite
+   recorded evidence and review the submission. Pending tests close when the
+   submission is confirmed.
+5. The debrief separately reports diagnostic coverage, differential coverage,
+   released core tests and evidence support. Free-text reasoning is saved and
+   remains unassessed.
+
+The versioned model is an illustrative teaching prototype. It is not a
+validated clinical simulator. Its laboratory values and reference intervals
+are illustrative, and its cases have not received clinician review. The
+clinical cases do not use the native Pulse runtime. Pulse and the engineering
+providers remain available in their existing encounters. See
+[the case model notes](../../gate-a/CLINICAL-CASES.md) for scope and provenance.
 
 The desktop layout places navigation and saved encounters on the left. The main area shows the encounter clock, monitor and selected workspace. Narrow screens wrap navigation above the content. The monitor advances with committed clinical actions and does not run an independent clinical clock.
 

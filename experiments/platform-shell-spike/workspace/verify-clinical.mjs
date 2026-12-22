@@ -1,0 +1,95 @@
+import { chromium } from "playwright-core";
+import { createServer } from "node:net";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+
+const chrome = [process.env.CHROME_PATH, "/usr/bin/chromium", "/usr/bin/google-chrome",
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].filter(Boolean).find(existsSync);
+if (!chrome) throw Error("Set CHROME_PATH to an installed Chromium browser.");
+const temp = await mkdtemp(join(tmpdir(), "clinical-workspace-"));
+const probe = createServer();
+await new Promise(resolve => probe.listen(0, "127.0.0.1", resolve));
+const port = probe.address().port;
+await new Promise(resolve => probe.close(resolve));
+const env = { ...process.env, GAME_PORT: String(port), GAME_DB_PATH: join(temp, "game.sqlite3"),
+  LOCALAPPDATA: temp, PYTHON: process.env.GAME_TEST_PYTHON || process.env.PYTHON || "python",
+  PYTHONDONTWRITEBYTECODE: "1" };
+delete env.GAME_PULSE_INSTALL; delete env.GAME_PME_DIR;
+const server = spawn(process.execPath, ["server.mjs"], {
+  cwd: fileURLToPath(new URL("../../playable-slice/", import.meta.url)), env, stdio: ["ignore","pipe","pipe"]
+});
+let errors = "", browser;
+server.stderr.on("data", data => { errors += data.toString(); });
+try {
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error("Server startup timed out: " + errors)), 15000);
+    server.stdout.on("data", data => {
+      if (data.toString().includes("preview:")) { clearTimeout(timer); resolve(); }
+    });
+    server.once("exit", code => { clearTimeout(timer); reject(Error("Server exited " + code + ": " + errors)); });
+  });
+  browser = await chromium.launch({executablePath: chrome, headless: true,
+    args: process.platform === "linux" ? ["--no-sandbox"] : []});
+  const page = await browser.newPage({ viewport: {width: 1280, height: 900} });
+  page.setDefaultTimeout(20000);
+  const pageErrors = [];
+  page.on("pageerror", e => pageErrors.push(e.message));
+  await page.goto("http://127.0.0.1:" + port + "/workspace/");
+  await page.getByRole("button", {name:"Generate new clinical case"}).waitFor();
+  const id = "clinical-" + createHash("sha256").update(JSON.stringify(["adult-dyspnoea-v1", 2])).digest("hex").slice(0,16);
+  await page.getByRole("button", {name:"Play · Adult acute assessment · " + id.slice(-6)}).click();
+  await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
+  await page.getByRole("button", {name:"Interview", exact:true}).click();
+  await page.getByLabel("Question for the patient").fill("Have you had a cough?");
+  await page.getByRole("button", {name:"Ask patient"}).click();
+  await page.getByText("I've had a cough for about four days.").waitFor();
+  await page.getByRole("button", {name:"Examinations", exact:true}).click();
+  await page.getByRole("listitem").filter({hasText:"Respiratory examination"}).getByRole("button", {name:"Examine"}).click();
+  await page.getByText("Focal inspiratory crackles at the right base.").waitFor();
+  await page.getByRole("button", {name:"Investigations", exact:true}).click();
+  const orderCard = page.getByRole("heading", {name:"Order investigations"}).locator("..");
+  for (const label of ["Full blood count", "Serum ferritin", "Chest radiograph report"]) {
+    await orderCard.getByRole("listitem").filter({hasText:label}).getByRole("button", {name:"Order"}).click();
+  }
+  assert.equal(await page.getByText("Focal inspiratory crackles at the right base.").count(), 0);
+  await page.getByRole("button", {name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader", {name:"Haemoglobin"}).waitFor();
+  await page.getByText("Right lower-zone air-space opacity.").waitFor();
+  const playUrl = page.url();
+  await page.reload();
+  await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
+  assert.equal(page.url(), playUrl);
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("pneumonia");
+  await page.getByLabel("Concurrent diagnosis").selectOption("iron_deficiency_anemia");
+  for (const name of ["Respiratory examination", "Full blood count", "Serum ferritin", "Chest radiograph report"]) {
+    await page.getByRole("checkbox", {name:new RegExp("Cite " + name)}).check();
+  }
+  await page.getByLabel("Reasoning", {exact:true}).fill("Acute focal respiratory findings with low haemoglobin and ferritin.");
+  await page.getByRole("button", {name:"Review submission"}).click();
+  await page.getByRole("heading", {name:"Review submission"}).waitFor();
+  await page.getByRole("button", {name:"Confirm submission"}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  await page.getByText("Community-acquired pneumonia and Iron deficiency anaemia").waitFor();
+  await page.getByRole("button", {name:"Skip review"}).click();
+  await page.getByRole("heading", {name:"Review the case"}).waitFor({state:"hidden"});
+  await page.reload();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  await page.getByRole("button", {name:"Generate new clinical case"}).click();
+  await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
+  assert.notEqual(page.url(), playUrl);
+  assert.deepEqual(pageErrors, []);
+  console.log("Clinical browser workflow passed.");
+} finally {
+  if (browser) await browser.close();
+  server.kill();
+  await rm(temp, {recursive:true, force:true});
+}

@@ -1,0 +1,3 @@
+.work-clinical-evidence { border-top: 1px solid var(--work-border, #d2dbe3); padding: 1rem 0; }
+.work-clinical-evidence table { border-collapse: collapse; width: 100%; margin: .75rem 0; }
+.work-clinical-evidence th, .work-clinical-evidence td { text-align: left; padding: .5rem; border-bottom: 1px solid #d2dbe3; }

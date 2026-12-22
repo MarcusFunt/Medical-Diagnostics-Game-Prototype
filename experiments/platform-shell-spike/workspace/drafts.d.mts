@@ -1,4 +1,4 @@
-export interface Draft { leading: string; alternative: string; reasoning: string; cited: string[] }
+export interface Draft { leading: string; alternative: string; concurrent?: string; reasoning: string; cited: string[] }
 export interface DraftConflict { id: string; key: string; baseRevision: number; writer: string; draft: Draft }
 export interface DraftSnapshot {
   status: "loading" | "ready" | "saving" | "conflict" | "error" | "submitted";

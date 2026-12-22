@@ -21,7 +21,7 @@ RECEIPT_FIELDS = {
 }
 PROJECTION_FIELDS = {
     "case_id", "case_version_id", "monitor", "continuation_status", "orders",
-    "history", "subjective_reports", "dialogue_history",
+    "history", "subjective_reports", "dialogue_history", "clinical",
 }
 WAVEFORM_FIELDS = {"kind", "sample_rate_hz", "duration_seconds",
                    "paper_speed_mm_s", "gain_mm_per_fixture_mv", "units",
@@ -60,7 +60,7 @@ def public_result(result):
 def public_projection(projection):
     data = projection.data
     if projection.target_id == "catalog":
-        return replace(projection, data=select(data, {"playable_case_ids", "publication_count"}))
+        return replace(projection, data=select(data, {"playable_case_ids", "publication_count", "clinical_cases"}))
     result = select(data, PROJECTION_FIELDS)
     if "platform" in data:
         result["platform"] = require_valid("PublicProjection", data["platform"])

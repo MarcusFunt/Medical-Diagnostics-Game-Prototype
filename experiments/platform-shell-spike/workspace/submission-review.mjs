@@ -3,7 +3,7 @@ const labels = new Set(["DX-A", "DX-B"]);
 const reviewKey = "medical-game.submission-review.v1";
 const clone = value => structuredClone(value);
 const sameDraft = (a, b) => !!a && !!b && a.leading === b.leading &&
-  a.alternative === b.alternative && a.reasoning === b.reasoning &&
+  a.alternative === b.alternative && (a.concurrent || "") === (b.concurrent || "") && a.reasoning === b.reasoning &&
   Array.isArray(a.cited) && Array.isArray(b.cited) &&
   a.cited.length === b.cited.length && a.cited.every((id, i) => id === b.cited[i]);
 
@@ -21,8 +21,12 @@ export function makeReview(databaseId, projection, draft) {
       typeof projection.target_id !== "string" || !projection.target_id ||
       !Number.isSafeInteger(projection.revision) || projection.revision < 0)
     throw Error("The encounter cannot be submitted.");
-  if (!draft || !labels.has(draft.leading) ||
-      (draft.alternative !== "" && (!labels.has(draft.alternative) || draft.alternative === draft.leading)))
+  const clinical = projection.data?.clinical;
+  const allowed = clinical ? new Set(clinical.diagnosis_catalog.map(item => item.id)) : labels;
+  const concurrent = draft?.concurrent || "";
+  const chosen = [draft?.leading, draft?.alternative, concurrent].filter(Boolean);
+  if (!draft || !allowed.has(draft.leading) || (draft.alternative && !allowed.has(draft.alternative)) ||
+      (concurrent && (!clinical || !allowed.has(concurrent))) || new Set(chosen).size !== chosen.length)
     throw Error("Choose distinct diagnosis labels.");
   if (typeof draft.reasoning !== "string" || draft.reasoning.length > 1200 ||
       !Array.isArray(draft.cited) || draft.cited.length > 64 ||
@@ -31,10 +35,19 @@ export function makeReview(databaseId, projection, draft) {
 
   const platform = projection.data?.platform;
   const pulse = projection.data?.pulse_investigations;
-  const selectable = !!(platform || pulse);
+  const selectable = !!(platform || pulse || clinical);
   const evidence = [];
   if (selectable) {
     for (const id of draft.cited) {
+      if (clinical) {
+        const item = clinical.evidence.find(entry => entry.id === id);
+        if (!item || !/^[0-9a-f]{64}$/.test(item.sha256 || "") ||
+            !Number.isSafeInteger(item.source_ms) || item.source_ms < 0 ||
+            !Number.isSafeInteger(item.at_ms) || item.at_ms < item.source_ms || item.at_ms > projection.elapsed_ms)
+          throw Error("A selected clinical evidence item is no longer available.");
+        evidence.push({ id, label: item.label, acquiredAt: item.source_ms, releasedAt: item.at_ms, checksum: item.sha256 });
+        continue;
+      }
       const trace = pulse?.orders?.find(item => item.status === "released" && item.artifact?.artifact_id === id);
       const artifact = platform?.artifacts.find(item => item.artifact_id === id) || trace?.artifact;
       const order = platform?.orders.find(item => item.status === "released" && item.artifact_ids?.includes(id)) || trace;
@@ -60,6 +73,10 @@ export function makeReview(databaseId, projection, draft) {
     : Object.entries(projection.data?.orders || {})
       .filter(([, order]) => ["ordered", "collecting", "processing", "ready_withheld"].includes(order.status))
       .map(([id, order]) => ({ id, label: id, status: order.status }));
+  for (const order of clinical?.orders || []) {
+    if (["ordered", "processing"].includes(order.status))
+      outstanding.push({ id: order.order_id, label: order.test_id, status: order.status });
+  }
   for (const order of pulse?.orders || []) {
     if (["ordered", "processing"].includes(order.status))
       outstanding.push({ id: order.order_id, label: order.trace_id, status: order.status });
@@ -89,7 +106,8 @@ export function makeReview(databaseId, projection, draft) {
     elapsedMs: projection.elapsed_ms, draft, evidence, automaticEvidence, laboratoryEvidence, outstanding,
     payload: { leading_diagnosis: draft.leading,
       differential: draft.alternative ? [draft.leading, draft.alternative] : [draft.leading],
-      reasoning: draft.reasoning, ...(selectable ? { evidence_ids: [...draft.cited] } : {}) },
+      reasoning: draft.reasoning, ...(clinical ? { concurrent_diagnoses: concurrent ? [concurrent] : [] } : {}),
+      ...(selectable ? { evidence_ids: [...draft.cited] } : {}) },
   }));
 }
 
