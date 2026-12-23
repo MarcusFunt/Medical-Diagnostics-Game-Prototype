@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Medical Diagnostics · Model lab</title>
+  <link rel="stylesheet" href="/model-lab.css">
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Medical Diagnostics · Engineering</p>
+    <h1>Model lab</h1>
+    <p>Compare text models with the same fictional prompt and choose the model used for game interviews.</p>
+    <nav><a href="/workspace/">Clinical workspace</a> · <a href="/">Player</a></nav>
+  </header>
+  <p id="notice" role="status" aria-live="polite">Loading model settings…</p>
+  <section>
+    <h2>Game model</h2>
+    <p id="selection">Loading…</p>
+    <p class="muted">Selection applies to all new model requests in this server session. Clinical answers remain grounded in the case.</p>
+    <div class="actions">
+      <button id="signin" type="button">Sign in with ChatGPT</button>
+      <button id="signout" type="button" class="secondary" hidden>Disconnect ChatGPT</button>
+      <a href="https://chatgpt.com/#settings/usage" target="_blank" rel="noopener noreferrer">Manage ChatGPT usage</a>
+    </div>
+    <p id="connections" class="muted"></p>
+  </section>
+  <section>
+    <h2>Comparison</h2>
+    <p class="muted">Add up to four models. Remote requests can consume ChatGPT allowance or API credits. Use fictional prompts only.</p>
+    <form id="add-form">
+      <div class="fields">
+        <label>Provider <select id="provider" required></select></label>
+        <label>Model ID <input id="model" list="models" maxlength="200" required autocomplete="off"></label>
+        <datalist id="models"></datalist>
+      </div>
+      <div class="actions">
+        <button id="list" type="button" class="secondary">List available models</button>
+        <button type="submit">Add to comparison</button>
+      </div>
+    </form>
+    <ul id="targets" class="targets"></ul>
+    <form id="run-form">
+      <label>Instructions (optional)
+        <textarea id="instructions" maxlength="4000" rows="3" placeholder="Answer briefly and state uncertainty."></textarea>
+      </label>
+      <label>Prompt
+        <textarea id="prompt" maxlength="12000" rows="5" required placeholder="Ask a fictional, non-identifying question."></textarea>
+      </label>
+      <button id="run" type="submit">Run comparison</button>
+    </form>
+    <div id="results" class="results" aria-label="Comparison results"></div>
+  </section>
+</main>
+<script type="module" src="/model-lab.mjs"></script>
+</body>
+</html>

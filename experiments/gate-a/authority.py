@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -253,8 +254,12 @@ class SQLiteAuthority:
                     connection.rollback()
                     return Receipt("invalid_command", command.target_id, play["revision"])
                 if "clinical" in play:
-                    purpose = "clinical_dialogue"
-                    context = {"question": question, "topics": clinical.topic_ids()}
+                    try:
+                        parts, unknown = clinical.interview_plan(question)
+                    except ValueError:
+                        connection.rollback()
+                        return Receipt("invalid_command", command.target_id, play["revision"])
+                    contexts = [{"question": part, "topics": clinical.topic_ids()} for part in parts]
                 else:
                     purpose = "dialogue"
                     facts = list(state["cases"][play["case_id"]].get("dialogue_facts", []))
@@ -264,7 +269,22 @@ class SQLiteAuthority:
                 connection.close()
                 connection = None
                 try:
-                    response = self.luna.complete(purpose, context)
+                    if "clinical" in play:
+                        if not contexts:
+                            results = []
+                        elif getattr(self.luna, "supports_compound", False):
+                            # The current gateway can classify the complete question in one call.
+                            results = [self.luna.complete("clinical_dialogue_multi", {
+                                "question": "; ".join(parts), "topics": clinical.topic_ids()})]
+                        elif hasattr(self.luna, "complete_many"):
+                            # Older running gateways accept single-topic requests. Results may
+                            # arrive out of order, so only their validated topic set is used.
+                            results = self.luna.complete_many("clinical_dialogue", contexts)
+                        else:
+                            results = [self.luna.complete("clinical_dialogue", c) for c in contexts]
+                        response = clinical.model_topics(question, results, unknown)
+                    else:
+                        response = self.luna.complete(purpose, context)
                 except Exception:
                     response = {"status": "error"}
                 return self._execute(actor, command, response)
@@ -1896,20 +1916,31 @@ class SQLiteAuthority:
                                {"sha256": item["sha256"], "exam_id": exam_id})
         elif command.kind == "ask_patient":
             question, use_model = data.get("question"), data.get("use_model", False)
-            if not isinstance(question, str) or not question.strip() or len(question) > 500 or type(use_model) is not bool:
+            if type(use_model) is not bool:
                 return Receipt("invalid_command", command.target_id, play["revision"]), False
-            topic = None
+            try:
+                clinical.interview_parts(question)
+            except ValueError:
+                return Receipt("invalid_command", command.target_id, play["revision"]), False
             if use_model:
-                if not isinstance(response, Mapping) or response.get("status") != "success" or response.get("topic_id") not in clinical.topic_ids():
+                if not isinstance(response, Mapping) or response.get("status") != "success":
                     cause = response.get("status", "error") if isinstance(response, Mapping) else "error"
                     return Receipt("dialogue_blocked", command.target_id, play["revision"], {"cause": cause}), False
-                topic = response["topic_id"]
-            topic, answer, supports = clinical.answer(model, question, topic, play.get("shared_patient"))
-            utterance = {"question": question, "answer": answer, "fact_refs": [topic] if topic != "unknown" else [],
+                try:
+                    topics = clinical.ordered_topics(question, response.get("topic_ids"))
+                except ValueError:
+                    return Receipt("dialogue_blocked", command.target_id, play["revision"],
+                                   {"cause": "invalid_model_output"}), False
+            else:
+                topics = clinical.classify_many(question)
+            refs, answer, supports, roles = clinical.answer_many(model, question, topics, play.get("shared_patient"))
+            utterance = {"question": question, "answer": answer, "fact_refs": refs,
                          "subjective_report": True, "at_ms": now}
+            body = {"question": question, "answer": answer}
+            if len(topics) > 1:
+                body["topics"] = topics
             item = clinical.add_evidence(play, "interview", "Patient report",
-                                         {"question": question, "answer": answer}, supports,
-                                         roles=clinical.interview_roles(topic, supports))
+                                         body, supports, roles=roles)
             utterance["evidence_id"] = item["id"]
             play["dialogue_history"].append(utterance)
             self._append_event(play, now, 6, "patient_utterance_committed", "patient", utterance)
@@ -2025,6 +2056,12 @@ class SQLiteAuthority:
         )
         if text != expected_text or (not fact_refs and response.get("uncertainty") is not True):
             return Receipt("dialogue_blocked", command.target_id, play["revision"], {"cause": "unsupported_assertion"}), False
+        # The engineering fixture has only a general prior-episode report.
+        # A model choosing it for an unrelated symptom would imply an unsupported answer.
+        if fact_refs and not re.search(
+                r"\b(?:episode|episodes|history)\b|\b(?:happened|had this|had that) before\b",
+                question, re.IGNORECASE):
+            text, fact_refs = "I'm not sure about that.", []
         utterance = {
             "question": question,
             "answer": text,

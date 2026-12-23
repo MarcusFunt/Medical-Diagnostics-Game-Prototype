@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
+import { createModelRuntime } from "./model-runtime.mjs";
+
+test("offline fixture returns a bounded compound classification", async () => {
+  const runtime = createModelRuntime({env:{GAME_LLM_PROVIDER:"fixture", GAME_LLM_MODEL:"fixture-echo-v1"}});
+  const result = await runtime.runText({input:"question", instructions:"Identify every distinct patient-history topic."});
+  assert.deepEqual(JSON.parse(result.text), {topic_ids:["unknown"]});
+});
+
+test("one model request retrieves multiple grounded topics through a fresh gateway", {timeout:120000}, async () => {
+  const temporary = await mkdtemp(join(tmpdir(), "clinical-multi-"));
+  let calls = 0, invalid = false, child;
+  const provider = createServer(async (req, res) => {
+    assert.equal(req.url, "/api/chat");
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString());
+    assert.equal(body.stream, false);
+    assert.equal(body.messages.length, 2);
+    assert.ok(!body.messages[1].content.includes("clinical_model"));
+    calls++;
+    res.writeHead(200, {"content-type":"application/json"});
+    res.end(JSON.stringify({done:true, message:{content:JSON.stringify({
+      topic_ids:invalid ? ["invented"] : ["cough","fever","chest_pain"]
+    })}}));
+  }).listen(0, "127.0.0.1");
+  await once(provider, "listening");
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  const origin = "http://127.0.0.1:" + port;
+  try {
+    const env = {...process.env, GAME_PORT:String(port), GAME_DB_PATH:join(temporary,"game.sqlite3"),
+      LOCALAPPDATA:temporary, GAME_LLM_PROVIDER:"ollama", GAME_LLM_MODEL:"mock",
+      GAME_OLLAMA_URL:"http://127.0.0.1:" + provider.address().port};
+    delete env.GAME_PULSE_INSTALL;
+    delete env.GAME_DEVELOPER_DB_PATH;
+    child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))],
+      {env, stdio:["ignore","pipe","pipe"], windowsHide:true});
+    let output = "";
+    child.stderr.on("data", data => { output += data; });
+    await new Promise((resolve, reject) => {
+      child.stdout.on("data", data => { if (data.toString().includes("Synthetic diagnostic game preview")) resolve(); });
+      child.once("error", reject);
+      child.once("exit", code => reject(Error("Game exited " + code + " " + output)));
+    });
+    const get = async path => (await fetch(origin + path)).json();
+    const initial = await get("/api/bootstrap?view=workspace");
+    const headers = {"content-type":"application/json", Origin:origin, "X-Local-Request":initial.csrf};
+    const post = async (path, body) => (await fetch(origin + path, {method:"POST", headers, body:JSON.stringify(body)})).json();
+    const started = await post("/api/start", {case_id:initial.catalog.data.clinical_cases[0].id,
+      command_id:randomUUID(), database_id:initial.database_id});
+    assert.equal(started.status, "committed");
+    const play = started.playthrough_id;
+    const ask = async () => {
+      const state = await get("/api/bootstrap?view=workspace&play=" + play);
+      return post("/api/action", {playthrough_id:play, expected_revision:state.projection.revision,
+        database_id:state.database_id, command_id:randomUUID(), kind:"ask_patient",
+        payload:{question:"Have you had cough, fever and chest pain?", use_model:true}});
+    };
+    const answer = await ask();
+    assert.equal(answer.receipt.status, "committed");
+    assert.deepEqual(answer.projection.data.dialogue_history.at(-1).fact_refs, ["cough","fever","chest_pain"]);
+    assert.equal(calls, 1);
+    invalid = true;
+    const rejected = await ask();
+    assert.equal(rejected.receipt.status, "dialogue_blocked");
+    assert.equal(rejected.projection.revision, answer.projection.revision);
+    assert.equal(calls, 2);
+  } finally {
+    if (child && child.exitCode === null) { child.kill(); await once(child, "exit"); }
+    await new Promise(resolve => provider.close(resolve));
+    await rm(temporary, {recursive:true, force:true, maxRetries:8, retryDelay:200});
+  }
+});

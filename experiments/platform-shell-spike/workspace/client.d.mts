@@ -101,7 +101,7 @@ export interface Snapshot {
   sessions: Session[];
   projection: Projection | null;
   artifact: { item: string; data: Record<string, unknown>; text: string; waveform?: DecodedWaveform; volume?: DecodedVolume; cine?: DecodedCine } | null;
-  auth: { connected: boolean; model: string | null };
+  auth: { connected: boolean; model: string | null; provider?: string };
   interviewQuestion: string;
   interviewIssue: string | null;
   interviewDraftError: boolean;

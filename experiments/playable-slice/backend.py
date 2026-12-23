@@ -10,6 +10,7 @@ import base64
 import os
 import sqlite3
 import sys
+import time
 import uuid
 from contextlib import closing
 from dataclasses import asdict
@@ -36,12 +37,10 @@ def emit(payload):
 
 
 class LunaPipe:
-    def complete(self, purpose, context):
-        # Fixture-A's internal reference assessment contains its scoring target.
-        # Do not send that diagnosis-bearing payload to a pre-submission model.
-        if purpose == "explanation":
-            return {"status": "unavailable"}
-        emit({"type": "model_request", "purpose": purpose, "context": context})
+    supports_compound = os.environ.get("GAME_CLINICAL_BATCH_PROTOCOL") == "1"
+
+    @staticmethod
+    def read_result():
         raw = sys.stdin.readline()
         if not raw:
             return {"status": "unavailable"}
@@ -52,6 +51,27 @@ class LunaPipe:
             return answer["result"]
         except (ValueError, TypeError):
             return {"status": "error"}
+
+    def complete(self, purpose, context):
+        # Fixture-A's internal reference assessment contains its scoring target.
+        # Do not send that diagnosis-bearing payload to a pre-submission model.
+        if purpose == "explanation":
+            return {"status": "unavailable"}
+        emit({"type": "model_request", "purpose": purpose, "context": context})
+        return self.read_result()
+
+    def complete_many(self, purpose, contexts):
+        # Older running gateways can service several single-topic requests.
+        # Responses may arrive in any order and are consumed as a topic set.
+        results, started = [], time.monotonic()
+        for offset in range(0, len(contexts), 4):
+            if time.monotonic() - started > 30:
+                return [{"status": "model_retrieval_timeout"}]
+            batch = contexts[offset:offset + 4]
+            for context in batch:
+                emit({"type": "model_request", "purpose": purpose, "context": context})
+            results.extend(self.read_result() for _ in batch)
+        return results
 
 
 def sessions_table():

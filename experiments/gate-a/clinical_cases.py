@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import textwrap
 
 import patient_state
 import clinical_laboratory as laboratory
@@ -60,6 +61,100 @@ TOPICS = [
     ("presenting", r"what brings|what.?s wrong|how can|tell me|symptom|presenting"),
 ]
 
+MAX_INTERVIEW_CHARS = 2000
+MAX_INTERVIEW_PARTS = 24
+MODEL_PART_CHARS = 500
+_INTERVIEW_SEPARATOR = re.compile(
+    r"[?;\n]+|(?<=[.!])\s+|,\s*(?:(?:and|or|also|as well as)\b\s*)?"
+    r"|\s+(?:and|or|also|as well as|along with|plus)\s+"
+    r"|\s+with\s+(?=(?:(?:a|an|any|your|high|low)\s+)*"
+    r"(?:fever|chest pain|shortness of breath|fatigue|phlegm|sputum)\b)", re.IGNORECASE)
+
+
+def interview_parts(question):
+    """Split a compound interview without silently truncating the request."""
+    if not isinstance(question, str) or not question.strip() or len(question) > MAX_INTERVIEW_CHARS:
+        raise ValueError("invalid interview question")
+    fragments, start = [], 0
+    for separator in _INTERVIEW_SEPARATOR.finditer(question):
+        left, right = question[start:separator.start()], question[separator.end():]
+        # Breathing and coughing can describe what triggers the same pain.
+        if (re.search(r"\b(?:when|while|on|during|with)\s+(?:you\s+)?(?:breathing|coughing)\s*$",
+                      left, re.IGNORECASE)
+                and re.match(r"(?:breathing|coughing)\b", right, re.IGNORECASE)):
+            continue
+        fragments.append(left)
+        start = separator.end()
+    fragments.append(question[start:])
+    parts = []
+    for fragment in fragments:
+        fragment = fragment.strip(" .!?\t\r")
+        if not fragment:
+            continue
+        # Older model gateways accept at most 500 characters per request.
+        parts.extend(textwrap.wrap(fragment, width=MODEL_PART_CHARS,
+                                   break_long_words=False, break_on_hyphens=False))
+    if not parts or len(parts) > MAX_INTERVIEW_PARTS or any(len(p) > MODEL_PART_CHARS for p in parts):
+        raise ValueError("interview question too complex")
+    return parts
+
+
+def unmodeled_interview_part(part):
+    """Specific details absent from the authored patient reports stay unknown."""
+    return bool(re.search(
+        r"\b(?:breakfast|lunch|dinner|supper|shoe size|hidden diagnosis|scoring key)\b"
+        r"|\b(?:cough(?:ed|ing)?|coughed)\s+up\s+blood\b"
+        r"|\b(?:exact|measured|recorded|reading|number)\b.{0,45}\btemperature\b"
+        r"|\bhow high\b.{0,30}\b(?:temperature|fever)\b"
+        r"|\bwhat(?:'s| is| was| were)\b.{0,30}\btemperature\b",
+        part, re.IGNORECASE))
+
+
+def interview_plan(question):
+    parts = interview_parts(question)
+    return [p for p in parts if not unmodeled_interview_part(p)], any(
+        unmodeled_interview_part(p) for p in parts)
+
+
+def ordered_topics(question, topics):
+    """Deduplicate validated topics in question order, independent of model completion order."""
+    allowed = topic_ids()
+    if (not isinstance(topics, list) or not topics or len(topics) > len(allowed)
+            or any(not isinstance(t, str) or t not in allowed for t in topics)):
+        raise ValueError("invalid interview topics")
+    unique = set(topics)
+    def position(topic):
+        if topic == "unknown":
+            return (len(question) + 1, len(allowed))
+        pattern = dict(TOPICS)[topic]
+        match = re.search(pattern, question, re.IGNORECASE)
+        return (match.start() if match else len(question), allowed.index(topic))
+    return sorted(unique, key=position)
+
+
+def model_topics(question, results, include_unknown=False):
+    """Accept only topic identifiers from the trusted patient vocabulary."""
+    topics = ["unknown"] if include_unknown else []
+    for result in results:
+        if not isinstance(result, dict) or result.get("status") != "success":
+            return {"status": (result.get("status", "error") if isinstance(result, dict) else "error")}
+        values = result.get("topic_ids") if "topic_ids" in result else [result.get("topic_id")]
+        try:
+            topics.extend(ordered_topics(question, values))
+        except ValueError:
+            return {"status": "invalid_model_output"}
+    if not topics:
+        return {"status": "invalid_model_output"}
+    return {"status": "success", "topic_ids": ordered_topics(question, list(set(topics)))}
+
+
+def classify_many(question):
+    parts, unknown = interview_plan(question)
+    topics = [classify(part) for part in parts]
+    if unknown:
+        topics.append("unknown")
+    return ordered_topics(question, list(set(topics)))
+
 def digest(value):
     raw = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
@@ -106,6 +201,9 @@ def presentation(model):
     }
 
 def classify(question):
+    # Pain on breathing or coughing is a chest-pain question.
+    if re.search(dict(TOPICS)["chest_pain"], question.lower()):
+        return "chest_pain"
     return next((name for name, pattern in TOPICS if re.search(pattern, question.lower())), "unknown")
 
 def topic_ids():
@@ -127,6 +225,25 @@ def answer(model, question, topic=None, patient=None):
     if iron and topic in ("fatigue", "blood_loss", "breath", "onset", "presenting"):
         support.append("iron_deficiency_anemia")
     return topic, answers[topic], support
+
+
+def answer_many(model, question, topics, patient=None):
+    """Render only authored patient reports for all requested topics."""
+    topics = ordered_topics(question, topics)
+    answers, refs, supports, roles = [], [], [], []
+    for topic in topics:
+        _, text, evidence = answer(model, question, topic, patient)
+        if text not in answers:
+            answers.append(text)
+        if topic != "unknown":
+            refs.append(topic)
+        for item in evidence:
+            if item not in supports:
+                supports.append(item)
+        for role in interview_roles(topic, evidence):
+            if role not in roles:
+                roles.append(role)
+    return refs, " ".join(answers), supports, roles
 
 def exam(model, time_ms, exam_id, patient=None):
     if exam_id not in EXAMS:

@@ -52,6 +52,7 @@ function Sidebar({ state, section, navigate, select, start }: {
           (s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && !state.projection) ||
           (s.id === "examinations" && !state.projection?.data.clinical)} onClick={() => navigate(s.id)}>{s.label}</button>)}
     </nav>
+    <div className="work-side-group"><a href="/models/">Open model lab</a></div>
     <div className="work-side-group"><h2>Case library</h2>
       <button disabled={!enabled} onClick={() => start("new-clinical")}>Generate new clinical case</button>
       {state.catalog.map(id => {
@@ -165,11 +166,12 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
       <p className="work-muted">Patient statements are subjective reports from the fictional encounter.</p>
       {clinical && <p>Questions are answered from the patient’s case history.</p>}
       <p role="status">{state.auth.connected
-        ? `Interview connected${state.auth.model ? " · " + state.auth.model : ""}.`
-        : clinical ? "Local interview available. Sign in to enable model-assisted question selection."
+        ? `Interview model configured${state.auth.model ? " · " + state.auth.model : ""}.`
+        : state.auth.provider ? "The selected provider is not configured. Open the model lab to configure it."
+          : clinical ? "Local interview available. Sign in to enable model-assisted question selection."
           : "Sign in to ask the patient. New responses are unavailable while disconnected."}</p>
       <div className="work-actions">
-        {state.auth.connected
+        {state.auth.provider ? <a href="/models/">Configure {state.auth.provider} in model lab</a> : state.auth.connected
           ? <button className="work-secondary" disabled={locked} onClick={() => void client.signOut()}>Disconnect interview</button>
           : <button disabled={locked} onClick={signIn}>Sign in to interview</button>}
       </div>
@@ -177,10 +179,11 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
       <form className="work-form" onSubmit={event => { event.preventDefault(); void client.askPatient(clinical && useModel); }}>
         <fieldset disabled={locked || !active}>
           <label htmlFor="patient-question">Question for the patient</label>
-          <textarea id="patient-question" rows={4} maxLength={500} required
+          <textarea id="patient-question" rows={4} maxLength={clinical ? 2000 : 500} required
             aria-describedby="patient-question-help" value={state.interviewQuestion}
             onChange={event => client.setInterviewQuestion(event.target.value)} />
-          <small id="patient-question-help">Up to 500 characters · {state.interviewQuestion.length} / 500. Draft saved in this tab.</small>
+          <small id="patient-question-help">Up to {clinical ? 2000 : 500} characters · {state.interviewQuestion.length} / {clinical ? 2000 : 500}.
+            {clinical ? " Ask several questions together. Up to 24 parts are supported." : ""} Draft saved in this tab.</small>
           {clinical && <label><input type="checkbox" checked={useModel} disabled={!state.auth.connected}
             onChange={event => setUseModel(event.target.checked)} /> Use connected model to interpret the question</label>}
           <button type="submit" disabled={((!clinical || useModel) && !state.auth.connected) || state.interviewDraftError || !state.interviewQuestion.trim()}>

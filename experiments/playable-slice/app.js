@@ -98,8 +98,9 @@ async function refresh(select=playId){
   if(state.status!=="ok"||typeof state.database_id!=="string"||!/^[0-9a-f]{32}$/.test(state.database_id))throw Error("backend_not_ready");
   databaseId=state.database_id;
   csrf=state.csrf;auth=state.auth.connected;
-  $("auth-status").textContent=auth?"Connected to "+state.auth.model+" (session memory only)":"Not signed in. New patient turns are unavailable.";
-  $("connect").hidden=auth;$("disconnect").hidden=!auth;
+  const tailnetView=location.hostname.endsWith(".ts.net");
+  $("auth-status").textContent=state.auth.provider+" / "+(state.auth.model||"not connected")+"."+(tailnetView&&!state.auth.siwc_connected?" Sign in on the game host at http://127.0.0.1:8787/.":"");
+  $("connect").hidden=state.auth.siwc_connected||tailnetView;$("disconnect").hidden=!state.auth.siwc_connected;
   const catalog=state.catalog?.data?.playable_case_ids||[];
   $("catalog").innerHTML=catalog.map(id=>`<div class="library-item"><div><strong>${escapeHtml(id)}</strong><small>Fictional test case</small></div><button class="secondary" data-case="${escapeHtml(id)}" aria-label="Start a new play of ${escapeHtml(id)}">New play</button></div>`).join("");
   $("sessions").innerHTML=state.sessions.map((s,index)=>`<div class="library-item ${s.playthrough_id===selection.playId?"active":""}"><div><strong>${escapeHtml(s.case_id)}</strong><small>${seconds(s.elapsed_ms)} · ${escapeHtml(s.status)}</small></div><button class="secondary" data-play="${escapeHtml(s.playthrough_id)}" aria-label="${escapeHtml(savedSessionAriaLabel(s.case_id,s.status,seconds(s.elapsed_ms),index))}">Open</button></div>`).join("") || '<p class="muted">No saved encounters yet.</p>';
@@ -286,7 +287,7 @@ $("connect").addEventListener("click",()=>busy(async()=>{
   const r=await post("/api/auth/start");if(!r.url)throw Error("authorization_unavailable");
   note("Opening the official consent page…");location.assign(r.url);
 }));
-$("disconnect").addEventListener("click",()=>busy(async()=>{await post("/api/auth/logout");await refresh();note("Luna disconnected.");}));
+$("disconnect").addEventListener("click",()=>busy(async()=>{await post("/api/auth/logout");await refresh();note("ChatGPT disconnected.");}));
 $("catalog").addEventListener("click",e=>{const b=e.target.closest("[data-case]");if(!b)return;const caseId=b.dataset.case;busy(async()=>{
   await sendMutation("/api/start",{case_id:caseId,command_id:crypto.randomUUID()});
 },false,`Starting a new play of ${caseId}…`);});

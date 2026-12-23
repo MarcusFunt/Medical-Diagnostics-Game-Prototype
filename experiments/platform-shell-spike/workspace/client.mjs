@@ -7,7 +7,8 @@ import { decodeCine } from "./cine.mjs";
 const databaseIdPattern = /^[0-9a-f]{32}$/;
 const interviewKey = (databaseId, play) => "medical-game.interview-draft.v1:" + databaseId + ":" + play;
 const authState = state => ({ connected: state.auth?.connected === true,
-  model: state.auth?.connected === true && typeof state.auth.model === "string" ? state.auth.model : null });
+  model: state.auth?.connected === true && typeof state.auth.model === "string" ? state.auth.model : null,
+  ...(state.auth?.provider && state.auth.provider !== "siwc" ? { provider: state.auth.provider } : {}) });
 function interviewFailure(cause) {
   if (cause === "luna_auth_required")
     return "Sign in again to continue the interview. Your question was kept.";
@@ -77,7 +78,7 @@ export class WorkspaceClient {
       this.interviewScope = scope;
       try {
         const saved = scope ? this.storage.getItem(scope) : null;
-        interview = { interviewQuestion: typeof saved === "string" && saved.length <= 500 ? saved : "",
+        interview = { interviewQuestion: typeof saved === "string" && saved.length <= 2000 ? saved : "",
           interviewIssue: null, interviewDraftError: false };
       } catch {
         interview = { interviewQuestion: "", interviewIssue: null, interviewDraftError: true };
@@ -239,7 +240,7 @@ export class WorkspaceClient {
   }
   setInterviewQuestion(value) {
     const p = this.snapshot.projection;
-    if (!this.canAct() || !p || typeof value !== "string" || value.length > 500) return false;
+    if (!this.canAct() || !p || typeof value !== "string" || value.length > (p.data.clinical ? 2000 : 500)) return false;
     const key = interviewKey(this.snapshot.databaseId, p.target_id);
     try {
       if (value) this.storage.setItem(key, value);
@@ -266,7 +267,8 @@ export class WorkspaceClient {
     const s = this.snapshot, p = s.projection;
     const question = s.interviewQuestion.trim();
     if (!this.canAct() || !p || p.status !== "active" || p.data?.continuation_status === "restore_blocked" ||
-        ((useModel || !p.data.clinical) && !s.auth.connected) || s.interviewDraftError || !question || question.length > 500) return false;
+        ((useModel || !p.data.clinical) && !s.auth.connected) || s.interviewDraftError || !question ||
+        question.length > (p.data.clinical ? 2000 : 500)) return false;
     return this.command("ask_patient", { question, ...(p.data.clinical && useModel ? { use_model: true } : {}) });
   }
   async beginSignIn() {
