@@ -2,7 +2,9 @@
 
 The React workspace starts these cases through the existing Gate A authority.
 The case model lives in `clinical_cases.py`. A seed selects a versioned
-adult presentation and one of three underlying patterns.
+adult presentation. The original patterns cover respiratory illness and anaemia.
+The v3 model also includes volume depletion and hyperglycaemia. See
+[clinical ECG and urinalysis](../../docs/platform/CLINICAL-ECG-URINALYSIS.md).
 
 | Pattern | Findings generated from the model | Core investigations |
 | --- | --- | --- |
@@ -20,7 +22,11 @@ adult presentation and one of three underlying patterns.
   progression is bounded to the first six hours.
 - Each order captures a snapshot five minutes after ordering. Release occurs
   after 15 minutes for blood count and ECG, 30 minutes for chest radiograph
-  and CRP, or 60 minutes for ferritin. These are illustrative delays.
+  and CRP, or 60 minutes for ferritin. Chemistry releases after 30 minutes and
+  arterial blood gas after 15 minutes in v2. These are illustrative delays.
+- The v2 and v3 blood count, chemistry and blood gas panels are derived from the
+  shared patient snapshot. See [the panel model](../../docs/platform/CLINICAL-LAB-PANELS.md).
+  Earlier cases retain their original panel definitions and saved evidence.
 - Gate A records each released report and examination with a timestamp and
   checksum. The player cannot read pending captures or the hidden diagnosis.
 - Submission binds the evidence available at the cutoff and closes pending
@@ -41,7 +47,8 @@ without automatic clinical assessment.
 This is a fictional, bounded teaching model. It has not been clinically
 validated. Values, reference intervals, progression and report text are
 illustrative. No organism or cause of iron deficiency is inferred. Written
-radiograph and ECG reports have no image or waveform. Native Pulse
+radiograph reports and earlier ECG reports have no image or waveform. The v3
+ECG supplies a synthetic waveform. Native Pulse
 encounters remain separate until a validated mapping is available.
 
 The case design draws on [NICE NG250](https://www.nice.org.uk/guidance/NG250/chapter/recommendations)

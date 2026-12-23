@@ -42,6 +42,11 @@ clinical cases do not use the native Pulse runtime. Pulse and the engineering
 providers remain available in their existing encounters. See
 [the case model notes](../../gate-a/CLINICAL-CASES.md) for scope and provenance.
 
+New cases include an expanded blood count, chemistry panel and arterial blood
+gas. Their samples use the same patient state as the clinical case. Earlier
+saved cases retain their original definitions. See
+[clinical laboratory panels](../../../docs/platform/CLINICAL-LAB-PANELS.md).
+
 The desktop layout places navigation and saved encounters on the left. The main area shows the encounter clock, monitor and selected workspace. Narrow screens wrap navigation above the content. The monitor advances with committed clinical actions and does not run an independent clinical clock.
 
 ## Run on Windows

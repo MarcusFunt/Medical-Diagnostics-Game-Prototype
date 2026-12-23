@@ -348,12 +348,14 @@ export class WorkspaceClient {
   }
   async inspectWaveform(artifactId) {
     const projection = this.snapshot.projection;
+    const clinical = projection?.data?.clinical?.evidence?.some(item =>
+      item.kind === "investigation" && item.body?.artifact?.artifact_id === artifactId);
     const released = projection?.data?.platform?.artifacts?.some(item => item.artifact_id === artifactId) ||
       projection?.data?.pulse_investigations?.orders?.some(order =>
-        order.status === "released" && order.artifact?.artifact_id === artifactId);
+        order.status === "released" && order.artifact?.artifact_id === artifactId) || clinical;
     if (!this.canAct() || !released) return false;
     return this.run(async () => {
-      if (projection.status === "active" &&
+      if (!clinical && projection.status === "active" &&
           !await this.commandWithinRun("open_platform_artifact", { artifact_id: artifactId })) return false;
       const response = await this.json("/api/waveform", { playthrough_id: projection.target_id, artifact_id: artifactId });
       if (response.status !== "available" || response.manifest?.artifact_id !== artifactId)

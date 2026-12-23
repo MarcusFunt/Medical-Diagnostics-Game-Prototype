@@ -191,7 +191,7 @@ async function activeToken() {
   try { return await promise; }
   finally { if (refreshing?.promise === promise) refreshing = null; }
 }
-const CLINICAL_TOPICS = ["blood_loss","diet","sputum","cough","fever","chest_pain","breath",
+const CLINICAL_TOPICS = ["blood_loss","urination","thirst","fluid_intake","diet","sputum","cough","fever","chest_pain","breath",
   "fatigue","medication","smoking","history","exposure","onset","presenting","unknown"];
 export function restrictModelInput(purpose, context) {
   if (purpose === "clinical_dialogue" || purpose === "clinical_dialogue_multi") {

@@ -12,14 +12,21 @@ import textwrap
 
 import patient_state
 import clinical_laboratory as laboratory
+import clinical_ecg
 
-MODEL_VERSION = "adult-dyspnoea-v1"
+MODEL_VERSION = patient_state.MULTIMODAL_MODEL
 RUBRIC_VERSION = "adult-dyspnoea-rubric-v1"
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
     {"title": "British Society of Gastroenterology, iron deficiency anaemia in adults",
      "url": "https://gut.bmj.com/content/70/11/2030"},
+    {"title": "NICE NG148, acute kidney injury",
+     "url": "https://www.nice.org.uk/guidance/ng148/chapter/Recommendations"},
+    {"title": "MedlinePlus, urinalysis",
+     "url": "https://medlineplus.gov/urinalysis.html"},
+    {"title": "MedlinePlus, glucose in urine",
+     "url": "https://medlineplus.gov/lab-tests/glucose-in-urine-test/"},
 ]
 DIAGNOSES = {
     "pneumonia": "Community-acquired pneumonia",
@@ -28,6 +35,8 @@ DIAGNOSES = {
     "asthma": "Asthma",
     "heart_failure": "Heart failure",
     "anemia_unspecified": "Anaemia, cause unspecified",
+    "volume_depletion": "Volume depletion with renal hypoperfusion",
+    "hyperglycemia": "Hyperglycaemia",
 }
 EXAMS = {
     "general": "General appearance and vital signs",
@@ -39,13 +48,24 @@ EXAMS = {
 # Collection and release are simulated times measured from the order.
 INVESTIGATIONS = {
     "cbc": {"label": "Full blood count", "delay_ms": 900000},
+    "chemistry": {"label": "Chemistry panel", "delay_ms": 1800000},
+    "abg": {"label": "Arterial blood gas", "delay_ms": 900000},
     "ferritin": {"label": "Serum ferritin", "delay_ms": 3600000},
     "chest_xray": {"label": "Chest radiograph report", "delay_ms": 1800000},
     "crp": {"label": "C-reactive protein", "delay_ms": 1800000},
     "ecg": {"label": "12-lead ECG report", "delay_ms": 900000},
+    "urinalysis": {"label": "Urinalysis", "delay_ms": 900000},
 }
+MODALITY_GAPS = (
+    {"label": "Ultrasound", "reason": "A case-linked anatomical and acoustic model is not available."},
+    {"label": "CT and MRI", "reason": "No case-linked volumetric anatomy and acquisition model is available."},
+    {"label": "EEG and EMG", "reason": "No case-linked neural or muscle signal model is available."},
+)
 TOPICS = [
     ("blood_loss", r"bleed|blood loss|blood in (?:your |the )?(?:stool|urine)|black stool|period|menstrua|heavy flow"),
+    ("urination", r"urin(?:e|at|ary)|pee(?:ing)?|waterworks|passing water|nocturia"),
+    ("thirst", r"thirst|drinking more|polydipsia"),
+    ("fluid_intake", r"fluid intake|drinking (?:less|enough)|drink enough|keeping up with fluids|dehydrat"),
     ("diet", r"\bdiet\b|vegetarian|vegan|nutrition|iron intake|eat meat"),
     ("sputum", r"sputum|phlegm|mucus|productive|cough up"),
     ("cough", r"\bcough(?:ing)?\b"),
@@ -159,28 +179,35 @@ def digest(value):
     raw = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
-def make_case(seed):
-    if type(seed) is not int or not 0 <= seed <= 2**31 - 1:
+def make_case(seed, version=MODEL_VERSION):
+    if (type(seed) is not int or not 0 <= seed <= 2**31 - 1 or not isinstance(version, str)
+            or version not in patient_state.SUPPORTED_MODELS):
         raise ValueError("invalid seed")
     profile = ("pneumonia", "iron_deficiency_anemia", "both")[seed % 3]
+    renal = version == patient_state.MULTIMODAL_MODEL and seed % 6 >= 3
     sex = "female" if (seed // 3) % 2 == 0 else "male"
     age = 30 + ((seed * 17 + 11) % 39)
     model = {
-        "version": MODEL_VERSION, "seed": seed, "sex": sex, "age": age,
-        "infection": profile in ("pneumonia", "both"),
-        "iron_deficiency": profile in ("iron_deficiency_anemia", "both"),
+        "version": version, "seed": seed, "sex": sex, "age": age,
+        "infection": not renal and profile in ("pneumonia", "both"),
+        "iron_deficiency": not renal and profile in ("iron_deficiency_anemia", "both"),
         "variation": (seed // 6) % 5,
     }
-    case_id = "clinical-" + digest([MODEL_VERSION, seed])[:16]
+    if version == patient_state.MULTIMODAL_MODEL:
+        model.update({"volume_depletion": seed % 6 in (3, 5),
+                      "hyperglycemia": seed % 6 in (4, 5)})
+    case_id = "clinical-" + digest([version, seed])[:16]
     return {
-        "case_id": case_id, "case_version_id": case_id + ":" + MODEL_VERSION,
+        "case_id": case_id, "case_version_id": case_id + ":" + version,
         "schema_version": 1, "initial_state": {}, "trajectory": [],
         "dialogue_mode": "clinical_grounded", "clinical_model": model, "published": True,
     }
 
 def diagnoses(model):
     return [key for key, present in (("pneumonia", model["infection"]),
-            ("iron_deficiency_anemia", model["iron_deficiency"])) if present]
+            ("iron_deficiency_anemia", model["iron_deficiency"]),
+            ("volume_depletion", model.get("volume_depletion", False)),
+            ("hyperglycemia", model.get("hyperglycemia", False))) if present]
 
 def state_at(model, time_ms, patient=None):
     """Project the shared patient into the existing clinical field names."""
@@ -192,12 +219,15 @@ def vitals(state):
             "blood_pressure": state["blood_pressure"]}
 
 def presentation(model):
+    complaint = ("Thirst and light-headedness" if model.get("volume_depletion") and not model.get("hyperglycemia")
+                 else "Thirst and frequent urination" if model.get("hyperglycemia")
+                 else "Shortness of breath and tiredness")
     return {
         "age": model["age"], "sex": model["sex"],
-        "chief_complaint": "Shortness of breath and tiredness",
+        "chief_complaint": complaint,
         "setting": "Adult acute assessment unit",
         "initial_vitals": vitals(state_at(model, 0)),
-        "model_version": MODEL_VERSION,
+        "model_version": model["version"],
     }
 
 def classify(question):
@@ -224,7 +254,11 @@ def answer(model, question, topic=None, patient=None):
         support.append("pneumonia")
     if iron and topic in ("fatigue", "blood_loss", "breath", "onset", "presenting"):
         support.append("iron_deficiency_anemia")
-    return topic, answers[topic], support
+    if model.get("volume_depletion") and topic in ("thirst", "urination", "fluid_intake", "presenting", "onset"):
+        support.append("volume_depletion")
+    if model.get("hyperglycemia") and topic in ("thirst", "urination", "presenting"):
+        support.append("hyperglycemia")
+    return topic, answers.get(topic, answers["unknown"]), support
 
 
 def answer_many(model, question, topics, patient=None):
@@ -264,18 +298,28 @@ def exam(model, time_ms, exam_id, patient=None):
         "pallor": ["Conjunctival and palmar pallor present." if iron else "No evident conjunctival or palmar pallor."],
         "abdomen": ["Abdomen soft and non-tender.", "No palpable organ enlargement."],
     }[exam_id]
+    if exam_id == "general" and model.get("volume_depletion"):
+        findings[-1] = "Mucous membranes appear dry."
     support = []
     if infection and exam_id in ("general", "respiratory"):
         support.append("pneumonia")
     if iron and exam_id in ("general", "pallor"):
         support.append("iron_deficiency_anemia")
+    if model.get("volume_depletion") and exam_id == "general":
+        support.append("volume_depletion")
     body = {"findings": findings}
     if exam_id == "general":
         body["vitals"] = vitals(s)
     return body, support
 
+def investigations_for(model):
+    return {key: value for key, value in INVESTIGATIONS.items()
+            if (key not in laboratory.PANELS and key != "urinalysis")
+            or laboratory.managed(key, model["version"])}
+
+
 def report(model, time_ms, test_id, patient=None):
-    if test_id not in INVESTIGATIONS:
+    if test_id not in investigations_for(model):
         raise ValueError("unknown investigation")
     values = patient_state.values_for(model, time_ms, patient)
     s = patient_state.legacy_values(values)
@@ -283,9 +327,10 @@ def report(model, time_ms, test_id, patient=None):
     infection = s["focal_opacity"]
     def measurement(name, value, unit, reference):
         return {"name": name, "value": value, "unit": unit, "reference": reference}
-    if test_id == "cbc":
+    if laboratory.managed(test_id, model["version"]):
         sex = patient["profile"]["sex"] if patient is not None else model["sex"]
-        body = laboratory.measure(values, sex, annotate=patient is not None)
+        body = laboratory.measure(values, sex, annotate=patient is not None, panel=test_id,
+                                  model_version=model["version"])
     elif test_id == "ferritin":
         body = {"measurements": [measurement("Ferritin", s["ferritin"], "µg/L", "15–150")],
                 "notes": ["Ferritin can rise with inflammation."]}
@@ -295,15 +340,23 @@ def report(model, time_ms, test_id, patient=None):
                 "notes": ["Fictional written report. No radiograph image is available."]}
     elif test_id == "crp":
         body = {"measurements": [measurement("CRP", s["crp"], "mg/L", "0–5")]}
-    else:
+    elif test_id == "ecg" and model["version"] == patient_state.MULTIMODAL_MODEL and patient is not None:
+        body = clinical_ecg.report(patient)
+    elif test_id == "ecg":
         body = {"findings": [f"Regular sinus rhythm at {s['heart_rate']} /min.",
                              "No acute ST-segment abnormality in this fictional report."],
                 "notes": ["Fictional written report. No ECG waveform is available."]}
+    else:
+        raise ValueError("unavailable investigation")
     support = []
     if iron and test_id in ("cbc", "ferritin"):
         support.append("iron_deficiency_anemia")
     if infection and test_id in ("chest_xray", "crp", "cbc"):
         support.append("pneumonia")
+    if model.get("volume_depletion") and test_id == "chemistry":
+        support.append("volume_depletion")
+    if model.get("hyperglycemia") and test_id in ("chemistry", "urinalysis"):
+        support.append("hyperglycemia")
     return body, support
 
 def initialize():
@@ -331,17 +384,23 @@ def projection(play):
     clinical = play["clinical"]
     orders = [{k: order[k] for k in ("order_id", "test_id", "status", "ordered_at_ms", "release_at_ms", "evidence_id")
                if k in order} for order in clinical["orders"].values()]
-    return {
+    result = {
         "presentation": presentation(model), "current_vitals": vitals(state_at(model, play["elapsed_ms"], play.get("shared_patient"))),
         "exams": [{"id": k, "label": v} for k, v in EXAMS.items()],
-        "investigations": [{"id": k, "label": v["label"]} for k, v in INVESTIGATIONS.items()],
+        "investigations": [{"id": k, "label": v["label"]} for k, v in investigations_for(model).items()],
         "diagnosis_catalog": [{"id": k, "label": v} for k, v in DIAGNOSES.items()],
         "orders": orders, "evidence": [public_evidence(e) for e in clinical["evidence"]],
     }
+    if model["version"] == patient_state.MULTIMODAL_MODEL:
+        result["unavailable_modalities"] = list(MODALITY_GAPS)
+    return result
 
 def public_case(case):
-    return {"id": case["case_id"], "label": "Adult acute assessment",
-            "complaint": "Shortness of breath and tiredness"}
+    label = "Adult acute assessment"
+    if case["clinical_model"]["version"] == patient_state.MODEL:
+        label += " (earlier model)"
+    return {"id": case["case_id"], "label": label,
+            "complaint": presentation(case["clinical_model"])["chief_complaint"]}
 
 def validate_submission(play, payload):
     leading = payload.get("leading_diagnosis")
@@ -381,19 +440,30 @@ def grade(play, submission):
         supported.add("pneumonia")
     if {"low_haemoglobin", "low_iron_stores"}.issubset(roles):
         supported.add("iron_deficiency_anemia")
+    if {"high_glucose", "glycosuria"}.issubset(roles):
+        supported.add("hyperglycemia")
+    if "raised_creatinine" in roles and roles.intersection({"volume_history", "dry_mucosa"}):
+        supported.add("volume_depletion")
     required = ({"chest_xray"} if model["infection"] else set()) | (
         {"cbc", "ferritin"} if model["iron_deficiency"] else set())
+    if model.get("volume_depletion") or model.get("hyperglycemia"):
+        required.update({"chemistry", "urinalysis"})
     orders = list(play["clinical"]["orders"].values())
     ordered = {o["test_id"] for o in orders}
     released = {o["test_id"] for o in orders if o["status"] == "released"}
     status = "correct" if selected == truth else "partial" if selected & truth else "incorrect"
     return {
-        "rubric_version": RUBRIC_VERSION, "submitted_at_ms": submission["submitted_at_ms"],
+        "rubric_version": ("adult-acute-rubric-v2" if model["version"] == patient_state.MULTIMODAL_MODEL
+                           else RUBRIC_VERSION), "submitted_at_ms": submission["submitted_at_ms"],
         "reference_diagnoses": [d for d in DIAGNOSES if d in truth],
         "reference_explanation": ([ "The acute respiratory illness and focal air-space opacity support pneumonia." ]
                                   if model["infection"] else []) + (
                                   [ "Low haemoglobin, small red cells and low ferritin support iron deficiency anaemia." ]
-                                  if model["iron_deficiency"] else []),
+                                  if model["iron_deficiency"] else []) + (
+                                  ["Fluid loss, examination and renal chemistry support volume depletion."]
+                                  if model.get("volume_depletion") else []) + (
+                                  ["Raised blood glucose and urine glucose support hyperglycaemia."]
+                                  if model.get("hyperglycemia") else []),
         "dimensions": {
             "diagnostic_accuracy": {"status": status, "missed": sorted(truth - selected),
                                     "unsupported": sorted(selected - truth)},
@@ -411,15 +481,19 @@ def grade(play, submission):
         "key_evidence": [{"item_id": e["id"], "observation": e["label"],
                           "cited": e["id"] in cited, "supports": e["supports"]} for e in evidence],
         "uncertainty": {"scope": "Fictional, bounded teaching model. Free-text reasoning is not automatically assessed.",
-                        "cause": "The underlying cause of iron deficiency is not established by this encounter."
-                        if model["iron_deficiency"] else "The organism is not established by this encounter."},
-        "sources": SOURCES,
+                        "cause": ("The cause of hyperglycaemia and the type of diabetes are not established by this encounter."
+                                  if model.get("hyperglycemia") else
+                                  "The underlying cause of iron deficiency is not established by this encounter."
+                                  if model["iron_deficiency"] else "The organism is not established by this encounter.")},
+        "sources": SOURCES if model["version"] == patient_state.MULTIMODAL_MODEL else SOURCES[:2],
     }
 
-def validate_state(play):
+def validate_state(play, connection=None):
     model = play["_private_case"]["clinical_model"]
-    if make_case(model["seed"]) != play["_private_case"]:
+    if make_case(model["seed"], model["version"]) != play["_private_case"]:
         raise ValueError("case version mismatch")
+    if model["version"] in {patient_state.LAB_MODEL, patient_state.MULTIMODAL_MODEL} and "shared_patient" not in play:
+        raise ValueError("missing shared patient for laboratory model")
     state_at(model, play["elapsed_ms"])
     if "shared_patient" in play:
         patient_state.validate(play)
@@ -435,8 +509,8 @@ def validate_state(play):
             raise ValueError("invalid evidence")
         by_id[item["id"]] = item
     for order_id, order in clinical["orders"].items():
-        if (order_id != order["order_id"] or order["test_id"] not in INVESTIGATIONS or
-            order["status"] not in ("ordered", "processing", "released", "closed_at_submission") or
+        if (order_id != order["order_id"] or order["test_id"] not in investigations_for(model) or
+            order["status"] not in ("ordered", "processing", "released", "closed_at_submission", "unavailable") or
             order["ordered_at_ms"] > play["elapsed_ms"] or order["release_at_ms"] < order["capture_at_ms"]):
             raise ValueError("invalid clinical order")
         if "shared_patient" in play:
@@ -449,31 +523,63 @@ def validate_state(play):
                     or (order["status"] == "released" and now < order["release_at_ms"])
                     or (order["status"] == "closed_at_submission" and play["status"] != "encounter_complete")):
                 raise ValueError("invalid shared clinical order boundary")
+        if order["status"] == "unavailable":
+            failures = [e for e in play["events"] if e["kind"] == "clinical_investigation_unavailable"
+                        and e["subject_id"] == order_id]
+            if (model["version"] != patient_state.MULTIMODAL_MODEL or order["test_id"] != "ecg"
+                    or "capture" in order or play["elapsed_ms"] < order["capture_at_ms"]
+                    or len(failures) != 1 or failures[0]["clinical_time_ms"] != order["capture_at_ms"]
+                    or failures[0]["payload"] != {"test_id": "ecg", "reason": "signal_provider_unavailable"}):
+                raise ValueError("invalid unavailable ECG")
+            continue
         acquisition = None
         if "shared_patient" not in play and "acquisition" in order.get("capture", {}):
             raise ValueError("missing shared patient for CBC acquisition")
-        if "shared_patient" in play and order["test_id"] == "cbc" and "capture" in order:
-            acquisition = laboratory.validate_capture(play, order_id, order)
-            _, expected_supports = report(model, order["capture_at_ms"], "cbc")
-            if order["capture"]["supports"] != expected_supports:
-                raise ValueError("invalid CBC assessment binding")
+        if (model["version"] == patient_state.MULTIMODAL_MODEL and order["test_id"] == "ecg"
+                and "capture" in order):
+            clinical_ecg.validate_capture(play, order_id, order, connection)
+            acquisition = laboratory.public_acquisition(order["capture"]["acquisition"])
             captured = order["capture"]["acquisition"]
             events = [event for event in play["events"] if event["kind"] == "clinical_investigation_captured"
                       and event["subject_id"] == order_id]
             if (len(events) != 1 or events[0]["clinical_time_ms"] != order["capture_at_ms"]
-                    or events[0]["payload"] != {"test_id": "cbc", "sha256": captured["sha256"],
+                    or events[0]["payload"] != {"test_id": "ecg", "sha256": captured["sha256"],
                                                 "acquisition_id": captured["acquisition_id"]}):
-                raise ValueError("invalid CBC capture event")
+                raise ValueError("invalid ECG capture event")
+        elif ("shared_patient" in play and laboratory.managed(order["test_id"], model["version"])
+                and "capture" in order):
+            acquisition = laboratory.validate_capture(play, order_id, order)
+            _, expected_supports = report(model, order["capture_at_ms"], order["test_id"])
+            if order["capture"]["supports"] != expected_supports:
+                raise ValueError("invalid laboratory assessment binding")
+            captured = order["capture"]["acquisition"]
+            events = [event for event in play["events"] if event["kind"] == "clinical_investigation_captured"
+                      and event["subject_id"] == order_id]
+            if (len(events) != 1 or events[0]["clinical_time_ms"] != order["capture_at_ms"]
+                    or events[0]["payload"] != {"test_id": order["test_id"], "sha256": captured["sha256"],
+                                                "acquisition_id": captured["acquisition_id"]}):
+                raise ValueError("invalid laboratory capture event")
+        elif ("shared_patient" in play and laboratory.managed(order["test_id"], model["version"])
+              and order["status"] in {"processing", "released"}):
+            raise ValueError("missing laboratory acquisition")
+        elif (model["version"] == patient_state.MULTIMODAL_MODEL and order["test_id"] == "ecg"
+              and order["status"] in {"processing", "released"}):
+            raise ValueError("missing ECG acquisition")
         if order["status"] == "released":
             item = by_id.get(order.get("evidence_id"))
+            expected_body = (clinical_ecg.released_body(order["capture"], order["release_at_ms"])
+                             if model["version"] == patient_state.MULTIMODAL_MODEL and order["test_id"] == "ecg"
+                             else order["capture"]["body"])
             if (not item or item["kind"] != "investigation" or item["at_ms"] != order["release_at_ms"] or
-                item["source_ms"] != order["capture_at_ms"] or item["body"] != order["capture"]["body"]):
+                item["source_ms"] != order["capture_at_ms"] or item["body"] != expected_body):
                 raise ValueError("invalid released clinical order")
+            expected_roles = ([] if order["test_id"] == "ecg" else
+                              laboratory.evidence_roles(item["body"], model["sex"], order["test_id"])) if acquisition else []
             if acquisition is not None and (
                     item.get("acquisition") != acquisition
                     or item["supports"] != order["capture"]["supports"]
-                    or item["roles"] != laboratory.evidence_roles(item["body"], model["sex"])):
-                raise ValueError("invalid released CBC evidence binding")
+                    or item["roles"] != expected_roles):
+                raise ValueError("invalid released laboratory evidence binding")
         elif order["status"] == "processing" and "capture" not in order:
             raise ValueError("missing clinical capture")
     if play["submission"] is not None:
@@ -484,10 +590,15 @@ def validate_state(play):
             raise ValueError("invalid clinical submission")
 
 def interview_roles(topic, supports):
-    return ["respiratory_history"] if "pneumonia" in supports and topic in (
+    roles = ["respiratory_history"] if "pneumonia" in supports and topic in (
         "cough", "sputum", "fever", "chest_pain", "breath", "onset", "presenting") else []
+    if "volume_depletion" in supports and topic in ("urination", "fluid_intake", "presenting"):
+        roles.append("volume_history")
+    return roles
 
 def examination_roles(exam_id, supports):
+    if exam_id == "general" and "volume_depletion" in supports:
+        return ["dry_mucosa"]
     return (["focal_chest_signs"] if exam_id == "respiratory" and "pneumonia" in supports else
             ["febrile_respiratory"] if exam_id == "general" and "pneumonia" in supports else [])
 

@@ -31,6 +31,8 @@ import pulse_investigations as pulse_traces
 import clinical_cases as clinical
 import patient_state
 import clinical_laboratory as clinical_lab
+import clinical_ecg
+from waveform_adapters import AdapterUnavailable
 
 class ProviderRuntimeError(RuntimeError):
     """The provider could not produce a valid candidate for this transaction."""
@@ -306,6 +308,8 @@ class SQLiteAuthority:
                     raise PhysiologyError("restore_blocked") from exc
                 play["_provider_pending"] = {}
                 play["_provider_connection"] = connection
+            if play is not None and "clinical" in play:
+                play["_clinical_pending"] = {}
             receipt, changed = self._dispatch(state, actor, command, dialogue_response)
             if changed and command.kind == "start_playthrough":
                 started = state["plays"][receipt.data["playthrough_id"]]
@@ -325,6 +329,8 @@ class SQLiteAuthority:
                 if self.demo_release:
                     connection.execute("INSERT INTO local_sessions VALUES (?,?)",(started["playthrough_id"],started["case_id"]))
             if play is not None:
+                for manifest, payload in play.pop("_clinical_pending", {}).values():
+                    put_waveform(connection, manifest, payload)
                 provider_state = play.pop("_provider_state", None)
                 pending = play.pop("_provider_pending", {})
                 play.pop("_provider_connection", None)
@@ -1946,7 +1952,7 @@ class SQLiteAuthority:
             self._append_event(play, now, 6, "patient_utterance_committed", "patient", utterance)
         else:
             test_id = data.get("test_id")
-            if not isinstance(test_id, str) or test_id not in clinical.INVESTIGATIONS:
+            if not isinstance(test_id, str) or test_id not in clinical.investigations_for(model):
                 return Receipt("invalid_command", command.target_id, play["revision"]), False
             orders = play["clinical"]["orders"]
             if any(o["test_id"] == test_id and o["status"] in {"ordered", "processing"} for o in orders.values()):
@@ -1970,16 +1976,31 @@ class SQLiteAuthority:
 
     def _process_clinical(self, play, kind, order_id, time_ms):
         order = play["clinical"]["orders"].get(order_id)
-        if not order or order["status"] in {"closed_at_submission", "released"}:
+        if not order or order["status"] in {"closed_at_submission", "released", "unavailable"}:
             return True
         if kind == "clinical_capture":
             patient = play.get("shared_patient")
             body, supports = clinical.report(play["_private_case"]["clinical_model"], time_ms, order["test_id"], patient)
             order["capture"] = {"body": body, "supports": supports}
-            if patient is not None and order["test_id"] == "cbc":
-                sample = clinical_lab.capture(patient, order_id)
+            if (patient is not None and patient["model_version"] == patient_state.MULTIMODAL_MODEL
+                    and order["test_id"] == "ecg"):
+                try:
+                    captured, payload = clinical_ecg.capture(patient, order_id)
+                except AdapterUnavailable:
+                    del order["capture"]
+                    order["status"] = "unavailable"
+                    self._append_event(play, time_ms, 3, "clinical_investigation_unavailable", order_id,
+                                       {"test_id": "ecg", "reason": "signal_provider_unavailable"})
+                    return True
+                if captured["body"] != body:
+                    raise ValueError("ECG report mismatch")
+                order["capture"].update(captured)
+                manifest = captured["manifest"]
+                play["_clinical_pending"][manifest["artifact_id"]] = (manifest, payload)
+            elif patient is not None and clinical_lab.managed(order["test_id"], patient["model_version"]):
+                sample = clinical_lab.capture(patient, order_id, order["test_id"])
                 if sample["body"] != body:
-                    raise ValueError("CBC measurement mismatch")
+                    raise ValueError("laboratory measurement mismatch")
                 order["capture"]["acquisition"] = sample["acquisition"]
             order["status"] = "processing"
             self._append_event(play, time_ms, 3, "clinical_investigation_captured", order_id,
@@ -1990,11 +2011,14 @@ class SQLiteAuthority:
                                    if "acquisition" in order["capture"] else {})})
         else:
             capture = order["capture"]
-            roles = (clinical_lab.evidence_roles(capture["body"], play["_private_case"]["clinical_model"]["sex"])
+            is_ecg = "manifest" in capture
+            roles = ([] if is_ecg else clinical_lab.evidence_roles(capture["body"], play["_private_case"]["clinical_model"]["sex"],
+                                                order["test_id"])
                      if "acquisition" in capture
                      else clinical.investigation_roles(order["test_id"], capture["supports"]))
+            body = clinical_ecg.released_body(capture, time_ms) if is_ecg else capture["body"]
             item = clinical.add_evidence(play, "investigation", clinical.INVESTIGATIONS[order["test_id"]]["label"],
-                                         capture["body"], capture["supports"], order["capture_at_ms"],
+                                         body, capture["supports"], order["capture_at_ms"],
                                          roles,
                                          clinical_lab.public_acquisition(capture["acquisition"])
                                          if "acquisition" in capture else None)
@@ -2234,7 +2258,7 @@ class SQLiteAuthority:
                   or play["review"].get("status") not in {"prompted", "submitted", "skipped"}):
                 return False
             if "clinical" in play:
-                clinical.validate_state(play)
+                clinical.validate_state(play, connection)
                 if play["continuation"]["schema_version"] != 2:
                     return False
             if "laboratory" in play:
@@ -2486,6 +2510,20 @@ class SQLiteAuthority:
         with closing(self._connect()) as connection:
             connection.execute("BEGIN")
             play = self._load_state(connection)["plays"].get(playthrough_id)
+            if play is not None and "clinical" in play:
+                if actor.role != "learner" or actor.actor_id != play["owner_id"]:
+                    return ArtifactAccess("forbidden")
+                if not self._continuation_available(play, connection, playthrough_id):
+                    return ArtifactAccess("restore_blocked")
+                for order in play["clinical"]["orders"].values():
+                    manifest = order.get("capture", {}).get("manifest")
+                    if order["status"] == "released" and manifest and manifest["artifact_id"] == artifact_id:
+                        try:
+                            body = clinical_ecg.released_body(order["capture"], order["release_at_ms"])
+                            return ArtifactAccess("available", {"manifest": body["artifact"],
+                                                               "data": get_waveform(connection, manifest)})
+                        except (ValueError, KeyError, TypeError):
+                            return ArtifactAccess("corrupt_artifact")
             if play is not None and "pulse_investigations" in play:
                 if actor.role != "learner" or actor.actor_id != play["owner_id"]:
                     return ArtifactAccess("forbidden")

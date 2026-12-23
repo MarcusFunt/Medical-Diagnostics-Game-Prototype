@@ -43,7 +43,7 @@ try {
   page.on("pageerror", e => pageErrors.push(e.message));
   await page.goto("http://127.0.0.1:" + port + "/workspace/");
   await page.getByRole("button", {name:"Generate new clinical case"}).waitFor();
-  const id = "clinical-" + createHash("sha256").update(JSON.stringify(["adult-dyspnoea-v1", 2])).digest("hex").slice(0,16);
+  const id = "clinical-" + createHash("sha256").update(JSON.stringify(["adult-acute-v3", 2])).digest("hex").slice(0,16);
   await page.getByRole("button", {name:"Play · Adult acute assessment · " + id.slice(-6)}).click();
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
   await page.getByRole("button", {name:"Interview", exact:true}).click();
@@ -55,14 +55,19 @@ try {
   await page.getByText("Focal inspiratory crackles at the right base.").waitFor();
   await page.getByRole("button", {name:"Investigations", exact:true}).click();
   const orderCard = page.getByRole("heading", {name:"Order investigations"}).locator("..");
-  for (const label of ["Full blood count", "Serum ferritin", "Chest radiograph report"]) {
+  for (const label of ["Full blood count", "Chemistry panel", "Arterial blood gas", "Serum ferritin", "Chest radiograph report"]) {
     await orderCard.getByRole("listitem").filter({hasText:label}).getByRole("button", {name:"Order"}).click();
   }
   assert.equal(await page.getByText("Focal inspiratory crackles at the right base.").count(), 0);
   await page.getByRole("button", {name:"Advance 1 h"}).click();
   await page.getByRole("rowheader", {name:"Haemoglobin"}).waitFor();
-  await page.getByText(/^Sample cbc-[0-9a-f]{24} · authored-cbc\/1$/).waitFor();
-  await page.getByText("This fictional teaching panel includes haemoglobin, MCV and white cell count only.").waitFor();
+  await page.getByText(/^Sample lab-[0-9a-f]{24} · authored-cbc\/2$/).waitFor();
+  for (const name of ["Red cell count", "Haematocrit", "MCH", "MCHC", "Platelet count",
+    "Sodium", "Creatinine", "Arterial pH", "PaCO₂", "PaO₂"]) {
+    await page.getByRole("rowheader", {name, exact:true}).waitFor();
+  }
+  await page.getByText(/^Sample lab-[0-9a-f]{24} · authored-chemistry\/1$/).waitFor();
+  await page.getByText(/^Sample lab-[0-9a-f]{24} · authored-abg\/1$/).waitFor();
   await page.getByText("Right lower-zone air-space opacity.").waitFor();
   const playUrl = page.url();
   await page.reload();
@@ -71,7 +76,8 @@ try {
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByLabel("Leading diagnosis").selectOption("pneumonia");
   await page.getByLabel("Concurrent diagnosis").selectOption("iron_deficiency_anemia");
-  for (const name of ["Respiratory examination", "Full blood count", "Serum ferritin", "Chest radiograph report"]) {
+  for (const name of ["Respiratory examination", "Full blood count", "Chemistry panel", "Arterial blood gas",
+    "Serum ferritin", "Chest radiograph report"]) {
     await page.getByRole("checkbox", {name:new RegExp("Cite " + name)}).check();
   }
   await page.getByLabel("Reasoning", {exact:true}).fill("Acute focal respiratory findings with low haemoglobin and ferritin.");
@@ -85,6 +91,30 @@ try {
   await page.reload();
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  const renalId = "clinical-" + createHash("sha256").update(JSON.stringify(["adult-acute-v3", 5])).digest("hex").slice(0,16);
+  await page.getByRole("button", {name:"Play · Adult acute assessment · " + renalId.slice(-6)}).click();
+  await page.getByText("Thirst and frequent urination", {exact:true}).waitFor();
+  await page.getByRole("button", {name:"Interview", exact:true}).click();
+  await page.getByLabel("Question for the patient").fill("Have you been thirsty and urinating more?");
+  await page.getByRole("button", {name:"Ask patient"}).click();
+  await page.getByText(/much thirstier than usual/).waitFor();
+  await page.getByRole("button", {name:"Investigations", exact:true}).click();
+  for (const label of ["12-lead ECG report", "Urinalysis", "Chemistry panel"]) {
+    await page.getByRole("heading", {name:"Order investigations"}).locator("..")
+      .getByRole("listitem").filter({hasText:label}).getByRole("button", {name:"Order"}).click();
+  }
+  await page.getByRole("button", {name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader", {name:"Specific gravity"}).waitFor();
+  await page.getByText("2+", {exact:true}).waitFor();
+  await page.getByRole("button", {name:"Inspect ECG waveform"}).click();
+  await page.getByRole("heading", {name:"Released ECG waveform"}).waitFor();
+  await page.getByLabel("Waveform channel").selectOption("7");
+  await page.getByRole("img", {name:/V2, mV/}).waitFor();
+  await page.getByRole("button", {name:"Close result"}).click();
+  await page.reload();
+  await page.getByRole("button", {name:"Investigations", exact:true}).click();
+  await page.getByRole("button", {name:"Inspect ECG waveform"}).click();
+  await page.getByRole("heading", {name:"Released ECG waveform"}).waitFor();
   await page.getByRole("button", {name:"Generate new clinical case"}).click();
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
   assert.notEqual(page.url(), playUrl);

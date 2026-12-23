@@ -1,71 +1,160 @@
-"""A bounded, authored full blood count from the shared patient snapshot."""
+"""Versioned, fictional laboratory panels projected from a patient snapshot."""
 from __future__ import annotations
 
 import math
 from contracts.platform_v1 import canonical_sha256
 import patient_state
 
-METHOD = "authored-cbc/1"
-SCHEMA = "clinical-cbc-acquisition/1"
+CBC_METHOD = "authored-cbc/1"
+CBC_SCHEMA = "clinical-cbc-acquisition/1"
+LAB_SCHEMA = "clinical-lab-acquisition/2"
+METHODS = {"cbc": "authored-cbc/2", "chemistry": "authored-chemistry/1", "abg": "authored-abg/1"}
+URINE_METHOD = "authored-urinalysis/1"
 HAEMOGLOBIN_REFERENCE = {"female": ("120–160", 120), "male": ("130–170", 130)}
 
+# Teaching intervals are illustrative. They are not laboratory-validated ranges.
+CBC = (
+    ("haemoglobin", "Haemoglobin", "g/L", None),
+    ("mcv", "MCV", "fL", "80–100"),
+    ("white_cells", "White cell count", "×10⁹/L", "4–11"),
+    ("red_cells", "Red cell count", "10¹²/L", {"female": "3.8–5.2", "male": "4.3–5.7"}),
+    ("haematocrit", "Haematocrit", "%", {"female": "36–46", "male": "40–50"}),
+    ("mch", "MCH", "pg", "27–33"),
+    ("mchc", "MCHC", "g/L", "320–360"),
+    ("platelets", "Platelet count", "×10⁹/L", "150–400"),
+)
+CHEMISTRY = (
+    ("sodium", "Sodium", "mmol/L", "135–145"),
+    ("potassium", "Potassium", "mmol/L", "3.5–5.1"),
+    ("chloride", "Chloride", "mmol/L", "98–107"),
+    ("serum_total_co2", "Serum total CO₂", "mmol/L", "22–29"),
+    ("albumin", "Albumin", "g/L", "35–50"),
+    ("total_protein", "Total protein", "g/L", "60–80"),
+    ("glucose", "Glucose", "mmol/L", "3.9–7.8"),
+    ("creatinine", "Creatinine", "µmol/L", {"female": "45–90", "male": "60–110"}),
+    ("urea_nitrogen", "Blood urea nitrogen", "mg/dL", "7–20"),
+)
+ABG = (
+    ("arterial_ph", "Arterial pH", "1", "7.35–7.45"),
+    ("arterial_pco2", "PaCO₂", "mmHg", "35–45"),
+    ("arterial_po2", "PaO₂", "mmHg", "75–100"),
+    ("arterial_bicarbonate", "Calculated bicarbonate", "mmol/L", "22–26"),
+    ("arterial_saturation", "Arterial oxygen saturation", "%", "95–100"),
+)
+PANELS = {"cbc": CBC, "chemistry": CHEMISTRY, "abg": ABG}
+URINALYSIS = (
+    ("urine_specific_gravity", "Specific gravity", "1", "1.005–1.030"),
+    ("urine_ph", "Urine pH", "1", "4.5–8.0"),
+)
+URINE_QUALITATIVE = (
+    ("urine_glucose", "Glucose"), ("urine_ketones", "Ketones"),
+    ("urine_blood", "Blood"), ("urine_protein", "Protein"),
+    ("urine_leukocytes", "Leukocyte esterase"), ("urine_nitrite", "Nitrite"),
+)
 
-def measure(values, sex, annotate=True):
-    """Return the existing teaching panel, preserving its illustrative intervals."""
-    if sex not in HAEMOGLOBIN_REFERENCE:
-        raise ValueError("unavailable CBC reference")
-    specs = (
-        ("state.haemoglobin", "Haemoglobin", "g/L", HAEMOGLOBIN_REFERENCE[sex][0]),
-        ("state.mcv", "MCV", "fL", "80–100"),
-        ("state.white_cells", "White cell count", "10*9/L", "4–11"),
-    )
+
+def managed(panel, model_version):
+    return panel == "cbc" if model_version == patient_state.MODEL else (
+        (model_version in {patient_state.LAB_MODEL, patient_state.MULTIMODAL_MODEL} and panel in PANELS)
+        or (model_version == patient_state.MULTIMODAL_MODEL and panel == "urinalysis"))
+
+
+def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_state.LAB_MODEL):
+    if sex not in HAEMOGLOBIN_REFERENCE or not managed(panel, model_version):
+        raise ValueError("unavailable laboratory panel")
+    specs = CBC[:3] if model_version == patient_state.MODEL else (
+        URINALYSIS if panel == "urinalysis" else PANELS[panel])
     measurements = []
     for key, name, unit, reference in specs:
-        record = values[key]
-        if (record["status"] != "known" or record["unit"] != unit
-                or record["owner"] != patient_state.OWNER
-                or type(record["value"]) not in (int, float)
+        record = values.get("state." + key)
+        expected_unit = patient_state.UNITS["state." + key]
+        if (not isinstance(record, dict) or record.get("status") != "known"
+                or record.get("unit") != expected_unit or record.get("owner") != patient_state.OWNER
+                or type(record.get("value")) not in (int, float)
                 or not math.isfinite(record["value"]) or record["value"] < 0):
-            raise ValueError("unavailable CBC input")
-        # Preserve the existing player-facing notation for the white cell count.
-        display_unit = "×10⁹/L" if key == "state.white_cells" else unit
-        measurements.append({"name": name, "value": record["value"], "unit": display_unit, "reference": reference})
+            raise ValueError("unavailable CBC input" if panel == "cbc" else "unavailable laboratory input")
+        if key == "haemoglobin":
+            reference = HAEMOGLOBIN_REFERENCE[sex][0]
+        elif isinstance(reference, dict):
+            reference = reference[sex]
+        measurements.append({"name": name, "value": record["value"], "unit": unit, "reference": reference})
     result = {"measurements": measurements}
+    if panel == "urinalysis":
+        qualitative = []
+        for key, name in URINE_QUALITATIVE:
+            record = values.get("state." + key)
+            if (not isinstance(record, dict) or record.get("status") != "known"
+                    or record.get("owner") != patient_state.OWNER or record.get("unit") is not None
+                    or record.get("value") not in patient_state.CATEGORIES["state." + key]):
+                raise ValueError("unavailable urine input")
+            qualitative.append({"name": name, "value": record["value"], "reference": "negative"})
+        result["qualitative"] = qualitative
     if annotate:
-        result["notes"] = ["This fictional teaching panel includes haemoglobin, MCV and white cell count only."]
+        if model_version == patient_state.MODEL:
+            result["notes"] = ["This fictional teaching panel includes haemoglobin, MCV and white cell count only."]
+        else:
+            result["notes"] = ["Fictional simulated measurements and illustrative adult reference intervals."]
+            if panel == "abg":
+                result["notes"].append("Bicarbonate and oxygenation are modeled approximations.")
     return result
 
 
-def evidence_roles(body, sex):
-    """A low haemoglobin finding is nonspecific and does not establish its cause."""
+def evidence_roles(body, sex, panel="cbc"):
+    """Derive evidence roles from released values without asserting a diagnosis."""
+    if panel == "chemistry":
+        results = {m["name"]: m for m in body["measurements"]}
+        roles = []
+        if results["Glucose"]["unit"] != "mmol/L" or results["Creatinine"]["unit"] != "µmol/L":
+            raise ValueError("invalid chemistry units")
+        if results["Glucose"]["value"] > 7.8:
+            roles.append("high_glucose")
+        if results["Creatinine"]["value"] > (90 if sex == "female" else 110):
+            roles.append("raised_creatinine")
+        if results["Blood urea nitrogen"]["value"] > 20:
+            roles.append("raised_urea_nitrogen")
+        return roles
+    if panel == "urinalysis":
+        glucose = next(m for m in body["qualitative"] if m["name"] == "Glucose")
+        return ["glycosuria"] if glucose["value"] in {"1+", "2+", "3+"} else []
+    """Low haemoglobin is nonspecific and does not establish its cause."""
+    if panel != "cbc":
+        return []
     haemoglobin = next(m for m in body["measurements"] if m["name"] == "Haemoglobin")
     if haemoglobin["unit"] != "g/L":
         raise ValueError("invalid haemoglobin unit")
     return ["low_haemoglobin"] if haemoglobin["value"] < HAEMOGLOBIN_REFERENCE[sex][1] else []
 
 
-def capture(patient, order_id):
-    """Bind the sample to the exact accepted patient snapshot and order."""
+def capture(patient, order_id, panel="cbc"):
+    """Bind the result to the exact accepted patient snapshot and order."""
+    version = patient["model_version"]
     if (patient["schema"] != patient_state.SCHEMA or not isinstance(order_id, str) or not order_id
-            or patient["sha256"] != canonical_sha256({k: v for k, v in patient.items() if k != "sha256"})):
-        raise ValueError("invalid CBC acquisition")
-    body = measure(patient["values"], patient["profile"]["sex"])
+            or patient["sha256"] != canonical_sha256({k: v for k, v in patient.items() if k != "sha256"})
+            or not managed(panel, version)):
+        raise ValueError("invalid laboratory acquisition")
+    body = measure(patient["values"], patient["profile"]["sex"], panel=panel, model_version=version)
+    legacy = version == patient_state.MODEL
     identity = {
-        "schema": SCHEMA, "method": METHOD, "playthrough_id": patient["playthrough_id"],
-        "case_version_id": patient["case_version_id"], "order_id": order_id,
-        "source_ms": patient["clinical_time_ms"], "source_revision": patient["revision"],
-        "patient_snapshot_sha256": patient["sha256"],
-        "body_sha256": canonical_sha256(body),
+        "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
+        "method": CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis" else METHODS[panel],
+        "playthrough_id": patient["playthrough_id"], "case_version_id": patient["case_version_id"],
+        "order_id": order_id, "source_ms": patient["clinical_time_ms"], "source_revision": patient["revision"],
+        "patient_snapshot_sha256": patient["sha256"], "body_sha256": canonical_sha256(body),
     }
-    acquisition_id = "cbc-" + canonical_sha256({
-        key: identity[key] for key in ("playthrough_id", "case_version_id", "order_id")
-    })[:24]
-    identity["acquisition_id"] = acquisition_id
+    if legacy:
+        identity["acquisition_id"] = "cbc-" + canonical_sha256({
+            key: identity[key] for key in ("playthrough_id", "case_version_id", "order_id")
+        })[:24]
+    else:
+        identity["panel_id"] = panel
+        identity["model_version"] = version
+        identity["acquisition_id"] = "lab-" + canonical_sha256({
+            key: identity[key] for key in ("playthrough_id", "case_version_id", "order_id", "panel_id")
+        })[:24]
     return {"body": body, "acquisition": {**identity, "sha256": canonical_sha256(identity)}}
 
 
 def public_acquisition(acquisition):
-    """Release only non-diagnostic acquisition metadata."""
     return {key: acquisition[key] for key in ("acquisition_id", "source_ms", "source_revision", "method")}
 
 
@@ -74,12 +163,12 @@ def validate_capture(play, order_id, order):
     acquisition = captured["acquisition"]
     revision = acquisition["source_revision"]
     if type(revision) is not int or not 0 <= revision <= play["revision"]:
-        raise ValueError("invalid CBC source revision")
+        raise ValueError("invalid laboratory source revision")
     model = play["_private_case"]["clinical_model"]
     source = patient_state.snapshot(model, play["playthrough_id"], play["case_version_id"],
                                     order["capture_at_ms"], revision)
-    expected = capture(source, order_id)
+    expected = capture(source, order_id, order["test_id"])
     if (set(captured) != {"body", "acquisition", "supports"}
             or captured["body"] != expected["body"] or acquisition != expected["acquisition"]):
-        raise ValueError("invalid CBC capture binding")
+        raise ValueError("invalid laboratory capture binding")
     return public_acquisition(acquisition)

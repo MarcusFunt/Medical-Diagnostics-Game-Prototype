@@ -214,7 +214,14 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
 function Investigations({ state }: { state: Snapshot }) {
   const p = state.projection;
   if (!p) return null;
-  if (p.data.clinical) return <ClinicalInvestigations projection={p} client={client} />;
+  if (p.data.clinical) return <>
+    <ClinicalInvestigations projection={p} client={client} />
+    {state.artifact?.waveform && <section className="work-card" aria-label="Released clinical waveform">
+      <div className="work-card-heading"><h2>Released ECG waveform</h2>
+        <button className="work-secondary" onClick={() => client.closeArtifact()}>Close result</button></div>
+      <WaveformViewer key={state.artifact.item} waveform={state.artifact.waveform} />
+    </section>}
+  </>;
   if (p.data.platform) return <PlatformInvestigations state={state} />;
   const active = p.status === "active" && p.data.continuation_status !== "restore_blocked";
   const disabled = !client.canAct() || !active;

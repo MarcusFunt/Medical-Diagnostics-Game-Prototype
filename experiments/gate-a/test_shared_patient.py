@@ -161,7 +161,14 @@ class SharedPatientTest(unittest.TestCase):
                 self.assertEqual(self.send(play, 2, "wait", {"duration_ms": 1}).status, "restore_blocked")
 
     def test_legacy_encounters_remain_readable_and_keep_legacy_workflow(self):
-        play = self.start(0)
+        case = clinical.make_case(0, patient.MODEL)
+        with closing(self.authority._connect()) as con, con:
+            state = self.authority._load_state(con)
+            state["cases"][case["case_id"]] = case
+            self.authority._save_state(con, state)
+        play = "legacy-play"
+        result = self.send("case:" + case["case_id"], None, "start_playthrough", {"playthrough_id": play})
+        self.assertEqual(result.status, "committed")
         self.edit_private(play, lambda p: p.pop("shared_patient"))
         self.assertEqual(self.act(play, "order_clinical_investigation", {"test_id": "cbc"}).status, "committed")
         self.assertEqual(self.act(play, "wait", {"duration_ms": 900000}).status, "committed")

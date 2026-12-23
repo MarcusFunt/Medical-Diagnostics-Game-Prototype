@@ -61,7 +61,7 @@ class CompoundInterviews(unittest.TestCase):
 
     def test_many_local_topics_and_restore(self):
         q = ("Any cough, fever, chest pain, shortness of breath, fatigue, phlegm, "
-             "bleeding, diet, medications, smoking, previous conditions, travel, "
+             "bleeding, urination, thirst, fluid intake, diet, medications, smoking, previous conditions, travel, "
              "when did it start, and what brings you in?")
         result = self.ask(q)
         self.assertEqual(result.status, "committed")

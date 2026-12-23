@@ -121,11 +121,11 @@ def ensure_fixture(authority):
 def ensure_clinical_catalog(authority):
     # Stable starter seeds are published once. New encounters can publish new seeds.
     existing = {c["id"] for c in authority.project(LEARNER, "catalog").data.get("clinical_cases", [])}
-    for seed in range(3):
+    for seed in range(6):
         if clinical.make_case(seed)["case_id"] in existing:
             continue
         result = authority.execute(LEARNER, Command(
-            f"clinical-starter-{seed}", "catalog", None, "generate_clinical_case", {"seed": seed}))
+            f"clinical-starter-{clinical.MODEL_VERSION}-{seed}", "catalog", None, "generate_clinical_case", {"seed": seed}))
         if result.status == "database_mismatch":
             return False
         if result.status not in ("committed", "case_exists"):

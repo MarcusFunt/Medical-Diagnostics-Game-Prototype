@@ -41,7 +41,7 @@ export function ClinicalOverview({ projection, navigate }: {
   </>;
 }
 
-export function ClinicalEvidenceCard({ item }: { item: ClinicalEvidence }) {
+export function ClinicalEvidenceCard({ item, client }: { item: ClinicalEvidence; client?: WorkspaceClient }) {
   return <article className="work-clinical-evidence">
     <h3>{item.label}</h3>
     <p className="work-muted">{item.id} · recorded {clinicalTime(item.at_ms)}
@@ -54,6 +54,11 @@ export function ClinicalEvidenceCard({ item }: { item: ClinicalEvidence }) {
     {item.body.measurements && <table><thead><tr><th>Measurement</th><th>Result</th><th>Reference</th></tr></thead>
       <tbody>{item.body.measurements.map(m => <tr key={m.name}><th scope="row">{m.name}</th>
         <td>{m.value} {m.unit}</td><td>{m.reference} {m.unit}</td></tr>)}</tbody></table>}
+    {item.body.qualitative && <table><thead><tr><th>Test</th><th>Result</th><th>Reference</th></tr></thead>
+      <tbody>{item.body.qualitative.map(m => <tr key={m.name}><th scope="row">{m.name}</th>
+        <td>{m.value}</td><td>{m.reference}</td></tr>)}</tbody></table>}
+    {item.body.artifact && client && <button className="work-secondary" disabled={!client.canAct()}
+      onClick={() => void client.inspectWaveform(item.body.artifact!.artifact_id)}>Inspect ECG waveform</button>}
     {item.body.notes?.map(note => <p className="work-muted" key={note}>{note}</p>)}
   </article>;
 }
@@ -98,9 +103,15 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
     </section>
     <section className="work-card"><h2>Released reports</h2>
       {c.evidence.some(e => e.kind === "investigation")
-        ? c.evidence.filter(e => e.kind === "investigation").map(e => <ClinicalEvidenceCard key={e.id} item={e} />)
+        ? c.evidence.filter(e => e.kind === "investigation").map(e => <ClinicalEvidenceCard key={e.id} item={e} client={client} />)
         : <p>No reports have been released.</p>}
     </section>
+    {!!c.unavailable_modalities?.length && <section className="work-card">
+      <details><summary>Unavailable modalities</summary>
+        <ul>{c.unavailable_modalities.map(item => <li key={item.label}>
+          <strong>{item.label}</strong> · {item.reason}</li>)}</ul>
+      </details>
+    </section>}
   </>;
 }
 

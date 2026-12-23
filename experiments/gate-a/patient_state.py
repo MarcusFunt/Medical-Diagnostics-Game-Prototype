@@ -5,10 +5,15 @@ validated physiological engine or a mapping to Pulse.
 """
 from __future__ import annotations
 
+import math
+
 from contracts.platform_v1 import canonical_sha256
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
+LAB_MODEL = "adult-dyspnoea-v2"
+MULTIMODAL_MODEL = "adult-acute-v3"
+SUPPORTED_MODELS = {MODEL, LAB_MODEL, MULTIMODAL_MODEL}
 OWNER = "authored-case/1"
 MAX_TIME_MS = 2**31 - 1
 
@@ -22,6 +27,17 @@ UNITS = {
     "state.crp": "mg/L", "state.iron_stores": None,
     "state.iron_availability": None, "state.inflammation": None,
     "state.focal_lung_finding": None, "state.pallor": None, "state.rhythm": None,
+    "state.red_cells": "10*12/L", "state.haematocrit": "%", "state.mch": "pg",
+    "state.mchc": "g/L", "state.platelets": "10*9/L",
+    "state.sodium": "mmol/L", "state.potassium": "mmol/L", "state.chloride": "mmol/L",
+    "state.serum_total_co2": "mmol/L", "state.albumin": "g/L", "state.total_protein": "g/L",
+    "state.glucose": "mmol/L", "state.creatinine": "umol/L", "state.urea_nitrogen": "mg/dL",
+    "state.arterial_ph": "1", "state.arterial_pco2": "mm[Hg]", "state.arterial_po2": "mm[Hg]",
+    "state.arterial_bicarbonate": "mmol/L", "state.arterial_saturation": "%",
+    "state.urine_specific_gravity": "1", "state.urine_ph": "1",
+    "state.renal_glucose_threshold": "mmol/L", "state.volume_status": None,
+    "state.urine_glucose": None, "state.urine_ketones": None, "state.urine_blood": None,
+    "state.urine_protein": None, "state.urine_leukocytes": None, "state.urine_nitrite": None,
 }
 CATEGORIES = {
     "state.iron_stores": {"reduced", "adequate"},
@@ -30,11 +46,17 @@ CATEGORIES = {
     "state.focal_lung_finding": {"right_base", "none"},
     "state.pallor": {"present", "absent"},
     "state.rhythm": {"regular_sinus"},
+    "state.urine_glucose": {"negative", "1+", "2+", "3+"},
+    "state.urine_ketones": {"negative"}, "state.urine_blood": {"negative"},
+    "state.urine_protein": {"negative"}, "state.urine_leukocytes": {"negative"},
+    "state.urine_nitrite": {"negative"},
+    "state.volume_status": {"normal", "depleted"},
 }
 
 
 def _check_model(model, time_ms):
-    if (not isinstance(model, dict) or model.get("version") != MODEL
+    if (not isinstance(model, dict) or not isinstance(model.get("version"), str)
+            or model["version"] not in SUPPORTED_MODELS
             or type(time_ms) is not int or not 0 <= time_ms <= MAX_TIME_MS
             or type(model.get("seed")) is not int or not 0 <= model["seed"] <= MAX_TIME_MS
             or type(model.get("age")) is not int or not 30 <= model["age"] <= 68
@@ -43,6 +65,9 @@ def _check_model(model, time_ms):
             or type(model.get("iron_deficiency")) is not bool
             or type(model.get("variation")) is not int or not 0 <= model["variation"] < 5):
         raise ValueError("invalid shared patient input")
+    if model["version"] == MULTIMODAL_MODEL and any(
+            type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
+        raise ValueError("invalid renal and metabolic input")
 
 
 def values_at(model, time_ms):
@@ -69,6 +94,68 @@ def values_at(model, time_ms):
         "state.pallor": "present" if iron else "absent",
         "state.rhythm": "regular_sinus",
     }
+    if model["version"] in {LAB_MODEL, MULTIMODAL_MODEL}:
+        # Bounded illustrative relationships for these three case patterns.
+        # The red-cell indices are derived from the same haemoglobin, count and
+        # volume. They are not independent disease switches.
+        red_cells = round((4.1 if iron else 4.65 if model["sex"] == "male" else 4.45) + .03 * v, 2)
+        hb, mcv = raw["state.haemoglobin"], raw["state.mcv"]
+        haematocrit = red_cells * mcv / 10
+        # An acute respiratory pattern is coupled to the same respiratory
+        # trajectory. Saturation is an idealized proxy without device noise.
+        pco2 = round(35 - .5 * v - .5 * step, 1) if infection else round(40 + .2 * v, 1)
+        bicarbonate = round(24 - .2 * (40 - pco2), 1) if infection else round(24 + .1 * v, 1)
+        saturation = raw["state.oxygen_saturation"] - 1
+        po2 = round(26.8 * (saturation / (100 - saturation)) ** (1 / 2.7), 1)
+        albumin = round(42 - (3 + .3 * v if infection else .2 * v), 1)
+        raw.update({
+            "state.red_cells": red_cells,
+            "state.haematocrit": round(haematocrit, 1),
+            "state.mch": round(hb / red_cells, 1),
+            "state.mchc": round(hb * 100 / haematocrit, 1),
+            "state.platelets": (420 if iron else 335 if infection else 245) + 7 * v + (25 if iron and infection else 0),
+            "state.sodium": round(140 - (.5 * v if infection else .2 * v), 1),
+            "state.potassium": round(4.1 + .05 * v, 2),
+            "state.chloride": round(103 - .2 * v if infection else 102 + .2 * v, 1),
+            "state.serum_total_co2": round(bicarbonate + .03 * pco2, 1),
+            "state.albumin": albumin,
+            "state.total_protein": round(albumin + 27 + .5 * v, 1),
+            "state.glucose": round(5 + .12 * v + (.3 if infection else 0), 2),
+            "state.creatinine": (75 if model["sex"] == "male" else 62) + 2 * v + (2 if infection else 0),
+            "state.urea_nitrogen": round(12.6 + .5 * v + (1 if infection else 0), 1),
+            "state.arterial_ph": round(6.1 + math.log10(bicarbonate / (.03 * pco2)), 3),
+            "state.arterial_pco2": pco2, "state.arterial_po2": po2,
+            "state.arterial_bicarbonate": bicarbonate, "state.arterial_saturation": saturation,
+        })
+        if model["version"] == MULTIMODAL_MODEL:
+            depleted, hyper = model["volume_depletion"], model["hyperglycemia"]
+            if depleted:
+                raw.update({
+                    "state.heart_rate": 105 + 2 * v,
+                    "state.systolic_pressure": 102 + v,
+                    "state.diastolic_pressure": 64 + v,
+                    "state.creatinine": raw["state.creatinine"] + 38 + 3 * v,
+                    "state.urea_nitrogen": round(27 + 1.5 * v, 1),
+                })
+            if hyper:
+                raw["state.glucose"] = round(15 + .7 * v, 1)
+            glucose_threshold = 10.0
+            glucose_excess = raw["state.glucose"] - glucose_threshold
+            urine_glucose = ("negative" if glucose_excess < 0 else "1+" if glucose_excess < 3
+                             else "2+" if glucose_excess < 7 else "3+")
+            # A bounded, non-ketotic teaching model. Specific gravity also
+            # reflects dissolved glucose, so it is not a pure hydration measure.
+            raw.update({
+                "state.urine_specific_gravity": round(1.012 + (.012 if depleted else 0)
+                                                       + (.005 if hyper else 0) + .0002 * v, 3),
+                "state.urine_ph": round(5.5 + .2 * v, 1),
+                "state.renal_glucose_threshold": glucose_threshold,
+                "state.volume_status": "depleted" if depleted else "normal",
+                "state.urine_glucose": urine_glucose,
+                "state.urine_ketones": "negative", "state.urine_blood": "negative",
+                "state.urine_protein": "negative", "state.urine_leukocytes": "negative",
+                "state.urine_nitrite": "negative",
+            })
     return {key: {"value": value, "unit": UNITS[key], "owner": OWNER, "status": "known"}
             for key, value in raw.items()}
 
@@ -102,8 +189,30 @@ def knowledge_for(model):
                        if infection else "I've been tired and getting short of breath when I walk upstairs."),
         "unknown": "I'm not sure about that.",
     }
+    if model["version"] == MULTIMODAL_MODEL:
+        depleted, hyper = model["volume_depletion"], model["hyperglycemia"]
+        reports.update({
+            "thirst": "I've been much thirstier than usual." if depleted or hyper else "My thirst has been usual.",
+            "urination": ("I've been passing urine much more often, including at night." if hyper else
+                          "I've been passing less urine than usual." if depleted else
+                          "I haven't noticed a change in how often I pass urine."),
+            "fluid_intake": ("I've had trouble keeping up with fluids over the last few days."
+                             if depleted else "I've been drinking my usual amount."),
+        })
+        if depleted or hyper:
+            reports["presenting"] = ("I've been very thirsty and light-headed, and I haven't been drinking enough."
+                                     if depleted and not hyper else
+                                     "I've been very thirsty and passing urine frequently.")
+            reports["onset"] = "It has been getting worse over the last few days."
+            reports["fatigue"] = "I've felt unusually tired over the last few days."
+            reports["breath"] = "I haven't noticed unusual breathlessness."
+        else:
+            reports.update({"thirst": "My thirst has been usual.",
+                            "urination": "I haven't noticed a change in how often I pass urine.",
+                            "fluid_intake": "I've been drinking my usual amount."})
     approximate = {"cough", "fever", "breath", "fatigue", "onset", "presenting"}
     history = {"blood_loss", "diet", "medication", "smoking", "history", "exposure"}
+    approximate.update({"thirst", "urination", "fluid_intake"})
     return {topic: {"text": text, "source": "patient_report",
                     "kind": "recollection" if topic in history else "experience",
                     "certainty": "unknown" if topic == "unknown" else "approximate" if topic in approximate else "known"}
@@ -116,13 +225,16 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         raise ValueError("invalid shared patient binding")
     values = values_at(model, time_ms)
     body = {
-        "schema": SCHEMA, "model_version": MODEL, "owner": OWNER,
+        "schema": SCHEMA, "model_version": model["version"], "owner": OWNER,
         "playthrough_id": play_id, "case_version_id": case_version_id,
         "clinical_time_ms": time_ms, "revision": revision, "seed": model["seed"],
         "profile": {"age": model["age"], "sex": model["sex"]},
         "conditions": {"pneumonia": model["infection"], "iron_deficiency_anemia": model["iron_deficiency"]},
         "values": values, "knowledge": knowledge_for(model),
     }
+    if model["version"] == MULTIMODAL_MODEL:
+        body["conditions"].update({"volume_depletion": model["volume_depletion"],
+                                   "hyperglycemia": model["hyperglycemia"]})
     return {**body, "sha256": canonical_sha256(body)}
 
 

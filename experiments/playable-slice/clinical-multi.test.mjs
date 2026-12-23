@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { restrictModelInput, normalizeLunaResult } from "./server.mjs";
 
-const topics = ["blood_loss","diet","sputum","cough","fever","chest_pain","breath",
+const topics = ["blood_loss","urination","thirst","fluid_intake","diet","sputum","cough","fever","chest_pain","breath",
   "fatigue","medication","smoking","history","exposure","onset","presenting","unknown"];
 
 test("compound classification accepts a bounded question and only the pinned vocabulary", () => {

@@ -28,7 +28,7 @@ test("clinical review binds evidence, concurrent diagnoses, and pending orders",
 });
 
 test("clinical model accepts only a bounded topic selection", () => {
-  const topics = ["blood_loss","diet","sputum","cough","fever","chest_pain","breath",
+  const topics = ["blood_loss","urination","thirst","fluid_intake","diet","sputum","cough","fever","chest_pain","breath",
     "fatigue","medication","smoking","history","exposure","onset","presenting","unknown"];
   assert.deepEqual(restrictModelInput("clinical_dialogue", {question:"Any cough?", topics}),
     {question:"Any cough?", topics});

@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import backend
+import patient_state
 
 
 class ClinicalBackendTest(unittest.TestCase):
@@ -26,7 +27,7 @@ class ClinicalBackendTest(unittest.TestCase):
         self.temp.cleanup()
 
     def test_generate_start_replay_and_legacy_isolation(self):
-        self.assertEqual(len(self.boot["catalog"]["data"]["clinical_cases"]), 3)
+        self.assertEqual(len(self.boot["catalog"]["data"]["clinical_cases"]), 6)
         request = {"op": "start", "case_id": "new-clinical", "command_id": str(uuid.uuid4()),
                    "database_id": self.db_id}
         first, replay = backend.handle(request), backend.handle(request)
@@ -62,6 +63,24 @@ class ClinicalBackendTest(unittest.TestCase):
         restored = backend.handle({"op": "bootstrap", "view": "workspace", "playthrough_id": play})
         evidence = restored["projection"]["data"]["clinical"]["evidence"]
         self.assertEqual([e["kind"] for e in evidence], ["interview", "investigation"])
+
+    def test_existing_starter_receipts_do_not_hide_new_model_cases(self):
+        with patch.object(backend, "DB", Path(self.temp.name) / "old.sqlite3"):
+            authority = backend.SQLiteAuthority(backend.DB, player_safe=True)
+            make_case = backend.clinical.make_case
+            with patch.object(backend.clinical, "make_case",
+                              side_effect=lambda seed: make_case(seed, patient_state.MODEL)):
+                for seed in range(3):
+                    receipt = authority.execute(backend.LEARNER, backend.Command(
+                        f"clinical-starter-{seed}", "catalog", None, "generate_clinical_case", {"seed": seed}))
+                    self.assertEqual(receipt.status, "committed")
+            boot = backend.handle({"op": "bootstrap", "view": "workspace"})
+            ids = {case["id"] for case in boot["catalog"]["data"]["clinical_cases"]}
+            for seed in range(3):
+                self.assertIn(make_case(seed, patient_state.MODEL)["case_id"], ids)
+                self.assertIn(make_case(seed)["case_id"], ids)
+            again = backend.handle({"op": "bootstrap", "view": "workspace"})
+            self.assertEqual(boot["catalog"]["data"]["clinical_cases"], again["catalog"]["data"]["clinical_cases"])
 
 
 if __name__ == "__main__":

@@ -43,7 +43,9 @@ export interface ClinicalEvidence {
   at_ms: number; source_ms: number; sha256: string;
   acquisition?: { acquisition_id: string; source_ms: number; source_revision: number; method: string };
   body: { question?: string; answer?: string; findings?: string[]; notes?: string[];
-    measurements?: { name: string; value: number; unit: string; reference: string }[]; vitals?: ClinicalVitals };
+    measurements?: { name: string; value: number; unit: string; reference: string }[];
+    qualitative?: { name: string; value: string; reference: string }[];
+    artifact?: { artifact_id: string; modality: string }; vitals?: ClinicalVitals };
 }
 export interface ClinicalProjection {
   presentation: { age: number; sex: string; chief_complaint: string; setting: string; initial_vitals: ClinicalVitals };
@@ -52,6 +54,7 @@ export interface ClinicalProjection {
   diagnosis_catalog: { id: string; label: string }[];
   orders: { order_id: string; test_id: string; status: string; ordered_at_ms: number; release_at_ms: number; evidence_id?: string }[];
   evidence: ClinicalEvidence[];
+  unavailable_modalities?: { label: string; reason: string }[];
 }
 export interface ClinicalDebrief {
   reference_diagnoses: string[]; reference_explanation: string[]; rubric_version: string;
