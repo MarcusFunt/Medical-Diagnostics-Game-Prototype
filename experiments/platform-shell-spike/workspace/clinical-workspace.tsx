@@ -46,6 +46,7 @@ export function ClinicalEvidenceCard({ item }: { item: ClinicalEvidence }) {
     <h3>{item.label}</h3>
     <p className="work-muted">{item.id} · recorded {clinicalTime(item.at_ms)}
       {item.source_ms !== item.at_ms && " · collected " + clinicalTime(item.source_ms)}</p>
+    {item.acquisition && <p className="work-muted">Sample {item.acquisition.acquisition_id} · {item.acquisition.method}</p>}
     {item.body.question && <p><strong>{item.body.question}</strong></p>}
     {item.body.answer && <p>{item.body.answer}</p>}
     {item.body.vitals && <Vitals value={item.body.vitals} />}

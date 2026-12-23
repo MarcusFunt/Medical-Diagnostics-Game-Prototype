@@ -28,6 +28,8 @@ import pulse_laboratory as laboratory
 import pulse_conditions
 import pulse_investigations as pulse_traces
 import clinical_cases as clinical
+import patient_state
+import clinical_laboratory as clinical_lab
 
 class ProviderRuntimeError(RuntimeError):
     """The provider could not produce a valid candidate for this transaction."""
@@ -324,6 +326,8 @@ class SQLiteAuthority:
                         play["physiology"]["gate_time_ms"] = play["elapsed_ms"]
                         play["physiology"]["remainder_ms"] = play["elapsed_ms"] % 20
                 if changed:
+                    if "shared_patient" in play:
+                        patient_state.synchronize(play)
                     self._update_continuation(play)
             if changed:
                 self._save_state(connection, state)
@@ -652,6 +656,7 @@ class SQLiteAuthority:
         }
         if "clinical_model" in case:
             play["clinical"] = clinical.initialize()
+            patient_state.synchronize(play)
         self._append_event(
             play,
             clinical_time_ms=0,
@@ -1122,6 +1127,8 @@ class SQLiteAuthority:
             self._provider_boundary(play, scheduled["time_ms"])
             self._pulse_boundary(play,scheduled["time_ms"],scheduled)
             play["elapsed_ms"] = scheduled["time_ms"]
+            if "shared_patient" in play:
+                patient_state.synchronize(play)
             play["_scheduler_cursor"] = {
                 "time_ms": scheduled["time_ms"],
                 "phase": scheduled["phase"],
@@ -1135,6 +1142,8 @@ class SQLiteAuthority:
         self._provider_boundary(play, target_ms)
         self._pulse_boundary(play,target_ms)
         play["elapsed_ms"] = target_ms
+        if "shared_patient" in play:
+            patient_state.synchronize(play)
         return True
 
     def _process_scheduled(self, play: dict[str, Any], scheduled: Mapping[str, Any]) -> bool:
@@ -1880,7 +1889,7 @@ class SQLiteAuthority:
             exam_id = data.get("exam_id")
             if not isinstance(exam_id, str) or exam_id not in clinical.EXAMS:
                 return Receipt("invalid_command", command.target_id, play["revision"]), False
-            body, supports = clinical.exam(model, now, exam_id)
+            body, supports = clinical.exam(model, now, exam_id, play.get("shared_patient"))
             item = clinical.add_evidence(play, "examination", clinical.EXAMS[exam_id], body, supports,
                                          roles=clinical.examination_roles(exam_id, supports))
             self._append_event(play, now, 6, "clinical_examination_recorded", item["id"],
@@ -1895,7 +1904,7 @@ class SQLiteAuthority:
                     cause = response.get("status", "error") if isinstance(response, Mapping) else "error"
                     return Receipt("dialogue_blocked", command.target_id, play["revision"], {"cause": cause}), False
                 topic = response["topic_id"]
-            topic, answer, supports = clinical.answer(model, question, topic)
+            topic, answer, supports = clinical.answer(model, question, topic, play.get("shared_patient"))
             utterance = {"question": question, "answer": answer, "fact_refs": [topic] if topic != "unknown" else [],
                          "subjective_report": True, "at_ms": now}
             item = clinical.add_evidence(play, "interview", "Patient report",
@@ -1933,16 +1942,31 @@ class SQLiteAuthority:
         if not order or order["status"] in {"closed_at_submission", "released"}:
             return True
         if kind == "clinical_capture":
-            body, supports = clinical.report(play["_private_case"]["clinical_model"], time_ms, order["test_id"])
+            patient = play.get("shared_patient")
+            body, supports = clinical.report(play["_private_case"]["clinical_model"], time_ms, order["test_id"], patient)
             order["capture"] = {"body": body, "supports": supports}
+            if patient is not None and order["test_id"] == "cbc":
+                sample = clinical_lab.capture(patient, order_id)
+                if sample["body"] != body:
+                    raise ValueError("CBC measurement mismatch")
+                order["capture"]["acquisition"] = sample["acquisition"]
             order["status"] = "processing"
             self._append_event(play, time_ms, 3, "clinical_investigation_captured", order_id,
-                               {"test_id": order["test_id"], "sha256": clinical.digest(body)})
+                               {"test_id": order["test_id"],
+                                "sha256": (order["capture"]["acquisition"]["sha256"]
+                                           if "acquisition" in order["capture"] else clinical.digest(body)),
+                                **({"acquisition_id": order["capture"]["acquisition"]["acquisition_id"]}
+                                   if "acquisition" in order["capture"] else {})})
         else:
             capture = order["capture"]
+            roles = (clinical_lab.evidence_roles(capture["body"], play["_private_case"]["clinical_model"]["sex"])
+                     if "acquisition" in capture
+                     else clinical.investigation_roles(order["test_id"], capture["supports"]))
             item = clinical.add_evidence(play, "investigation", clinical.INVESTIGATIONS[order["test_id"]]["label"],
                                          capture["body"], capture["supports"], order["capture_at_ms"],
-                                         clinical.investigation_roles(order["test_id"], capture["supports"]))
+                                         roles,
+                                         clinical_lab.public_acquisition(capture["acquisition"])
+                                         if "acquisition" in capture else None)
             order["status"], order["evidence_id"] = "released", item["id"]
             self._append_event(play, time_ms, 5, "clinical_investigation_released", order_id,
                                {"evidence_id": item["id"], "sha256": item["sha256"]})

@@ -41,6 +41,7 @@ export interface ClinicalVitals {
 export interface ClinicalEvidence {
   id: string; kind: "interview" | "examination" | "investigation"; label: string;
   at_ms: number; source_ms: number; sha256: string;
+  acquisition?: { acquisition_id: string; source_ms: number; source_revision: number; method: string };
   body: { question?: string; answer?: string; findings?: string[]; notes?: string[];
     measurements?: { name: string; value: number; unit: string; reference: string }[]; vitals?: ClinicalVitals };
 }

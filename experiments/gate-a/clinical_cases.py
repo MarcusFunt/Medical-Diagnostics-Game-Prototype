@@ -9,6 +9,9 @@ import hashlib
 import json
 import re
 
+import patient_state
+import clinical_laboratory as laboratory
+
 MODEL_VERSION = "adult-dyspnoea-v1"
 RUBRIC_VERSION = "adult-dyspnoea-rubric-v1"
 SOURCES = [
@@ -84,25 +87,9 @@ def diagnoses(model):
     return [key for key, present in (("pneumonia", model["infection"]),
             ("iron_deficiency_anemia", model["iron_deficiency"])) if present]
 
-def state_at(model, time_ms):
-    if model["version"] != MODEL_VERSION or type(time_ms) is not int or time_ms < 0:
-        raise ValueError("invalid clinical state")
-    infection, iron, v = model["infection"], model["iron_deficiency"], model["variation"]
-    # A small bounded change over the first six simulated hours.
-    progression = min(time_ms // 7200000, 3) if infection else 0
-    return {
-        "temperature_c": round(38.1 + v * .15 + progression * .1, 1) if infection else round(36.7 + v * .05, 1),
-        "respiratory_rate": 23 + v + progression if infection else 17 + v % 2,
-        "spo2_percent": max(90, 95 - v // 2 - progression) if infection else 98,
-        "heart_rate": (98 + 2 * v + 3 * int(iron) + progression * 2) if infection else 94 + v * 2,
-        "blood_pressure": "118/72" if infection else "122/76",
-        "haemoglobin": (91 + 2 * v) if iron else 139 + 2 * v,
-        "mcv": (72 + v) if iron else 87 + v,
-        "ferritin": 7 + v if iron else 96 + 5 * v,
-        "white_cells": round(12.1 + .6 * v, 1) if infection else round(6.1 + .2 * v, 1),
-        "crp": 78 + 8 * v if infection else 3 + v,
-        "focal_opacity": infection,
-    }
+def state_at(model, time_ms, patient=None):
+    """Project the shared patient into the existing clinical field names."""
+    return patient_state.legacy_values(patient_state.values_for(model, time_ms, patient))
 
 def vitals(state):
     return {"temperature_c": state["temperature_c"], "respiratory_rate": state["respiratory_rate"],
@@ -124,37 +111,16 @@ def classify(question):
 def topic_ids():
     return [name for name, _ in TOPICS] + ["unknown"]
 
-def answer(model, question, topic=None):
+def answer(model, question, topic=None, patient=None):
     if topic is None:
         topic = classify(question)
     if topic not in topic_ids():
         raise ValueError("unknown interview topic")
+    if patient is not None and patient["model_version"] != model["version"]:
+        raise ValueError("shared patient model mismatch")
+    knowledge = patient["knowledge"] if patient is not None else patient_state.knowledge_for(model)
     infection, iron = model["infection"], model["iron_deficiency"]
-    answers = {
-        "blood_loss": ("My periods have been heavier than usual. I haven't noticed blood in my stools."
-                       if model["sex"] == "female" and iron else
-                       "I haven't noticed blood in my stools or urine, or other unusual bleeding."),
-        "diet": "I eat a mixed diet. I haven't made a major change recently.",
-        "sputum": "I bring up a little yellowish phlegm." if infection else "I haven't been coughing anything up.",
-        "cough": "I've had a cough for about four days." if infection else "I haven't had a persistent cough.",
-        "fever": "I've felt feverish and shivery for the last few days." if infection else "I haven't felt feverish or shivery.",
-        "chest_pain": "It sometimes hurts on one side when I take a deep breath." if infection else "I haven't had chest pain.",
-        "breath": ("I've become more short of breath over the last four days."
-                   if infection else "I've been getting out of breath on stairs for several weeks."),
-        "fatigue": ("I've felt unusually tired for several weeks, even before this visit."
-                    if iron else "I've felt tired since this illness started."),
-        "medication": "I don't take regular prescription medicines or iron supplements.",
-        "smoking": "I don't smoke or vape.",
-        "history": "I haven't been diagnosed with asthma or heart disease.",
-        "exposure": "I haven't travelled recently and don't know of anyone sick around me.",
-        "onset": ("The breathing problem got worse about four days ago. The tiredness had been there for weeks."
-                  if infection and iron else "It started about four days ago."
-                  if infection else "It has gradually built up over several weeks."),
-        "presenting": ("I've been short of breath and tired. The breathing got worse over the last few days."
-                       if infection and iron else "I've been coughing and feeling short of breath for a few days."
-                       if infection else "I've been tired and getting short of breath when I walk upstairs."),
-        "unknown": "I'm not sure about that.",
-    }
+    answers = {key: fact["text"] for key, fact in knowledge.items()}
     support = []
     if infection and topic in ("cough", "sputum", "fever", "chest_pain", "breath", "onset", "presenting"):
         support.append("pneumonia")
@@ -162,11 +128,13 @@ def answer(model, question, topic=None):
         support.append("iron_deficiency_anemia")
     return topic, answers[topic], support
 
-def exam(model, time_ms, exam_id):
+def exam(model, time_ms, exam_id, patient=None):
     if exam_id not in EXAMS:
         raise ValueError("unknown examination")
-    s = state_at(model, time_ms)
-    infection, iron = model["infection"], model["iron_deficiency"]
+    values = patient_state.values_for(model, time_ms, patient)
+    s = patient_state.legacy_values(values)
+    infection = s["focal_opacity"]
+    iron = values["state.pallor"]["value"] == "present"
     findings = {
         "general": [f"Temperature {s['temperature_c']} °C", f"Respiratory rate {s['respiratory_rate']} /min",
                     f"SpO₂ {s['spo2_percent']}%", f"Pulse {s['heart_rate']} /min",
@@ -189,20 +157,18 @@ def exam(model, time_ms, exam_id):
         body["vitals"] = vitals(s)
     return body, support
 
-def report(model, time_ms, test_id):
+def report(model, time_ms, test_id, patient=None):
     if test_id not in INVESTIGATIONS:
         raise ValueError("unknown investigation")
-    s = state_at(model, time_ms)
-    iron, infection = model["iron_deficiency"], model["infection"]
-    hb_range = "120–160" if model["sex"] == "female" else "130–170"
+    values = patient_state.values_for(model, time_ms, patient)
+    s = patient_state.legacy_values(values)
+    iron = values["state.iron_stores"]["value"] == "reduced"
+    infection = s["focal_opacity"]
     def measurement(name, value, unit, reference):
         return {"name": name, "value": value, "unit": unit, "reference": reference}
     if test_id == "cbc":
-        body = {"measurements": [
-            measurement("Haemoglobin", s["haemoglobin"], "g/L", hb_range),
-            measurement("MCV", s["mcv"], "fL", "80–100"),
-            measurement("White cell count", s["white_cells"], "×10⁹/L", "4–11"),
-        ]}
+        sex = patient["profile"]["sex"] if patient is not None else model["sex"]
+        body = laboratory.measure(values, sex, annotate=patient is not None)
     elif test_id == "ferritin":
         body = {"measurements": [measurement("Ferritin", s["ferritin"], "µg/L", "15–150")],
                 "notes": ["Ferritin can rise with inflammation."]}
@@ -226,7 +192,7 @@ def report(model, time_ms, test_id):
 def initialize():
     return {"evidence": [], "orders": {}}
 
-def add_evidence(play, kind, label, body, supports, source_ms=None, roles=()):
+def add_evidence(play, kind, label, body, supports, source_ms=None, roles=(), acquisition=None):
     clinical = play["clinical"]
     item = {
         "id": "evidence-" + digest([play["playthrough_id"], len(clinical["evidence"]) + 1])[:20],
@@ -234,12 +200,14 @@ def add_evidence(play, kind, label, body, supports, source_ms=None, roles=()):
         "at_ms": play["elapsed_ms"], "source_ms": play["elapsed_ms"] if source_ms is None else source_ms,
         "body": body, "supports": supports, "roles": list(roles),
     }
+    if acquisition is not None:
+        item["acquisition"] = acquisition
     item["sha256"] = digest({k: v for k, v in item.items() if k not in ("supports", "roles")})
     clinical["evidence"].append(item)
     return item
 
 def public_evidence(item):
-    return {k: item[k] for k in ("id", "kind", "label", "at_ms", "source_ms", "body", "sha256")}
+    return {k: item[k] for k in ("id", "kind", "label", "at_ms", "source_ms", "body", "sha256", "acquisition") if k in item}
 
 def projection(play):
     model = play["_private_case"]["clinical_model"]
@@ -247,7 +215,7 @@ def projection(play):
     orders = [{k: order[k] for k in ("order_id", "test_id", "status", "ordered_at_ms", "release_at_ms", "evidence_id")
                if k in order} for order in clinical["orders"].values()]
     return {
-        "presentation": presentation(model), "current_vitals": vitals(state_at(model, play["elapsed_ms"])),
+        "presentation": presentation(model), "current_vitals": vitals(state_at(model, play["elapsed_ms"], play.get("shared_patient"))),
         "exams": [{"id": k, "label": v} for k, v in EXAMS.items()],
         "investigations": [{"id": k, "label": v["label"]} for k, v in INVESTIGATIONS.items()],
         "diagnosis_catalog": [{"id": k, "label": v} for k, v in DIAGNOSES.items()],
@@ -336,6 +304,8 @@ def validate_state(play):
     if make_case(model["seed"]) != play["_private_case"]:
         raise ValueError("case version mismatch")
     state_at(model, play["elapsed_ms"])
+    if "shared_patient" in play:
+        patient_state.validate(play)
     clinical = play["clinical"]
     evidence = clinical["evidence"]
     if len({e["id"] for e in evidence}) != len(evidence):
@@ -352,11 +322,41 @@ def validate_state(play):
             order["status"] not in ("ordered", "processing", "released", "closed_at_submission") or
             order["ordered_at_ms"] > play["elapsed_ms"] or order["release_at_ms"] < order["capture_at_ms"]):
             raise ValueError("invalid clinical order")
+        if "shared_patient" in play:
+            ordered, now = order["ordered_at_ms"], play["elapsed_ms"]
+            if (type(ordered) is not int or ordered < 0
+                    or order["capture_at_ms"] != ordered + 300000
+                    or order["release_at_ms"] != ordered + INVESTIGATIONS[order["test_id"]]["delay_ms"]
+                    or (order["status"] == "ordered" and (now >= order["capture_at_ms"] or "capture" in order))
+                    or (order["status"] == "processing" and not order["capture_at_ms"] <= now < order["release_at_ms"])
+                    or (order["status"] == "released" and now < order["release_at_ms"])
+                    or (order["status"] == "closed_at_submission" and play["status"] != "encounter_complete")):
+                raise ValueError("invalid shared clinical order boundary")
+        acquisition = None
+        if "shared_patient" not in play and "acquisition" in order.get("capture", {}):
+            raise ValueError("missing shared patient for CBC acquisition")
+        if "shared_patient" in play and order["test_id"] == "cbc" and "capture" in order:
+            acquisition = laboratory.validate_capture(play, order_id, order)
+            _, expected_supports = report(model, order["capture_at_ms"], "cbc")
+            if order["capture"]["supports"] != expected_supports:
+                raise ValueError("invalid CBC assessment binding")
+            captured = order["capture"]["acquisition"]
+            events = [event for event in play["events"] if event["kind"] == "clinical_investigation_captured"
+                      and event["subject_id"] == order_id]
+            if (len(events) != 1 or events[0]["clinical_time_ms"] != order["capture_at_ms"]
+                    or events[0]["payload"] != {"test_id": "cbc", "sha256": captured["sha256"],
+                                                "acquisition_id": captured["acquisition_id"]}):
+                raise ValueError("invalid CBC capture event")
         if order["status"] == "released":
             item = by_id.get(order.get("evidence_id"))
             if (not item or item["kind"] != "investigation" or item["at_ms"] != order["release_at_ms"] or
                 item["source_ms"] != order["capture_at_ms"] or item["body"] != order["capture"]["body"]):
                 raise ValueError("invalid released clinical order")
+            if acquisition is not None and (
+                    item.get("acquisition") != acquisition
+                    or item["supports"] != order["capture"]["supports"]
+                    or item["roles"] != laboratory.evidence_roles(item["body"], model["sex"])):
+                raise ValueError("invalid released CBC evidence binding")
         elif order["status"] == "processing" and "capture" not in order:
             raise ValueError("missing clinical capture")
     if play["submission"] is not None:

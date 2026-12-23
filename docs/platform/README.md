@@ -2,6 +2,8 @@
 
 - [Baseline and fresh regression results](BASELINE.md)
 - [Shared contracts and state ownership](ADR-001-contracts-and-state.md)
+- [Stage 1 shared patient model](patient-model/README.md)
+- [Shared patient and full blood count implementation](SHARED-PATIENT-CBC.md)
 - [Clinical shell framework decision](ADR-002-shell-framework.md)
 - [First work packet validation](VALIDATION-2026-12-16.md)
 - [Pulse capability report](../../research/platform-components/2026-12-16-pulse-capabilities.md)

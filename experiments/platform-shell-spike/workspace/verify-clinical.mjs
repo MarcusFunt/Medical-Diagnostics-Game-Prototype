@@ -61,6 +61,8 @@ try {
   assert.equal(await page.getByText("Focal inspiratory crackles at the right base.").count(), 0);
   await page.getByRole("button", {name:"Advance 1 h"}).click();
   await page.getByRole("rowheader", {name:"Haemoglobin"}).waitFor();
+  await page.getByText(/^Sample cbc-[0-9a-f]{24} · authored-cbc\/1$/).waitFor();
+  await page.getByText("This fictional teaching panel includes haemoglobin, MCV and white cell count only.").waitFor();
   await page.getByText("Right lower-zone air-space opacity.").waitFor();
   const playUrl = page.url();
   await page.reload();
