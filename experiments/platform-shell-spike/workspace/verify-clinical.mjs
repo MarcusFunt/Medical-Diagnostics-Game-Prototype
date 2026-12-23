@@ -118,6 +118,38 @@ try {
   await page.getByRole("button", {name:"Generate new clinical case"}).click();
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
   assert.notEqual(page.url(), playUrl);
+  const anaemiaId = "clinical-" + createHash("sha256").update(JSON.stringify(["adult-pathology-v4", 2])).digest("hex").slice(0,16);
+  await page.getByRole("button", {name:"Play · Adult assessment · fatigue · " + anaemiaId.slice(-6)}).click();
+  await page.getByText("Tiredness and reduced exercise tolerance", {exact:true}).waitFor();
+  await page.getByRole("button", {name:"Interview", exact:true}).click();
+  await page.getByLabel("Question for the patient").fill("Have you had joint pain or morning stiffness?");
+  await page.getByRole("button", {name:"Ask patient"}).click();
+  await page.getByText(/painful, stiff joints for several months/).waitFor();
+  await page.getByRole("button", {name:"Investigations", exact:true}).click();
+  for (const label of ["Full blood count", "Iron studies", "C-reactive protein", "Soluble transferrin receptor"]) {
+    await page.getByRole("heading", {name:"Order investigations"}).locator("..")
+      .getByRole("listitem").filter({hasText:label}).getByRole("button", {name:"Order"}).click();
+  }
+  await page.getByRole("button", {name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader", {name:"Transferrin saturation", exact:true}).waitFor();
+  await page.getByRole("button", {name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader", {name:"Soluble transferrin receptor", exact:true}).waitFor();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("iron_deficiency_anemia");
+  await page.getByLabel("Concurrent diagnosis").selectOption("anemia_of_inflammation");
+  for (const label of ["Patient report", "Full blood count", "Iron studies", "C-reactive protein", "Soluble transferrin receptor"]) {
+    await page.getByRole("checkbox", {name:new RegExp("Cite " + label)}).check();
+  }
+  await page.getByRole("button", {name:"Review submission"}).click();
+  await page.getByRole("button", {name:"Confirm submission"}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  await page.getByText("Iron deficiency anaemia and Anaemia of inflammation").waitFor();
+  await page.getByText("diagnostic accuracy", {exact:true}).locator("xpath=following-sibling::dd[1]")
+    .filter({hasText:"correct"}).waitFor();
+  await page.getByText("evidence binding", {exact:true}).locator("xpath=following-sibling::dd[1]")
+    .filter({hasText:"supported"}).waitFor();
+  await page.getByRole("button", {name:"Generate anaemia assessment"}).click();
+  await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

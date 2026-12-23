@@ -11,6 +11,7 @@ import re
 import textwrap
 
 import patient_state
+import anaemia_pathology as anaemia
 import clinical_laboratory as laboratory
 import clinical_ecg
 
@@ -31,6 +32,7 @@ SOURCES = [
 DIAGNOSES = {
     "pneumonia": "Community-acquired pneumonia",
     "iron_deficiency_anemia": "Iron deficiency anaemia",
+    "anemia_of_inflammation": "Anaemia of inflammation",
     "viral_respiratory_infection": "Viral respiratory infection",
     "asthma": "Asthma",
     "heart_failure": "Heart failure",
@@ -51,6 +53,8 @@ INVESTIGATIONS = {
     "chemistry": {"label": "Chemistry panel", "delay_ms": 1800000},
     "abg": {"label": "Arterial blood gas", "delay_ms": 900000},
     "ferritin": {"label": "Serum ferritin", "delay_ms": 3600000},
+    "iron_studies": {"label": "Iron studies", "delay_ms": 3600000},
+    "soluble_transferrin_receptor": {"label": "Soluble transferrin receptor", "delay_ms": 7200000},
     "chest_xray": {"label": "Chest radiograph report", "delay_ms": 1800000},
     "crp": {"label": "C-reactive protein", "delay_ms": 1800000},
     "ecg": {"label": "12-lead ECG report", "delay_ms": 900000},
@@ -75,7 +79,7 @@ TOPICS = [
     ("fatigue", r"fatigue|tired|weak|energy|exhaust|dizz|light.?headed"),
     ("medication", r"medicin|medicat|drug|tablet|prescri|supplement"),
     ("smoking", r"smok|vaping|vape|tobacco"),
-    ("history", r"medical history|past history|previous|prior|asthma|heart disease|conditions"),
+    ("history", r"medical history|past history|previous|prior|asthma|heart disease|conditions|joint(?:s| pain| stiffness)?|morning stiffness|stiff hands"),
     ("exposure", r"travel|contact|sick|infection|expos"),
     ("onset", r"when|how long|start|began|onset|duration"),
     ("presenting", r"what brings|what.?s wrong|how can|tell me|symptom|presenting"),
@@ -196,6 +200,13 @@ def make_case(seed, version=MODEL_VERSION):
     if version == patient_state.MULTIMODAL_MODEL:
         model.update({"volume_depletion": seed % 6 in (3, 5),
                       "hyperglycemia": seed % 6 in (4, 5)})
+    if version == patient_state.COMPOSED_MODEL:
+        selection = anaemia.profile(seed)
+        model.update({"infection": False, "iron_deficiency": anaemia.IRON in selection,
+                      "anemia_of_inflammation": anaemia.INFLAMMATION in selection,
+                      "volume_depletion": False, "hyperglycemia": False,
+                      "pathologies": selection, "variation": (seed // 3) % 5,
+                      "sex": "female" if seed % 2 == 0 else "male"})
     case_id = "clinical-" + digest([version, seed])[:16]
     return {
         "case_id": case_id, "case_version_id": case_id + ":" + version,
@@ -204,6 +215,9 @@ def make_case(seed, version=MODEL_VERSION):
     }
 
 def diagnoses(model):
+    if model["version"] == patient_state.COMPOSED_MODEL:
+        return [key for key, present in (("iron_deficiency_anemia", model["iron_deficiency"]),
+                ("anemia_of_inflammation", model["anemia_of_inflammation"])) if present]
     return [key for key, present in (("pneumonia", model["infection"]),
             ("iron_deficiency_anemia", model["iron_deficiency"]),
             ("volume_depletion", model.get("volume_depletion", False)),
@@ -219,6 +233,10 @@ def vitals(state):
             "blood_pressure": state["blood_pressure"]}
 
 def presentation(model):
+    if model["version"] == patient_state.COMPOSED_MODEL:
+        return {"age": model["age"], "sex": model["sex"], "chief_complaint": "Tiredness and reduced exercise tolerance",
+                "setting": "Adult assessment unit", "initial_vitals": vitals(state_at(model, 0)),
+                "model_version": model["version"]}
     complaint = ("Thirst and light-headedness" if model.get("volume_depletion") and not model.get("hyperglycemia")
                  else "Thirst and frequent urination" if model.get("hyperglycemia")
                  else "Shortness of breath and tiredness")
@@ -250,6 +268,21 @@ def answer(model, question, topic=None, patient=None):
     infection, iron = model["infection"], model["iron_deficiency"]
     answers = {key: fact["text"] for key, fact in knowledge.items()}
     support = []
+    joint_question = bool(re.search(r"\b(?:joint(?:s| pain| stiffness)?|morning stiffness|stiff hands)\b", question, re.I))
+    specific_history = bool(re.search(r"\b(?:asthma|heart disease)\b", question, re.I))
+    if topic == "history" and joint_question and model["version"] != patient_state.COMPOSED_MODEL:
+        return topic, answers["unknown"], support
+    if model["version"] == patient_state.COMPOSED_MODEL:
+        if topic == "history" and specific_history and not joint_question:
+            return topic, answers["unknown"], support
+        if model["anemia_of_inflammation"] and topic == "history" and (joint_question or not specific_history):
+            support.append("anemia_of_inflammation")
+        if iron and model["sex"] == "female" and topic == "blood_loss":
+            support.append("iron_deficiency_anemia")
+        text = answers.get(topic, answers["unknown"])
+        if topic == "history" and joint_question and specific_history:
+            text += " " + answers["unknown"]
+        return topic, text, support
     if infection and topic in ("cough", "sputum", "fever", "chest_pain", "breath", "onset", "presenting"):
         support.append("pneumonia")
     if iron and topic in ("fatigue", "blood_loss", "breath", "onset", "presenting"):
@@ -264,12 +297,15 @@ def answer(model, question, topic=None, patient=None):
 def answer_many(model, question, topics, patient=None):
     """Render only authored patient reports for all requested topics."""
     topics = ordered_topics(question, topics)
+    knowledge = patient["knowledge"] if patient is not None else patient_state.knowledge_for(model)
+    if any(topic not in knowledge for topic in topics):
+        topics = ordered_topics(question, list({topic if topic in knowledge else "unknown" for topic in topics}))
     answers, refs, supports, roles = [], [], [], []
     for topic in topics:
         _, text, evidence = answer(model, question, topic, patient)
         if text not in answers:
             answers.append(text)
-        if topic != "unknown":
+        if topic != "unknown" and text != knowledge["unknown"]["text"]:
             refs.append(topic)
         for item in evidence:
             if item not in supports:
@@ -301,6 +337,10 @@ def exam(model, time_ms, exam_id, patient=None):
     if exam_id == "general" and model.get("volume_depletion"):
         findings[-1] = "Mucous membranes appear dry."
     support = []
+    if model["version"] == patient_state.COMPOSED_MODEL:
+        if values["state.pallor"]["value"] == "present" and exam_id in ("general", "pallor"):
+            support.append("anemia_unspecified")
+        return {"findings": findings, **({"vitals": vitals(s)} if exam_id == "general" else {})}, support
     if infection and exam_id in ("general", "respiratory"):
         support.append("pneumonia")
     if iron and exam_id in ("general", "pallor"):
@@ -313,9 +353,9 @@ def exam(model, time_ms, exam_id, patient=None):
     return body, support
 
 def investigations_for(model):
+    managed_only = set(laboratory.PANELS) | {"urinalysis", "iron_studies", "soluble_transferrin_receptor"}
     return {key: value for key, value in INVESTIGATIONS.items()
-            if (key not in laboratory.PANELS and key != "urinalysis")
-            or laboratory.managed(key, model["version"])}
+            if key not in managed_only or laboratory.managed(key, model["version"])}
 
 
 def report(model, time_ms, test_id, patient=None):
@@ -340,7 +380,7 @@ def report(model, time_ms, test_id, patient=None):
                 "notes": ["Fictional written report. No radiograph image is available."]}
     elif test_id == "crp":
         body = {"measurements": [measurement("CRP", s["crp"], "mg/L", "0–5")]}
-    elif test_id == "ecg" and model["version"] == patient_state.MULTIMODAL_MODEL and patient is not None:
+    elif test_id == "ecg" and model["version"] in patient_state.SIGNAL_MODELS and patient is not None:
         body = clinical_ecg.report(patient)
     elif test_id == "ecg":
         body = {"findings": [f"Regular sinus rhythm at {s['heart_rate']} /min.",
@@ -349,6 +389,12 @@ def report(model, time_ms, test_id, patient=None):
     else:
         raise ValueError("unavailable investigation")
     support = []
+    if model["version"] == patient_state.COMPOSED_MODEL:
+        if laboratory.managed(test_id, model["version"]):
+            roles = laboratory.evidence_roles(body, model["sex"], test_id)
+            if set(roles) & {"low_ferritin", "raised_soluble_transferrin_receptor"}:
+                support.append("iron_deficiency_anemia")
+        return body, support
     if iron and test_id in ("cbc", "ferritin"):
         support.append("iron_deficiency_anemia")
     if infection and test_id in ("chest_xray", "crp", "cbc"):
@@ -391,12 +437,14 @@ def projection(play):
         "diagnosis_catalog": [{"id": k, "label": v} for k, v in DIAGNOSES.items()],
         "orders": orders, "evidence": [public_evidence(e) for e in clinical["evidence"]],
     }
-    if model["version"] == patient_state.MULTIMODAL_MODEL:
+    if model["version"] in patient_state.SIGNAL_MODELS:
         result["unavailable_modalities"] = list(MODALITY_GAPS)
     return result
 
 def public_case(case):
     label = "Adult acute assessment"
+    if case["clinical_model"]["version"] == patient_state.COMPOSED_MODEL:
+        label = "Adult assessment · fatigue"
     if case["clinical_model"]["version"] == patient_state.MODEL:
         label += " (earlier model)"
     return {"id": case["case_id"], "label": label,
@@ -430,6 +478,8 @@ def validate_submission(play, payload):
 
 def grade(play, submission):
     model = play["_private_case"]["clinical_model"]
+    if model["version"] == patient_state.COMPOSED_MODEL:
+        return grade_composed(play, submission)
     truth = set(diagnoses(model))
     selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
     cited = set(submission["cited_evidence_ids"])
@@ -488,11 +538,65 @@ def grade(play, submission):
         "sources": SOURCES if model["version"] == patient_state.MULTIMODAL_MODEL else SOURCES[:2],
     }
 
+def grade_composed(play, submission):
+    """Assess observable evidence separately from hidden case truth."""
+    model = play["_private_case"]["clinical_model"]
+    truth = set(diagnoses(model))
+    selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
+    cited = set(submission["cited_evidence_ids"])
+    evidence = play["clinical"]["evidence"]
+    roles = {role for item in evidence if item["id"] in cited for role in item["roles"]}
+    supported = set()
+    if "low_haemoglobin" in roles:
+        supported.add("anemia_unspecified")
+        if ("low_ferritin" in roles or
+                {"raised_soluble_transferrin_receptor", "low_transferrin_saturation"} <= roles):
+            supported.add("iron_deficiency_anemia")
+        if {"raised_crp", "low_transferrin_saturation", "chronic_inflammatory_history"} <= roles:
+            supported.add("anemia_of_inflammation")
+    released = {o["test_id"] for o in play["clinical"]["orders"].values() if o["status"] == "released"}
+    ordered = {o["test_id"] for o in play["clinical"]["orders"].values()}
+    status = "correct" if selected == truth else "partial" if selected & truth else "incorrect"
+    if selected == {"anemia_unspecified"} and "low_haemoglobin" in roles and not truth <= supported:
+        status = "appropriate_uncertainty"
+    explanations = []
+    if "iron_deficiency_anemia" in truth:
+        explanations.append("Reduced iron stores contribute to the anaemia in this model.")
+    if "anemia_of_inflammation" in truth:
+        explanations.append("Sustained inflammation restricts iron availability and reduces red-cell production in this model.")
+    return {
+        "rubric_version": "adult-anaemia-composition-rubric/1", "submitted_at_ms": submission["submitted_at_ms"],
+        "reference_diagnoses": [d for d in DIAGNOSES if d in truth], "reference_explanation": explanations,
+        "dimensions": {
+            "diagnostic_accuracy": {"status": status, "missed": sorted(truth - selected),
+                                    "outside_reference": sorted(selected - truth)},
+            "differential_quality": {"status": "covers_reference" if truth <=
+                (set(submission["differential"]) | set(submission["concurrent_diagnoses"])) else "partial",
+                "ranked": submission["differential"]},
+            "test_selection": {"status": "core_released" if "cbc" in released else "incomplete",
+                               "required": ["cbc"], "ordered": sorted(ordered), "released": sorted(released),
+                               "missing_released": [] if "cbc" in released else ["cbc"]},
+            "evidence_binding": {"status": "none_cited" if not cited else "supported" if selected <= supported
+                                 else "partial" if selected & supported else "insufficient",
+                                 "cited_count": len(cited), "supported_diagnoses": sorted(supported),
+                                 "missing_diagnoses": sorted(truth - supported)},
+            "reasoning": {"status": "recorded_unassessed" if submission.get("reasoning") else "not_recorded"},
+        },
+        "key_evidence": [{"item_id": e["id"], "observation": e["label"],
+                          "cited": e["id"] in cited, "supports": e["supports"]} for e in evidence],
+        "uncertainty": {"scope": "Fictional, bounded teaching model. Free-text reasoning is not automatically assessed.",
+                        "cause": "The underlying cause of iron deficiency or chronic inflammation is not established.",
+                        "interpretation": "Ferritin and iron saturation can overlap across conditions. Interpret them with the history and other tests."},
+        "sources": [SOURCES[1], {"title": "Weiss, Ganz and Goodnough, Anemia of inflammation",
+                                 "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6536698/"}],
+    }
+
+
 def validate_state(play, connection=None):
     model = play["_private_case"]["clinical_model"]
     if make_case(model["seed"], model["version"]) != play["_private_case"]:
         raise ValueError("case version mismatch")
-    if model["version"] in {patient_state.LAB_MODEL, patient_state.MULTIMODAL_MODEL} and "shared_patient" not in play:
+    if model["version"] in {patient_state.LAB_MODEL, *patient_state.SIGNAL_MODELS} and "shared_patient" not in play:
         raise ValueError("missing shared patient for laboratory model")
     state_at(model, play["elapsed_ms"])
     if "shared_patient" in play:
@@ -526,7 +630,7 @@ def validate_state(play, connection=None):
         if order["status"] == "unavailable":
             failures = [e for e in play["events"] if e["kind"] == "clinical_investigation_unavailable"
                         and e["subject_id"] == order_id]
-            if (model["version"] != patient_state.MULTIMODAL_MODEL or order["test_id"] != "ecg"
+            if (model["version"] not in patient_state.SIGNAL_MODELS or order["test_id"] != "ecg"
                     or "capture" in order or play["elapsed_ms"] < order["capture_at_ms"]
                     or len(failures) != 1 or failures[0]["clinical_time_ms"] != order["capture_at_ms"]
                     or failures[0]["payload"] != {"test_id": "ecg", "reason": "signal_provider_unavailable"}):
@@ -535,7 +639,7 @@ def validate_state(play, connection=None):
         acquisition = None
         if "shared_patient" not in play and "acquisition" in order.get("capture", {}):
             raise ValueError("missing shared patient for CBC acquisition")
-        if (model["version"] == patient_state.MULTIMODAL_MODEL and order["test_id"] == "ecg"
+        if (model["version"] in patient_state.SIGNAL_MODELS and order["test_id"] == "ecg"
                 and "capture" in order):
             clinical_ecg.validate_capture(play, order_id, order, connection)
             acquisition = laboratory.public_acquisition(order["capture"]["acquisition"])
@@ -562,13 +666,13 @@ def validate_state(play, connection=None):
         elif ("shared_patient" in play and laboratory.managed(order["test_id"], model["version"])
               and order["status"] in {"processing", "released"}):
             raise ValueError("missing laboratory acquisition")
-        elif (model["version"] == patient_state.MULTIMODAL_MODEL and order["test_id"] == "ecg"
+        elif (model["version"] in patient_state.SIGNAL_MODELS and order["test_id"] == "ecg"
               and order["status"] in {"processing", "released"}):
             raise ValueError("missing ECG acquisition")
         if order["status"] == "released":
             item = by_id.get(order.get("evidence_id"))
             expected_body = (clinical_ecg.released_body(order["capture"], order["release_at_ms"])
-                             if model["version"] == patient_state.MULTIMODAL_MODEL and order["test_id"] == "ecg"
+                             if model["version"] in patient_state.SIGNAL_MODELS and order["test_id"] == "ecg"
                              else order["capture"]["body"])
             if (not item or item["kind"] != "investigation" or item["at_ms"] != order["release_at_ms"] or
                 item["source_ms"] != order["capture_at_ms"] or item["body"] != expected_body):
@@ -592,6 +696,8 @@ def validate_state(play, connection=None):
 def interview_roles(topic, supports):
     roles = ["respiratory_history"] if "pneumonia" in supports and topic in (
         "cough", "sputum", "fever", "chest_pain", "breath", "onset", "presenting") else []
+    if "anemia_of_inflammation" in supports and topic == "history":
+        roles.append("chronic_inflammatory_history")
     if "volume_depletion" in supports and topic in ("urination", "fluid_intake", "presenting"):
         roles.append("volume_history")
     return roles

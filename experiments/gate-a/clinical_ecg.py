@@ -19,7 +19,7 @@ SAMPLING = {"sample_rate_hz": 500, "duration_ms": 10000}
 
 def _inputs(patient):
     if (patient["schema"] != patient_state.SCHEMA
-            or patient["model_version"] != patient_state.MULTIMODAL_MODEL
+            or patient["model_version"] not in patient_state.SIGNAL_MODELS
             or patient["sha256"] != canonical_sha256({k: v for k, v in patient.items() if k != "sha256"})):
         raise ValueError("invalid ECG patient snapshot")
     values = patient["values"]

@@ -219,3 +219,12 @@ test("native monitor previews reject stale or unbound signals without changing c
   await assert.rejects(() => client.monitorPreview(projection), /stale/);
   assert.equal(client.getSnapshot().projection, null);
 });
+
+test("new anaemia assessments use the same recoverable start flow", async () => {
+  const server = fixture(), client = make(server, storage());
+  await client.initialize();
+  assert.equal(await client.start("new-anaemia"), true);
+  assert.equal(server.requests[0].path, "/api/start");
+  assert.equal(server.requests[0].body.case_id, "new-anaemia");
+  assert.equal(await client.start("unrecognized-case"), false);
+});

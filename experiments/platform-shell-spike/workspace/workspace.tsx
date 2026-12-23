@@ -55,6 +55,7 @@ function Sidebar({ state, section, navigate, select, start }: {
     <div className="work-side-group"><a href="/models/">Open model lab</a></div>
     <div className="work-side-group"><h2>Case library</h2>
       <button disabled={!enabled} onClick={() => start("new-clinical")}>Generate new clinical case</button>
+      <button disabled={!enabled} onClick={() => start("new-anaemia")}>Generate anaemia assessment</button>
       {state.catalog.map(id => {
         const clinical = state.clinicalCases?.find(item => item.id === id);
         return <button key={id} disabled={!enabled} onClick={() => start(id)}>

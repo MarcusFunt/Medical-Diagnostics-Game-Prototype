@@ -24,6 +24,7 @@ from workers import StubWorker
 from pulse_adapter import NativePulseRuntime
 import pulse_conditions
 import clinical_cases as clinical
+import patient_state
 import reference_sources
 from provider_dispatch import WaveformDispatchers
 
@@ -130,6 +131,17 @@ def ensure_clinical_catalog(authority):
             return False
         if result.status not in ("committed", "case_exists"):
             raise RuntimeError("clinical_catalog_failed_" + result.status)
+    for seed in range(3):
+        case = clinical.make_case(seed, patient_state.COMPOSED_MODEL)
+        if case["case_id"] in existing:
+            continue
+        result = authority.execute(LEARNER, Command(
+            f"clinical-starter-{patient_state.COMPOSED_MODEL}-{seed}", "catalog", None,
+            "generate_clinical_case", {"seed": seed, "model_version": patient_state.COMPOSED_MODEL}))
+        if result.status == "database_mismatch":
+            return False
+        if result.status not in ("committed", "case_exists"):
+            raise RuntimeError("clinical_catalog_failed_" + result.status)
     return True
 
 
@@ -198,13 +210,14 @@ def handle(request):
             request_id = uuid.UUID(request_id)
         except (ValueError, TypeError, AttributeError):
             return {"status": "invalid_command"}
-        if case_id == "new-clinical":
+        if case_id in ("new-clinical", "new-anaemia"):
             if configuration is not None or condition is not None:
                 return {"status": "invalid_command"}
             seed = request_id.int & 0x7fffffff
             generated = authority.execute(LEARNER, Command(
                 "clinical-generate-" + request_id.hex, "catalog", None,
-                "generate_clinical_case", {"seed": seed}))
+                "generate_clinical_case", {"seed": seed, **({"model_version": patient_state.COMPOSED_MODEL}
+                    if case_id == "new-anaemia" else {})}))
             if generated.status == "database_mismatch":
                 return {"status": "database_mismatch"}
             if generated.status not in ("committed", "case_exists"):

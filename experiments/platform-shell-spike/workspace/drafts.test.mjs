@@ -211,3 +211,19 @@ test("an older refresh cannot replace a newer snapshot", async () => {
   assert.equal(a.getSnapshot().draft.reasoning, "Newer");
   a.dispose();
 });
+
+test("all clinical diagnoses can be saved and restored in drafts", async () => {
+  const store = new MemoryStore(), first = session(store);
+  await first.open();
+  for (const diagnosis of ["anemia_of_inflammation", "volume_depletion", "hyperglycemia"]) {
+    const value = { leading: "iron_deficiency_anemia", alternative: "", concurrent: diagnosis,
+      reasoning: "Evidence", cited: [] };
+    assert.equal(first.edit(value), true);
+    assert.equal(await first.flush(), true);
+    const restored = session(store);
+    await restored.open();
+    assert.deepEqual(restored.getSnapshot().draft, value);
+    restored.dispose();
+  }
+  first.dispose();
+});

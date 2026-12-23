@@ -27,7 +27,7 @@ class ClinicalBackendTest(unittest.TestCase):
         self.temp.cleanup()
 
     def test_generate_start_replay_and_legacy_isolation(self):
-        self.assertEqual(len(self.boot["catalog"]["data"]["clinical_cases"]), 6)
+        self.assertEqual(len(self.boot["catalog"]["data"]["clinical_cases"]), 9)
         request = {"op": "start", "case_id": "new-clinical", "command_id": str(uuid.uuid4()),
                    "database_id": self.db_id}
         first, replay = backend.handle(request), backend.handle(request)
@@ -79,6 +79,7 @@ class ClinicalBackendTest(unittest.TestCase):
             for seed in range(3):
                 self.assertIn(make_case(seed, patient_state.MODEL)["case_id"], ids)
                 self.assertIn(make_case(seed)["case_id"], ids)
+                self.assertIn(make_case(seed, patient_state.COMPOSED_MODEL)["case_id"], ids)
             again = backend.handle({"op": "bootstrap", "view": "workspace"})
             self.assertEqual(boot["catalog"]["data"]["clinical_cases"], again["catalog"]["data"]["clinical_cases"])
 

@@ -10,6 +10,8 @@ CBC_SCHEMA = "clinical-cbc-acquisition/1"
 LAB_SCHEMA = "clinical-lab-acquisition/2"
 METHODS = {"cbc": "authored-cbc/2", "chemistry": "authored-chemistry/1", "abg": "authored-abg/1"}
 URINE_METHOD = "authored-urinalysis/1"
+COMPOSED_METHODS = {"iron_studies": "authored-iron-studies/1", "ferritin": "authored-ferritin/1",
+                    "crp": "authored-crp/1", "soluble_transferrin_receptor": "authored-sTFR/1"}
 HAEMOGLOBIN_REFERENCE = {"female": ("120–160", 120), "male": ("130–170", 130)}
 
 # Teaching intervals are illustrative. They are not laboratory-validated ranges.
@@ -46,6 +48,20 @@ URINALYSIS = (
     ("urine_specific_gravity", "Specific gravity", "1", "1.005–1.030"),
     ("urine_ph", "Urine pH", "1", "4.5–8.0"),
 )
+# Separate from the general panels so older model versions keep their contract.
+COMPOSED_PANELS = {
+    "ferritin": (("ferritin", "Ferritin", "µg/L", "15–150"),),
+    "crp": (("crp", "CRP", "mg/L", "0–5"),),
+    "iron_studies": (
+        ("ferritin", "Ferritin", "µg/L", "15–150"),
+        ("serum_iron", "Serum iron", "µmol/L", "10–30"),
+        ("transferrin", "Transferrin", "g/L", "2.0–3.6"),
+        ("transferrin_saturation", "Transferrin saturation", "%", "20–45"),
+    ),
+    "soluble_transferrin_receptor": (
+        ("soluble_transferrin_receptor", "Soluble transferrin receptor", "mg/L", "0.8–2.2"),
+    ),
+}
 URINE_QUALITATIVE = (
     ("urine_glucose", "Glucose"), ("urine_ketones", "Ketones"),
     ("urine_blood", "Blood"), ("urine_protein", "Protein"),
@@ -54,16 +70,18 @@ URINE_QUALITATIVE = (
 
 
 def managed(panel, model_version):
-    return panel == "cbc" if model_version == patient_state.MODEL else (
-        (model_version in {patient_state.LAB_MODEL, patient_state.MULTIMODAL_MODEL} and panel in PANELS)
-        or (model_version == patient_state.MULTIMODAL_MODEL and panel == "urinalysis"))
+    return ((model_version == patient_state.MODEL and panel == "cbc")
+            or (model_version in {patient_state.LAB_MODEL, *patient_state.SIGNAL_MODELS} and panel in PANELS)
+            or (model_version in patient_state.SIGNAL_MODELS and panel == "urinalysis")
+            or (model_version == patient_state.COMPOSED_MODEL and panel in COMPOSED_PANELS))
 
 
 def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_state.LAB_MODEL):
     if sex not in HAEMOGLOBIN_REFERENCE or not managed(panel, model_version):
         raise ValueError("unavailable laboratory panel")
     specs = CBC[:3] if model_version == patient_state.MODEL else (
-        URINALYSIS if panel == "urinalysis" else PANELS[panel])
+        URINALYSIS if panel == "urinalysis" else COMPOSED_PANELS[panel] if panel in COMPOSED_PANELS
+        else PANELS[panel])
     measurements = []
     for key, name, unit, reference in specs:
         record = values.get("state." + key)
@@ -101,6 +119,23 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
 
 def evidence_roles(body, sex, panel="cbc"):
     """Derive evidence roles from released values without asserting a diagnosis."""
+    if panel in COMPOSED_PANELS:
+        results = {m["name"]: m for m in body["measurements"]}
+        roles = []
+        expected = {"Ferritin": "µg/L", "CRP": "mg/L", "Transferrin saturation": "%",
+                    "Soluble transferrin receptor": "mg/L"}
+        if any(m["unit"] != expected[name] for name, m in results.items() if name in expected):
+            raise ValueError("invalid iron study units")
+        if "Ferritin" in results and results["Ferritin"]["value"] < 30:
+            roles.append("low_ferritin")
+        if "Transferrin saturation" in results and results["Transferrin saturation"]["value"] < 20:
+            roles.append("low_transferrin_saturation")
+        if "CRP" in results and results["CRP"]["value"] > 5:
+            roles.append("raised_crp")
+        if ("Soluble transferrin receptor" in results
+                and results["Soluble transferrin receptor"]["value"] > 2.2):
+            roles.append("raised_soluble_transferrin_receptor")
+        return roles
     if panel == "chemistry":
         results = {m["name"]: m for m in body["measurements"]}
         roles = []
@@ -116,7 +151,7 @@ def evidence_roles(body, sex, panel="cbc"):
     if panel == "urinalysis":
         glucose = next(m for m in body["qualitative"] if m["name"] == "Glucose")
         return ["glycosuria"] if glucose["value"] in {"1+", "2+", "3+"} else []
-    """Low haemoglobin is nonspecific and does not establish its cause."""
+    # Low haemoglobin is nonspecific and does not establish its cause.
     if panel != "cbc":
         return []
     haemoglobin = next(m for m in body["measurements"] if m["name"] == "Haemoglobin")
@@ -136,7 +171,8 @@ def capture(patient, order_id, panel="cbc"):
     legacy = version == patient_state.MODEL
     identity = {
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
-        "method": CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis" else METHODS[panel],
+        "method": (CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
+                   else COMPOSED_METHODS[panel] if panel in COMPOSED_METHODS else METHODS[panel]),
         "playthrough_id": patient["playthrough_id"], "case_version_id": patient["case_version_id"],
         "order_id": order_id, "source_ms": patient["clinical_time_ms"], "source_revision": patient["revision"],
         "patient_snapshot_sha256": patient["sha256"], "body_sha256": canonical_sha256(body),

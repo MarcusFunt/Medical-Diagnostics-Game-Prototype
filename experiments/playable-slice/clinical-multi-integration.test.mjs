@@ -18,7 +18,7 @@ test("offline fixture returns a bounded compound classification", async () => {
 
 test("one model request retrieves multiple grounded topics through a fresh gateway", {timeout:120000}, async () => {
   const temporary = await mkdtemp(join(tmpdir(), "clinical-multi-"));
-  let calls = 0, invalid = false, child;
+  let calls = 0, invalid = false, child, replyTopics = ["cough","fever","chest_pain"];
   const provider = createServer(async (req, res) => {
     assert.equal(req.url, "/api/chat");
     const chunks = [];
@@ -30,7 +30,7 @@ test("one model request retrieves multiple grounded topics through a fresh gatew
     calls++;
     res.writeHead(200, {"content-type":"application/json"});
     res.end(JSON.stringify({done:true, message:{content:JSON.stringify({
-      topic_ids:invalid ? ["invented"] : ["cough","fever","chest_pain"]
+      topic_ids:invalid ? ["invented"] : replyTopics
     })}}));
   }).listen(0, "127.0.0.1");
   await once(provider, "listening");
@@ -77,6 +77,19 @@ test("one model request retrieves multiple grounded topics through a fresh gatew
     assert.equal(rejected.receipt.status, "dialogue_blocked");
     assert.equal(rejected.projection.revision, answer.projection.revision);
     assert.equal(calls, 2);
+    invalid = false;
+    replyTopics = ["history", "fatigue"];
+    const anaemia = await post("/api/start", {case_id:"new-anaemia",
+      command_id:randomUUID(), database_id:initial.database_id});
+    assert.equal(anaemia.status, "committed");
+    const aPlay = anaemia.playthrough_id;
+    const aState = await get("/api/bootstrap?view=workspace&play=" + aPlay);
+    const aAnswer = await post("/api/action", {playthrough_id:aPlay, expected_revision:aState.projection.revision,
+      database_id:aState.database_id, command_id:randomUUID(), kind:"ask_patient",
+      payload:{question:"Have you had joint pain or fatigue?", use_model:true}});
+    assert.equal(aAnswer.receipt.status, "committed");
+    assert.deepEqual(aAnswer.projection.data.dialogue_history.at(-1).fact_refs, ["history","fatigue"]);
+    assert.equal(calls, 3);
   } finally {
     if (child && child.exitCode === null) { child.kill(); await once(child, "exit"); }
     await new Promise(resolve => provider.close(resolve));

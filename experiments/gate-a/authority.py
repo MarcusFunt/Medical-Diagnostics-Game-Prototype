@@ -530,7 +530,8 @@ class SQLiteAuthority:
 
     def _generate_clinical_case(self, state, command):
         try:
-            case = clinical.make_case(command.payload.get("seed"))
+            case = (clinical.make_case(command.payload.get("seed"), command.payload["model_version"])
+                    if "model_version" in command.payload else clinical.make_case(command.payload.get("seed")))
         except (ValueError, TypeError):
             return Receipt("invalid_command", command.target_id), False
         case_id = case["case_id"]
@@ -1982,7 +1983,7 @@ class SQLiteAuthority:
             patient = play.get("shared_patient")
             body, supports = clinical.report(play["_private_case"]["clinical_model"], time_ms, order["test_id"], patient)
             order["capture"] = {"body": body, "supports": supports}
-            if (patient is not None and patient["model_version"] == patient_state.MULTIMODAL_MODEL
+            if (patient is not None and patient["model_version"] in patient_state.SIGNAL_MODELS
                     and order["test_id"] == "ecg"):
                 try:
                     captured, payload = clinical_ecg.capture(patient, order_id)

@@ -8,12 +8,15 @@ from __future__ import annotations
 import math
 
 from contracts.platform_v1 import canonical_sha256
+import anaemia_pathology
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
 LAB_MODEL = "adult-dyspnoea-v2"
 MULTIMODAL_MODEL = "adult-acute-v3"
-SUPPORTED_MODELS = {MODEL, LAB_MODEL, MULTIMODAL_MODEL}
+COMPOSED_MODEL = "adult-pathology-v4"
+SIGNAL_MODELS = {MULTIMODAL_MODEL, COMPOSED_MODEL}
+SUPPORTED_MODELS = {MODEL, LAB_MODEL, MULTIMODAL_MODEL, COMPOSED_MODEL}
 OWNER = "authored-case/1"
 MAX_TIME_MS = 2**31 - 1
 
@@ -38,6 +41,8 @@ UNITS = {
     "state.renal_glucose_threshold": "mmol/L", "state.volume_status": None,
     "state.urine_glucose": None, "state.urine_ketones": None, "state.urine_blood": None,
     "state.urine_protein": None, "state.urine_leukocytes": None, "state.urine_nitrite": None,
+    "state.serum_iron": "umol/L", "state.transferrin": "g/L",
+    "state.transferrin_saturation": "%", "state.soluble_transferrin_receptor": "mg/L",
 }
 CATEGORIES = {
     "state.iron_stores": {"reduced", "adequate"},
@@ -68,11 +73,33 @@ def _check_model(model, time_ms):
     if model["version"] == MULTIMODAL_MODEL and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
+    if model["version"] == COMPOSED_MODEL:
+        selection = model.get("pathologies")
+        anaemia_pathology.evaluate(selection)
+        if (type(model.get("anemia_of_inflammation")) is not bool
+                or model["iron_deficiency"] != (anaemia_pathology.IRON in selection)
+                or model["anemia_of_inflammation"] != (anaemia_pathology.INFLAMMATION in selection)
+                or model["infection"] or model.get("volume_depletion", False)
+                or model.get("hyperglycemia", False)):
+            raise ValueError("inconsistent composed pathology input")
+
+
+def _composed_values(model, time_ms):
+    # Reuse the unchanged v3 normal physiology for systems outside this model.
+    baseline = {**model, "version": MULTIMODAL_MODEL, "infection": False,
+                "iron_deficiency": False, "volume_depletion": False, "hyperglycemia": False}
+    values = values_at(baseline, time_ms)
+    for name, value in anaemia_pathology.observations(model["pathologies"], model["sex"], model["variation"]).items():
+        key = "state." + name
+        values[key] = {"value": value, "unit": UNITS[key], "owner": OWNER, "status": "known"}
+    return values
 
 
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    if model["version"] == COMPOSED_MODEL:
+        return _composed_values(model, time_ms)
     infection, iron, v = model["infection"], model["iron_deficiency"], model["variation"]
     step = min(time_ms // 7200000, 3) if infection else 0
     raw = {
@@ -163,6 +190,8 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
+    if model["version"] == COMPOSED_MODEL:
+        return _composed_knowledge(model)
     infection, iron = model["infection"], model["iron_deficiency"]
     reports = {
         "blood_loss": ("My periods have been heavier than usual. I haven't noticed blood in my stools."
@@ -219,6 +248,29 @@ def knowledge_for(model):
             for topic, text in reports.items()}
 
 
+def _composed_knowledge(model):
+    baseline = {**model, "version": MULTIMODAL_MODEL, "infection": False,
+                "iron_deficiency": False, "volume_depletion": False, "hyperglycemia": False}
+    reports = knowledge_for(baseline)
+    iron, inflamed = model["iron_deficiency"], model["anemia_of_inflammation"]
+    updates = {
+        "presenting": "I've been tired and getting out of breath on stairs.",
+        "fatigue": "I've been unusually tired for several weeks.",
+        "breath": "I get out of breath when I climb stairs. I'm comfortable at rest.",
+        "onset": "It has built up gradually over several weeks.",
+        "blood_loss": ("My periods have been heavier than usual. I haven't noticed blood in my stools."
+                       if iron and model["sex"] == "female" else
+                       "I haven't noticed blood in my stools or urine, or other unusual bleeding."),
+        "history": ("I've had painful, stiff joints for several months, especially in the mornings."
+                    if inflamed else "I haven't had persistent joint pain or morning stiffness."),
+    }
+    for topic, text in updates.items():
+        reports[topic] = {"text": text, "source": "patient_report",
+                          "kind": "recollection" if topic in ("blood_loss", "history") else "experience",
+                          "certainty": "approximate" if topic not in ("blood_loss", "history") else "known"}
+    return reports
+
+
 def snapshot(model, play_id, case_version_id, time_ms, revision):
     if (not isinstance(play_id, str) or not play_id or not isinstance(case_version_id, str)
             or not case_version_id or type(revision) is not int or revision < 0):
@@ -235,6 +287,8 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
     if model["version"] == MULTIMODAL_MODEL:
         body["conditions"].update({"volume_depletion": model["volume_depletion"],
                                    "hyperglycemia": model["hyperglycemia"]})
+    if model["version"] == COMPOSED_MODEL:
+        body["conditions"]["anemia_of_inflammation"] = model["anemia_of_inflammation"]
     return {**body, "sha256": canonical_sha256(body)}
 
 

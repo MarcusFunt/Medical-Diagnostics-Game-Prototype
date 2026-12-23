@@ -3,7 +3,10 @@
 The React workspace starts these cases through the existing Gate A authority.
 The case model lives in `clinical_cases.py`. A seed selects a versioned
 adult presentation. The original patterns cover respiratory illness and anaemia.
-The v3 model also includes volume depletion and hyperglycaemia. See
+The v3 model also includes volume depletion and hyperglycaemia. The v4 model
+adds composable iron deficiency and anaemia of inflammation. See
+[pathology composition](../../docs/platform/PATHOLOGY-COMPOSITION.md).
+For the earlier models, see
 [clinical ECG and urinalysis](../../docs/platform/CLINICAL-ECG-URINALYSIS.md).
 
 | Pattern | Findings generated from the model | Core investigations |
@@ -23,7 +26,9 @@ The v3 model also includes volume depletion and hyperglycaemia. See
 - Each order captures a snapshot five minutes after ordering. Release occurs
   after 15 minutes for blood count and ECG, 30 minutes for chest radiograph
   and CRP, or 60 minutes for ferritin. Chemistry releases after 30 minutes and
-  arterial blood gas after 15 minutes in v2. These are illustrative delays.
+  arterial blood gas after 15 minutes in v2. V4 iron studies release after
+  60 minutes and soluble transferrin receptor after 120 minutes. These are
+  illustrative delays.
 - The v2 and v3 blood count, chemistry and blood gas panels are derived from the
   shared patient snapshot. See [the panel model](../../docs/platform/CLINICAL-LAB-PANELS.md).
   Earlier cases retain their original panel definitions and saved evidence.
