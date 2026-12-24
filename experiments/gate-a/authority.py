@@ -530,8 +530,13 @@ class SQLiteAuthority:
 
     def _generate_clinical_case(self, state, command):
         try:
-            case = (clinical.make_case(command.payload.get("seed"), command.payload["model_version"])
-                    if "model_version" in command.payload else clinical.make_case(command.payload.get("seed")))
+            if "practice_version" in command.payload:
+                if command.payload["practice_version"] != clinical.PRACTICE_VERSION or "model_version" in command.payload:
+                    raise ValueError("invalid mixed practice request")
+                case = clinical.make_practice_case(command.payload.get("seed"))
+            else:
+                case = (clinical.make_case(command.payload.get("seed"), command.payload["model_version"])
+                        if "model_version" in command.payload else clinical.make_case(command.payload.get("seed")))
         except (ValueError, TypeError):
             return Receipt("invalid_command", command.target_id), False
         case_id = case["case_id"]

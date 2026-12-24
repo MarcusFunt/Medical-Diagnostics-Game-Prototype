@@ -297,6 +297,21 @@ try {
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   assert.equal(page.url(),acidUrl);
+  await page.getByRole("button", {name:"Start mixed-case practice", exact:true}).click();
+  await page.waitForURL(url => url.href !== acidUrl);
+  await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
+  await page.getByText("Mixed-case practice. The family is withheld until feedback; available tests remain model-specific.", {exact:true}).waitFor();
+  await page.getByRole("button", {name:/^Play .*Mixed clinical practice/}).waitFor();
+  const practiceUrl=page.url();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("ketotic_acidosis");
+  await page.getByRole("button", {name:"Review submission"}).click();
+  await page.getByRole("button", {name:"Confirm submission"}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  await page.reload();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),practiceUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

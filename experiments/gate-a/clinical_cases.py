@@ -32,6 +32,9 @@ METABOLIC_RUBRIC = "adult-metabolic-rubric/1"
 MULTISYSTEM_RUBRIC = "adult-multisystem-rubric/1"
 RESPIRATORY_RUBRIC = "adult-respiratory-rubric/1"
 ACID_BASE_RUBRIC = "adult-acid-base-rubric/1"
+PRACTICE_VERSION = "mixed-practice/1"
+PRACTICE_FAMILIES = (patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
+                     patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL)
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
@@ -62,8 +65,12 @@ ACID_BASE_DIAGNOSES = {
 }
 
 
-def diagnosis_catalog_for(model):
-    return {**DIAGNOSES, **ACID_BASE_DIAGNOSES} if model["version"] == patient_state.ACID_BASE_MODEL else DIAGNOSES
+def diagnosis_catalog_for(model, practice=False):
+    return {**DIAGNOSES, **ACID_BASE_DIAGNOSES} if practice or model["version"] == patient_state.ACID_BASE_MODEL else DIAGNOSES
+
+
+def diagnosis_label(diagnosis):
+    return DIAGNOSES[diagnosis] if diagnosis in DIAGNOSES else ACID_BASE_DIAGNOSES[diagnosis]
 
 
 EXAMS = {
@@ -276,6 +283,16 @@ def make_case(seed, version=MODEL_VERSION):
         "schema_version": 1, "initial_state": {}, "trajectory": [],
         "dialogue_mode": "clinical_grounded", "clinical_model": model, "published": True,
     }
+
+def make_practice_case(seed):
+    if type(seed) is not int or not 0 <= seed <= 2**31 - 1:
+        raise ValueError("invalid practice seed")
+    family = PRACTICE_FAMILIES[int(digest([PRACTICE_VERSION, seed, "family"])[:16], 16) % len(PRACTICE_FAMILIES)]
+    focused = make_case(seed, family)
+    case_id = "practice-" + digest([PRACTICE_VERSION, seed, "case"])[:16]
+    return {**focused, "case_id": case_id, "case_version_id": case_id + ":" + PRACTICE_VERSION,
+            "practice_version": PRACTICE_VERSION}
+
 
 def diagnoses(model):
     if model["version"] == patient_state.ACID_BASE_MODEL:
@@ -659,15 +676,22 @@ def public_evidence(item):
     return {k: item[k] for k in ("id", "kind", "label", "at_ms", "source_ms", "body", "sha256", "acquisition") if k in item}
 
 def projection(play):
-    model = play["_private_case"]["clinical_model"]
+    case = play["_private_case"]
+    model = case["clinical_model"]
+    practice = case.get("practice_version") == PRACTICE_VERSION
     clinical = play["clinical"]
     orders = [{k: order[k] for k in ("order_id", "test_id", "status", "ordered_at_ms", "release_at_ms", "evidence_id")
                if k in order} for order in clinical["orders"].values()]
+    presenting = presentation(model)
+    if practice:
+        presenting["practice_version"] = PRACTICE_VERSION
+        if play["status"] != "encounter_complete":
+            presenting["model_version"] = PRACTICE_VERSION
     result = {
-        "presentation": presentation(model), "current_vitals": vitals(state_at(model, play["elapsed_ms"], play.get("shared_patient"))),
+        "presentation": presenting, "current_vitals": vitals(state_at(model, play["elapsed_ms"], play.get("shared_patient"))),
         "exams": [{"id": k, "label": v} for k, v in EXAMS.items()],
         "investigations": [{"id": k, "label": v["label"]} for k, v in investigations_for(model).items()],
-        "diagnosis_catalog": [{"id": k, "label": v} for k, v in diagnosis_catalog_for(model).items()],
+        "diagnosis_catalog": [{"id": k, "label": v} for k, v in diagnosis_catalog_for(model, practice).items()],
         "orders": orders, "evidence": [public_evidence(e) for e in clinical["evidence"]],
     }
     if model["version"] in patient_state.SIGNAL_MODELS:
@@ -678,6 +702,9 @@ def projection(play):
     return result
 
 def public_case(case):
+    if case.get("practice_version") == PRACTICE_VERSION:
+        return {"id": case["case_id"], "label": "Mixed clinical practice",
+                "complaint": presentation(case["clinical_model"])["chief_complaint"]}
     label = "Adult acute assessment"
     if case["clinical_model"]["version"] in patient_state.COMPOSED_MODELS:
         label = "Adult assessment · fatigue"
@@ -697,7 +724,8 @@ def public_case(case):
             "complaint": presentation(case["clinical_model"])["chief_complaint"]}
 
 def validate_submission(play, payload):
-    catalog = diagnosis_catalog_for(play["_private_case"]["clinical_model"])
+    case = play["_private_case"]
+    catalog = diagnosis_catalog_for(case["clinical_model"], case.get("practice_version") == PRACTICE_VERSION)
     leading = payload.get("leading_diagnosis")
     differential = payload.get("differential")
     concurrent = payload.get("concurrent_diagnoses", [])
@@ -785,7 +813,7 @@ def metabolic_evidence_feedback(selected, roles):
     }
     cited_findings, missing_findings = [], []
     for diagnosis in sorted(selected):
-        label = DIAGNOSES[diagnosis]
+        label = diagnosis_label(diagnosis)
         if diagnosis not in requirements:
             missing_findings.append(f"{label}: no modeled evidence pathway in this case family.")
             continue
@@ -1134,11 +1162,11 @@ def multisystem_evidence_feedback(selected, roles):
     cited_findings, missing_findings = [], []
     for diagnosis in sorted(selected):
         if diagnosis not in requirements:
-            missing_findings.append(f"{DIAGNOSES[diagnosis]}: no modeled evidence pathway in this case family.")
+            missing_findings.append(f"{diagnosis_label(diagnosis)}: no modeled evidence pathway in this case family.")
             continue
         for description, alternatives in requirements[diagnosis]:
             target = cited_findings if any(path <= roles for path in alternatives) else missing_findings
-            target.append(f"{DIAGNOSES[diagnosis]}: {description}.")
+            target.append(f"{diagnosis_label(diagnosis)}: {description}.")
     return supported, {"cited_findings": cited_findings, "missing_findings": missing_findings,
                        "interpretation": "These are model-specific teaching pathways, not validated clinical diagnostic criteria."}
 
@@ -1256,11 +1284,11 @@ def grade_respiratory(play, submission):
     cited_findings, missing_findings = [], []
     for diagnosis in sorted(selected):
         if diagnosis not in pathways:
-            missing_findings.append(f"{DIAGNOSES[diagnosis]}: no modeled evidence pathway in this case family.")
+            missing_findings.append(f"{diagnosis_label(diagnosis)}: no modeled evidence pathway in this case family.")
             continue
         for description, alternatives in pathways[diagnosis]:
             target = cited_findings if roles & alternatives else missing_findings
-            target.append(f"{DIAGNOSES[diagnosis]}: {description}.")
+            target.append(f"{diagnosis_label(diagnosis)}: {description}.")
     ordered = {o["test_id"] for o in play["clinical"]["orders"].values()}
     released = {o["test_id"] for o in play["clinical"]["orders"].values() if o["status"] == "released"}
     required = {"abg", "chest_xray"} | ({"cbc", "crp"} if model["infection"] else set())
@@ -1447,7 +1475,9 @@ def grade_acid_base(play, submission):
 
 def validate_state(play, connection=None):
     model = play["_private_case"]["clinical_model"]
-    if make_case(model["seed"], model["version"]) != play["_private_case"]:
+    expected_case = (make_practice_case(model["seed"]) if play["_private_case"].get("practice_version") == PRACTICE_VERSION
+                     else make_case(model["seed"], model["version"]))
+    if expected_case != play["_private_case"]:
         raise ValueError("case version mismatch")
     if model["version"] in {patient_state.LAB_MODEL, *patient_state.SIGNAL_MODELS} and "shared_patient" not in play:
         raise ValueError("missing shared patient for laboratory model")

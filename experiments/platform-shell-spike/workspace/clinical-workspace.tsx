@@ -28,6 +28,8 @@ export function ClinicalOverview({ projection, navigate }: {
       <p>{c.presentation.age} years · {c.presentation.sex} · {c.presentation.setting}</p>
       <h3>Current observations</h3><Vitals value={c.current_vitals} />
       <p className="work-muted">Fictional teaching encounter. Findings and results share a versioned case model.</p>
+      {c.presentation.practice_version && projection.status === "active" &&
+        <p className="work-muted">Mixed-case practice. The family is withheld until feedback; available tests remain model-specific.</p>}
     </section>
     <section className="work-card"><h2>Assess the patient</h2>
       <div className="work-actions">

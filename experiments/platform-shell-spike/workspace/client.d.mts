@@ -48,7 +48,7 @@ export interface ClinicalEvidence {
     artifact?: { artifact_id: string; modality: string }; vitals?: ClinicalVitals };
 }
 export interface ClinicalProjection {
-  presentation: { age: number; sex: string; chief_complaint: string; setting: string; initial_vitals: ClinicalVitals };
+  presentation: { age: number; sex: string; chief_complaint: string; setting: string; initial_vitals: ClinicalVitals; model_version?: string; practice_version?: string };
   current_vitals: ClinicalVitals;
   exams: { id: string; label: string }[]; investigations: { id: string; label: string }[];
   diagnosis_catalog: { id: string; label: string }[];

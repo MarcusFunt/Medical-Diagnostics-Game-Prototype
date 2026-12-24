@@ -470,3 +470,133 @@ draft reload, justified uncertainty debrief and restored result. No live
 clinical data or LLM, deployment, merge or push. Next: generic mixed practice
 selection with replay-safe route, no family label in the active menu, and
 explicit disclosure of remaining panel-availability hints.
+
+## 02:57 CET mixed-practice verification handoff
+
+New explicit **Start mixed-case practice** action, deterministic domain-
+separated family selection among v5-v9, separate generic case identity,
+common diagnosis catalog, active family label withheld and actual version
+shown after submission. No new clinical coefficients and no false normal
+investigation panels; actual test availability is still a potential family
+hint, explicitly disclosed. See [MIXED-PRACTICE.md](MIXED-PRACTICE.md) for
+1,000-seed distribution and scope. Three focused Gate A tests, 17 client
+checks, 9 player backend checks and build passed; additional route conflict
+and generic projection checks passed. Browser test extends actual v9 flow
+with new mixed practice action, union label, submission and reload.
+Durable verifier 008 launched around 02:56 CET, PID 1821656, logs in
+.local/overnight-verify-008. Do not edit source until finished. Expected
+Gate A native 303 (2 optional skips), Python platform 34, JS 58, player
+Python 24/JS42, workspace 69 plus build/browser; use actual counts. Current
+verified HEAD 8778218 (v9); mixed-practice candidate intentionally uncommitted
+pending full suite. On next wake inspect RESULT/stdout/stderr, fix any actual
+failure or test-only selector failure accurately, record results and commit
+explicit source/test/docs locally only. User has not authorized deployment
+or publication. Activity item: Add mixed-case practice mode.
+
+### Next high-value milestone after practice verification
+
+Develop a **versioned synthetic measurement uncertainty adapter** rather than
+adding more disease labels immediately. Current data have coherent underlying
+state but almost perfectly deterministic instruments. Design independent
+domain-separated deterministic draws bound to acquisition identity and source
+time; repeat/reload must reproduce the same capture exactly, separate repeat
+orders may vary within documented illustrative bounds. Keep old v1-v9 and
+mixed-practice/1 identical. Start with a standalone tested adapter; scope any
+actual case integration to an explicit new model/method version.
+
+- CBC: bounded variations in independently measured Hb, RBC and MCV, then
+  recompute Hct, MCH, MCHC from the same rounded measured values. Do not add
+  independent noise to derived quantities. Keep WBC/platelets bounded.
+- Blood gas: measured pH and PaCO2 perturbed within small illustrative bounds,
+  calculate HCO3 from same measurements; PaO2 independently bounded and
+  reference saturation consistently derived. Do not use exact chemistry
+  total CO2 as a second independent perfect measure; if later modeled,
+  relate it to shared state and clearly document separate analytical error.
+- Chemistry: measured Na, Cl, total CO2 and albumin determine the reported
+  anion gap and adjusted gap, not separately randomized derived results.
+  Lactate, BHB and independent lab analytes use explicitly documented small
+  illustrative variation, no noise fabricated for unavailable data.
+- Scope and evidence: source-backed qualitative measurement uncertainty,
+  not claims of particular analyzers or clinical validation. No real patient
+  data or treatment. Distinguish biological variation, analytic error and
+  modeled patient state. Do not export hidden truth through patient projection.
+  Preserve capture binding, source time, measurement method, round-trip
+  recovery and immutable results. Test identity algebra, deterministic replay,
+  variation across independent orders, bounded ranges, invalid input and
+  appropriate uncertainty of borderline measurements. Next after that:
+  reduce case-specific branching through a metadata registry and golden
+  compatibility fixtures, or add additional fictional diagnostic modalities.
+
+
+### Measurement uncertainty research leads (02:56 CET)
+
+Primary sources, qualitative only; none are a calibration dataset for the
+game's fictional instruments:
+- [PMID 28980399](https://pubmed.ncbi.nlm.nih.gov/28980399/) compared XN3000
+  and DxH800 automated CBC; within-run/between-day variability exists and
+  depends on analyte. [PMID 12755270](https://pubmed.ncbi.nlm.nih.gov/12755270/)
+  compared six analyzer types, illustrating method differences. Do not copy
+  their coefficient of variation as a uniform distribution or universal limit.
+- [PMID 29339078](https://pubmed.ncbi.nlm.nih.gov/29339078/) compared cartridge
+  blood gas analyzers and recorded differing agreement for some analytes;
+  [PMID 35692983](https://pubmed.ncbi.nlm.nih.gov/35692983/) long-term same-type
+  analyzer monitoring highlights method/lot variability. Model fixed
+  encounter/instrument offset separately from per-acquisition repeat noise.
+- [PMID 20614722](https://pubmed.ncbi.nlm.nih.gov/20614722/) compared 1,820
+  simultaneously drawn venous measured total CO2 and arterial pH/pCO2-derived
+  bicarbonate. Agreement is imperfect, particularly at low values. Treat
+  these as related but distinct report quantities; no forced equality.
+- [PMID 27836621](https://pubmed.ncbi.nlm.nih.gov/27836621/) comparison of
+  whole-blood POC lactate vs plasma methods demonstrated method-dependent
+  imprecision and bias. [PMID 20731618](https://pubmed.ncbi.nlm.nih.gov/20731618/)
+  BHB POC and LC-MS comparison likewise illustrates method specificity.
+  Neither supports universal measured accuracy or patient-level predictions.
+
+Suggested foundation: separate deterministic seed domains for a bounded
+encounter-level instrument offset and order-level repeat variation, keyed
+by protocol version, playthrough/case version, order/capture ID, source time,
+panel/analyte; no global RNG or model-state mutation. Perturb only observed
+independent analytes, compute derived RBC indices, ABG bicarbonate and
+chemistry gap from the released rounded primitive readings. For ABG, pH and
+PaCO2 are independently measured; bicarbonate = 0.03*PaCO2*10^(pH-6.1).
+A separate chemistry total CO2 is a related measurement of the underlying
+shared state, not forcibly equal to the reported ABG calculation. Capture
+method/source hash/immutable body remain separate. Use synthetic fixtures
+with small explicitly illustrative bounds (not manufacturer CVs), test
+repeatability across reload, same/independent orders, invalid/unsupported
+values, all derived identities and uncertainty crossing a teaching marker.
+
+If later integrating across families, use new explicit mixed-practice/2 or
+other newly versioned measurement profile; preserve mixed-practice/1 and
+all earlier cases. Clinical capture validation must use the actual measured
+body for supported findings, not separately report hidden noiseless truth.
+Protocol selection should be pinned to the authoritative case contract,
+never inferred from an arbitrary user-supplied label. Do not change any
+source while current mixed-practice verifier is running.
+
+Concrete acquisition boundary inspected: authority._process_clinical first
+calls clinical.report from shared patient, then clinical_laboratory.capture
+and requires body equality; validate_state later compares expected supports
+from noiseless report as well as reconstructed acquisition. A future noise
+protocol must change this **only for the newly versioned contract**: use
+capture's measured body as the authoritative released result and recompute
+supports from those visible measured results (not latent truth), validating
+both on restore from the same source snapshot. Keep the existing equality
+and support checks for all prior contracts. Bind protocol to authoritative
+private case metadata (e.g. new practice mode/version) and source snapshot,
+not caller-supplied arbitrary seed/label. Recompute immutable acquisition
+body/checksum/method accordingly; old acquisition methods must stay exactly
+unchanged. Existing clinical_ecg capture is independent and should not be
+randomized by a lab adapter. Start with standalone adapter and focused
+synthetic fixtures before deciding on integration.
+At 02:57:29 CET verifier 008 native Gate A completed: 303 tests run, two
+optional skips, no failures. Generated contracts passed. Remaining platform,
+player, build and actual clinical browser checks are still running. The
+supervisor's exact local start log is 02:53:51 CET (PID 1821656); keep it
+running into the next wake, do not start a duplicate. Once finished, record
+and commit mixed-practice candidate only if verified. The current verified
+branch HEAD remains 8778218; all six original main dirty file hashes
+reconfirmed against ebb052c at 02:56 CET, main 851e36e unchanged.
+### Mixed practice verification complete (03:01 CET)
+
+Verifier 008 completed at 03:01:21 CET. Native Gate A: 303 tests run, 2 optional skips, zero failures; generated contracts passed. Platform Python 34, JS 58; player Python 24, JS 42; workspace 69; production build and actual Chromium clinical-browser workflow all passed, including mixed practice, union catalog, submission and reload. The branch retains all earlier focused model contracts; case family is withheld until feedback, but available investigations may hint at the family. No actual medical or clinical validation. Next: standalone deterministic measurement uncertainty, then consider integration under a separate versioned practice contract.

@@ -54,6 +54,7 @@ function Sidebar({ state, section, navigate, select, start }: {
     </nav>
     <div className="work-side-group"><a href="/models/">Open model lab</a></div>
     <div className="work-side-group"><h2>Case library</h2>
+      <button disabled={!enabled} onClick={() => start("new-practice")}><strong>Start mixed-case practice</strong></button>
       <button disabled={!enabled} onClick={() => start("new-clinical")}>Generate new clinical case</button>
       <button disabled={!enabled} onClick={() => start("new-anaemia")}>Generate anaemia assessment</button>
       <button disabled={!enabled} onClick={() => start("new-anaemia-varied")}>Generate varied anaemia assessment</button>
