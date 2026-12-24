@@ -1963,7 +1963,7 @@ class SQLiteAuthority:
             test_id = data.get("test_id")
             if not isinstance(test_id, str) or test_id not in clinical.investigations_for(model):
                 status = ("not_modeled" if isinstance(test_id,str) and clinical.shared_practice_menu(play["_private_case"])
-                          and test_id in clinical.SHARED_PRACTICE_INVESTIGATIONS else "invalid_command")
+                          and test_id in clinical.shared_practice_investigations(play["_private_case"]) else "invalid_command")
                 return Receipt(status, command.target_id, play["revision"]), False
             orders = play["clinical"]["orders"]
             if any(o["test_id"] == test_id and o["status"] in {"ordered", "processing"} for o in orders.values()):

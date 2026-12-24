@@ -39,6 +39,8 @@ class GenerationRoute:
 
 
 _ENTRIES=(
+    GenerationRoute("new-practice-eleven","Start eleven-family shared practice","practice",
+                    "Eleven fictional families including adrenal-axis patterns, shared assessment menu, bounded measurement variation and evidence-aware deferral.",practice_version=clinical.ELEVEN_FAMILY_PRACTICE_VERSION),
     GenerationRoute("new-practice-shared","Start shared-catalog practice","practice",
                     "Ten fictional families with a shared examination and investigation menu. Unmodeled requests are explicitly unavailable, not negative findings; evidence-aware deferral remains available.",practice_version=clinical.SHARED_PRACTICE_VERSION),
     GenerationRoute("new-practice-judgment","Start clinical judgment practice","practice",

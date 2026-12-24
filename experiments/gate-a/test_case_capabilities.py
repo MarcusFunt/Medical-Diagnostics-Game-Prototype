@@ -53,11 +53,13 @@ GOLDEN = {
     "mixed-practice/5":"a248c237a01cf16c5bef4bedcda40ac4618877615bb350358cb0a5935ba85d39",
     "mixed-practice/6":"e1bdeae15687dd49666bb6b6879bcd697f9a62bf1e3294b3664830c420317ba3",
     "mixed-practice/7":"d4c5e52e5256e64643ee4ee9fc5f60c84435aefeab650dccc35f22262447056c",
+    "mixed-practice/8":"089cd167d695e64b8f51a3af55fa348acc0f7a973cf035e1186b4b72b775c635",
 }
 PRACTICE_SEEDS=(11,0,1,4,5)
 EXPANDED_SEEDS=(29,1,5,6,2,0)
 COMPREHENSIVE_SEEDS=(17,5,1,7,4,9,2,3,0)
 TEN_FAMILY_SEEDS=(10,2,13,22,24,1,7,15,6,0)
+ELEVEN_FAMILY_SEEDS=(0,1,15,8,9,7,11,18,2,4,3)
 
 
 def fingerprint(cases):
@@ -78,7 +80,7 @@ class CaseCapabilitiesTest(unittest.TestCase):
     def test_pinned_case_snapshot_and_acquisition_fingerprints(self):
         for version,expected in GOLDEN.items():
             with self.subTest(version=version):
-                seeds=TEN_FAMILY_SEEDS if version in ("mixed-practice/5","mixed-practice/6","mixed-practice/7") else COMPREHENSIVE_SEEDS if version=="mixed-practice/4" else EXPANDED_SEEDS if version=="mixed-practice/3" else PRACTICE_SEEDS
+                seeds=ELEVEN_FAMILY_SEEDS if version=="mixed-practice/8" else TEN_FAMILY_SEEDS if version in ("mixed-practice/5","mixed-practice/6","mixed-practice/7") else COMPREHENSIVE_SEEDS if version=="mixed-practice/4" else EXPANDED_SEEDS if version=="mixed-practice/3" else PRACTICE_SEEDS
                 cases=([clinical.make_practice_case(seed,version) for seed in seeds]
                        if version.startswith('mixed-practice/') else
                        [clinical.make_case(seed,version) for seed in (range(6) if version==patient.CARDIORENAL_MODEL else range(5) if version==patient.ADRENAL_MODEL else (0,1,2))])

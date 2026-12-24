@@ -3,6 +3,8 @@ import type { ClinicalEvidence, ClinicalVitals, Projection } from "./client.mjs"
 import { WorkspaceClient } from "./client.mjs";
 import { measurementHistory, scatterGeometry } from "./measurement-history.mjs";
 import { debriefView } from "./debrief-view.mjs";
+import { timelineEntries, timelineFilter } from "./clinical-timeline.mjs";
+import { filterInvestigations, investigationGroups } from "./investigation-search.mjs";
 
 export function clinicalTime(ms: number) {
   if (ms < 60000) return (ms / 1000).toFixed(1) + " s";
@@ -31,10 +33,10 @@ export function ClinicalOverview({ projection, navigate }: {
       <h3>Current observations</h3><Vitals value={c.current_vitals} />
       <p className="work-muted">Fictional teaching encounter. Findings and results share a versioned case model.</p>
       {c.presentation.practice_version && projection.status === "active" &&
-        <p className="work-muted">{c.presentation.practice_version === "mixed-practice/7"
+        <p className="work-muted">{["mixed-practice/7","mixed-practice/8"].includes(c.presentation.practice_version ?? "")
           ? "Mixed-case practice. The family is withheld until feedback; the assessment menu is shared. Some requests may not be modeled."
           : "Mixed-case practice. The family is withheld until feedback; available tests remain model-specific."}</p>}
-      {["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7"].includes(c.presentation.practice_version ?? "") &&
+      {["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7","mixed-practice/8"].includes(c.presentation.practice_version ?? "") &&
         <p className="work-muted">Laboratory variation is fictional and bounded; repeat results may differ.</p>}
     </section>
     <section className="work-card"><h2>Assess the patient</h2>
@@ -46,6 +48,7 @@ export function ClinicalOverview({ projection, navigate }: {
       </div>
       <p>{c.evidence.length} recorded evidence items · {c.orders.filter(o => ["ordered", "processing"].includes(o.status)).length} pending investigations</p>
     </section>
+    <ClinicalTimeline projection={projection} />
   </>;
 }
 
@@ -72,13 +75,41 @@ export function ClinicalEvidenceCard({ item, client }: { item: ClinicalEvidence;
   </article>;
 }
 
+const timelineNames={order:"Investigation ordered",collection:"Sample collected",chart_review:"Historical chart checked",release:"Report released",interview:"Patient interview",examination:"Examination recorded"};
+function ClinicalTimeline({projection}:{projection:Projection}) {
+  const c=projection.data.clinical!;
+  const [category,setCategory]=React.useState("all"),[limit,setLimit]=React.useState(10);
+  React.useEffect(()=>{setCategory("all");setLimit(10);},[projection.target_id]);
+  const rows=timelineEntries(c,projection.elapsed_ms),filtered=timelineFilter(rows,category);
+  const evidence=new Map(c.evidence.map(e=>[e.id,e]));
+  return <section className="work-card"><h2>Encounter timeline</h2>
+    <p className="work-muted">Recorded activity, most recent first. Collection times are shown only when supported by a released report; pending estimates are not completed samples.</p>
+    <div className="work-form"><label>Timeline category<select value={category} onChange={event=>{setCategory(event.target.value);setLimit(10);}}>
+      <option value="all">All activity</option><option value="interview">Patient interview</option>
+      <option value="examination">Examinations</option><option value="investigation">Investigations</option>
+    </select></label></div>
+    <p className="work-muted" role="status">Showing {Math.min(limit,filtered.length)} of {filtered.length} recorded events.</p>
+    {filtered.length?<ol className="work-timeline" aria-label="Recorded encounter events">{filtered.slice(0,limit).map(row=>{
+      const item=row.evidenceId?evidence.get(row.evidenceId):undefined;
+      return <li key={row.id}><div className="work-timeline-time">{clinicalTime(row.atMs)}</div><div className="work-timeline-body">
+        <small className="work-muted">{row.historical&&row.kind==="release"?"Historical report released":timelineNames[row.kind]}</small>
+        <strong>{row.label}</strong>{row.preview&&<p>{row.preview}</p>}
+        {!!row.status&&<p className="work-muted">Current status: {row.status.replaceAll("_"," ")}{row.expectedAtMs!==undefined?` · Expected ${clinicalTime(row.expectedAtMs)}`:""}</p>}
+        {row.historicalDaysBefore!==undefined&&<p className="work-muted">Prior sample: {row.historicalDaysBefore} days before encounter.</p>}
+        {item&&<details><summary>Review recorded observation</summary><ClinicalEvidenceCard item={item}/></details>}
+      </div></li>;
+    })}</ol>:<p>No recorded events in this view.</p>}
+    {filtered.length>limit&&<button className="work-secondary" onClick={()=>setLimit(n=>n+10)}>Show earlier events</button>}
+  </section>;
+}
+
 export function ClinicalExaminations({ projection, client }: { projection: Projection; client: WorkspaceClient }) {
   const c = projection.data.clinical!, disabled = !client.canAct() || projection.status !== "active";
   const exams = c.evidence.filter(e => e.kind === "examination");
   return <>
     <section className="work-card"><h2>Physical examination</h2>
       <p>Choose an examination to record the findings at the current clinical time.</p>
-      {c.presentation.practice_version === "mixed-practice/7" && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. An unmodeled examination records no findings.</p>}
+      {["mixed-practice/7","mixed-practice/8"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. An unmodeled examination records no findings.</p>}
       <ul className="work-list">{c.exams.map(exam => <li key={exam.id}><strong>{exam.label}</strong>
         <button disabled={disabled} onClick={() => void client.command("clinical_examine", { exam_id: exam.id })}>Examine</button>
       </li>)}</ul>
@@ -141,11 +172,27 @@ function ClinicalMeasurementHistory({ projection }: { projection: Projection }) 
 
 export function ClinicalInvestigations({ projection, client }: { projection: Projection; client: WorkspaceClient }) {
   const c = projection.data.clinical!, disabled = !client.canAct() || projection.status !== "active";
+  const [query,setQuery]=React.useState(""),[category,setCategory]=React.useState("all");
+  React.useEffect(()=>{setQuery("");setCategory("all");},[projection.target_id]);
+  const groups=investigationGroups(c.investigations),activeCategory=groups.some(g=>g.id===category)?category:"all";
+  const filtered=filterInvestigations(c.investigations,query,activeCategory);
+  function jump(id:string){const heading=document.getElementById(id);heading?.scrollIntoView({block:"start"});heading?.focus({preventScroll:true});}
   return <>
     <section className="work-card"><h2>Order investigations</h2>
       <p>Results are collected and released on the clinical clock. Advance time to receive them.</p>
-      {c.presentation.practice_version === "mixed-practice/7" && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. Unmodeled requests return no observation and must not be interpreted as normal results.</p>}
-      <ul className="work-list">{c.investigations.map(test => {
+      {["mixed-practice/7","mixed-practice/8"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. Unmodeled requests return no observation and must not be interpreted as normal results.</p>}
+      <div className="work-investigation-filter work-form">
+        <label>Search investigations<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="e.g. CBC, cortisol, ECG"/></label>
+        <label>Investigation category<select value={activeCategory} onChange={event=>setCategory(event.target.value)}>
+          {groups.map(g=><option key={g.id} value={g.id}>{g.label} ({g.count})</option>)}
+        </select></label>
+        {(query||activeCategory!=="all")&&<button className="work-secondary" onClick={()=>{setQuery("");setCategory("all");}}>Clear investigation filter</button>}
+      </div>
+      <p className="work-muted" role="status">Showing {filtered.length} of {c.investigations.length} investigation choices.</p>
+      <div className="work-actions"><button className="work-secondary" onClick={()=>jump("clinical-orders")}>View orders</button>
+        <button className="work-secondary" onClick={()=>jump("clinical-released")}>View released reports</button></div>
+      {!filtered.length&&<p>No matching investigation choices.</p>}
+      <ul className="work-list">{filtered.map(test => {
         const pending = c.orders.some(o => o.test_id === test.id && ["ordered", "processing"].includes(o.status));
         return <li key={test.id}><strong>{test.label}</strong>
           <button disabled={disabled || pending} onClick={() =>
@@ -157,13 +204,15 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
             onClick={() => void client.command("wait", { duration_ms: duration })}>Advance {label}</button>)}
       </div>
     </section>
-    <section className="work-card"><h2>Investigation orders</h2>
-      {c.orders.length ? <ul className="work-list">{c.orders.map(order =>
-        <li key={order.order_id}><div><strong>{c.investigations.find(t => t.id === order.test_id)?.label || order.test_id}</strong>
-          <small>{order.status} · expected {clinicalTime(order.release_at_ms)}</small></div></li>)}</ul> : <p>No orders.</p>}
+    <section className="work-card"><h2 id="clinical-orders" tabIndex={-1}>Investigation orders</h2>
+      {c.orders.length ? <ul className="work-list">{c.orders.map(order => {
+        const report=c.evidence.find(e=>e.id===order.evidence_id&&e.kind==="investigation");
+        const timing=order.status==="released"&&report?` · released at ${clinicalTime(report.at_ms)}`:["ordered","processing"].includes(order.status)?` · expected ${clinicalTime(order.release_at_ms)}`:"";
+        return <li key={order.order_id}><div><strong>{c.investigations.find(t => t.id === order.test_id)?.label || order.test_id}</strong>
+          <small>{order.status.replaceAll("_"," ")}{timing}</small></div></li>;})}</ul> : <p>No orders.</p>}
     </section>
     <ClinicalMeasurementHistory projection={projection} />
-    <section className="work-card"><h2>Released reports</h2>
+    <section className="work-card"><h2 id="clinical-released" tabIndex={-1}>Released reports</h2>
       {c.evidence.some(e => e.kind === "investigation")
         ? c.evidence.filter(e => e.kind === "investigation").map(e => <ClinicalEvidenceCard key={e.id} item={e} client={client} />)
         : <p>No reports have been released.</p>}

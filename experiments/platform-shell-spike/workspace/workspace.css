@@ -279,3 +279,21 @@ h2 { font-size: 1.2rem; }
   .work-sidebar .work-side-group:not(.work-current-summary) { display:inline-flex; margin-top:.4rem; padding-top:.35rem; border-top:0; margin-right:.75rem; }
   .work-sidebar .work-legacy-link { margin-top:.35rem; padding:.3rem .1rem; }
 }
+
+
+/* Investigation filters and the read-only recorded encounter timeline. */
+.work-investigation-filter {display:flex;flex-wrap:wrap;gap:.8rem;align-items:end;}
+.work-investigation-filter > label {flex:1 1 13rem;min-width:0;}
+.work-investigation-filter > button {flex:0 0 auto;}
+.work-timeline {list-style:none;padding:0;margin:1rem 0;}
+.work-timeline > li {display:grid;grid-template-columns:6.5rem minmax(0,1fr);gap:1rem;padding:.8rem 0;border-bottom:1px solid var(--work-border,#c4d5db);}
+.work-timeline-time {font-weight:700;font-variant-numeric:tabular-nums;}
+.work-timeline-body {min-width:0;overflow-wrap:anywhere;}
+.work-timeline-body > small,.work-timeline-body > strong {display:block;}
+.work-timeline-body > p {margin:.3rem 0;}
+.work-timeline-body details {margin-top:.4rem;}
+#clinical-orders,#clinical-released {scroll-margin-top:1rem;}
+@media (max-width:560px) {
+ .work-timeline > li {grid-template-columns:4rem minmax(0,1fr);gap:.6rem;}
+ .work-investigation-filter > label {flex:1 1 100%;}
+}
