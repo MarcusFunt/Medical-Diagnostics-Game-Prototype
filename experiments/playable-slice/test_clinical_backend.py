@@ -347,6 +347,19 @@ class ClinicalBackendTest(unittest.TestCase):
         restored=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":first["playthrough_id"]})
         self.assertEqual(restored["projection"]["data"]["clinical"],clinical)
 
+    def test_judgment_practice_route_replay_and_deferral_catalog(self):
+        manifest=self.boot["clinical_generation_routes"]
+        self.assertIn("new-practice-judgment",{x["id"] for x in manifest})
+        request={"op":"start","case_id":"new-practice-judgment","command_id":str(uuid.uuid4()),"database_id":self.db_id}
+        first,replay=backend.handle(request),backend.handle(request)
+        self.assertEqual(first["status"],"committed")
+        self.assertEqual(first["playthrough_id"],replay["playthrough_id"])
+        clinical=first["projection"]["data"]["clinical"]
+        self.assertEqual(clinical["presentation"]["practice_version"],"mixed-practice/6")
+        self.assertIn("unresolved_assessment",{x["id"] for x in clinical["diagnosis_catalog"]})
+        self.assertNotEqual(backend.handle({**request,"case_id":"new-practice-ten-family"})["status"],"committed")
+        self.assertEqual(backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":first["playthrough_id"]})["projection"]["data"]["clinical"],clinical)
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

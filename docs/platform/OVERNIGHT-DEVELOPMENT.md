@@ -1321,3 +1321,37 @@ count field could otherwise inject markup), fixed, copied after this full
 verification and all four targeted report tests passed on actual branch.
 The next full suite includes the additional report regression. No external
 model calls, live game DB, real patient data, or publishing.
+
+
+## Clinical judgment practice and comprehensive synthetic audits (06:34 CET)
+
+Added `mixed-practice/6` (`new-practice-judgment`), ten-family mixed
+practice with measured variation and a sole explicit evidence-bound
+conclusion deferral. No credit for deliberately withholding a supported
+finding or skipping the core workup, grounded history and examinations.
+Deferral status is separate from cited support for a specific diagnosis.
+Authority and client enforce exclusive selection; persisted invalid
+combinations are rejected. Prior acquisition/grade fingerprints are
+unchanged. Six focused red/green tests, actual backend replay and browser
+submission/reload passed. Native Gate A 438 (2 optional skips), Python
+platform 34, JS contract 58, player Python 41 + JS 44, workspace 92,
+production build and 522 actual public synthetic projections passed.
+Full Chromium clinical workflow PASS 06:34:07 CET, verifier023.
+
+Population baseline: 20 version/protocol scopes x 100 seeds = 2,000
+fictional versioned encounters, 6,000 state-time snapshots, 39,750 panel
+observations across 195 groups. Constant group-time hints 836 (mostly
+vital signs). See [population audit](POPULATION-AUDIT-20261224.md) for
+groups, SHA and local evidence links. This is not a clinical population.
+Offline distribution HTML rendered in desktop and 390px mobile Chromium;
+responsive chart-row refinement visually inspected, four report tests
+passed after the full verifier. Raw aggregate and plots remain local.
+
+Actual synthetic rubric invariant audit: 157 encounters, 1,782 alternate
+public labels, zero invariant findings, 157 exact feedback restorations.
+Standardized additional history added 290 evidence items with unchanged
+previous test observations; full support 90 -> 110; 13 cases no supported
+modeled conclusion. One of ten judgment sample cases appropriately
+deferred; nine not credited because evidence supported at least one
+modeled conclusion. See [final rubric audit](RUBRIC-AUDIT-JUDGMENT-20261224.md).
+No actual clinical validity inference or production changes.

@@ -31,6 +31,10 @@ export function makeReview(databaseId, projection, draft) {
       (concurrent && (!clinical || !allowed.has(concurrent))) ||
       (concurrent2 && (!clinical || !concurrent || !allowed.has(concurrent2))) || new Set(chosen).size !== chosen.length)
     throw Error("Choose distinct diagnosis labels.");
+  if (chosen.includes("unresolved_assessment") &&
+      (clinical?.presentation?.practice_version!=="mixed-practice/6" ||
+       draft.leading!=="unresolved_assessment" || chosen.length!==1))
+    throw Error("Deferring a diagnosis must be the sole conclusion in clinical judgment practice.");
   if (typeof draft.reasoning !== "string" || draft.reasoning.length > 1200 ||
       !Array.isArray(draft.cited) || draft.cited.length > 64 ||
       !draft.cited.every(id => typeof id === "string") || new Set(draft.cited).size !== draft.cited.length)

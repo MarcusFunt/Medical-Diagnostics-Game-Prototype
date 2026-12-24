@@ -605,6 +605,28 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),tenFamilyUrl);
+  console.log("Browser encounter: Start clinical judgment practice");
+  const priorJudgmentUrl=page.url();
+  await page.getByRole("button",{name:"Start clinical judgment practice",exact:true}).click();
+  await page.waitForURL(url=>url.href!==priorJudgmentUrl);
+  const judgmentUrl=page.url();
+  await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("pneumonia");
+  await page.getByLabel("Concurrent diagnosis").selectOption("iron_deficiency_anemia");
+  await page.getByLabel("Leading diagnosis").selectOption("unresolved_assessment");
+  assert.equal(await page.getByLabel("Concurrent diagnosis").inputValue(),"");
+  assert.equal(await page.getByLabel("Concurrent diagnosis").isDisabled(),true);
+  assert.equal(await page.getByLabel("Alternative diagnosis").isDisabled(),true);
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.getByText(/A deferred conclusion is not yet justified/).first().waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),judgmentUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

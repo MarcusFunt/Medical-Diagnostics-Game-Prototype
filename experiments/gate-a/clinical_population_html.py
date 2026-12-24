@@ -94,6 +94,18 @@ thead th{background:#e8f4f3}td:first-child{max-width:25rem;overflow-wrap:anywher
 .tag{background:#eaf7f4;color:#195b4d;padding:.15rem .4rem;border-radius:.3rem}
 .warning{color:#875222}.metric{border-top:1px solid var(--line);padding:.6rem 0}
 nav a{color:#006a70;margin-right:.8rem}footer{color:#4a626c;padding:1rem 0}
+@media(max-width:600px){
+ .metric table,.metric tbody{display:block;width:100%}
+ .metric thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .metric tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.15rem .4rem;border-bottom:1px solid var(--line);padding:.35rem 0}
+ .metric tbody th,.metric tbody td{border:0;padding:.28rem .3rem;overflow-wrap:anywhere;min-width:0}
+ .metric tbody th[scope="row"],.metric tbody td:nth-of-type(2){grid-column:1/-1}
+ .metric tbody td:nth-of-type(1)::before{content:"n: ";font-weight:650}
+ .metric tbody td:nth-of-type(3)::before{content:"Median: ";font-weight:650}
+ .metric tbody td:nth-of-type(4)::before{content:"IQR: ";font-weight:650}
+ .metric tbody td:nth-of-type(5)::before{content:"Range: ";font-weight:650}
+ .metric .range{width:100%;min-width:0;max-width:100%;height:auto}
+}
 </style><main>"""
     pieces=[header,f"<header><h1>{title}</h1><p>Authored simulation measurements, not clinical validation. No individual patient records.</p>",
         f"<p>Audit fingerprint: <code>{text(report['aggregate_sha256'])}</code></p>",

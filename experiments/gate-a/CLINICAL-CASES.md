@@ -164,3 +164,17 @@ Historical v1/v2 dyspnoea cases now use a corrected selected-evidence
 rubric for new submissions. Previously completed, unmarked legacy
 feedback retains its original rubric and exact replay; do not compare
 non-equivalent historical evidence scores as if they were revised scores.
+
+
+### Clinical judgment practice
+
+Mixed practice /6 uses the same ten latent family-selection domain as /5,
+with a separate case identity and capture version. It adds a sole explicit
+`unresolved_assessment` conclusion. Deferral is rewarded only when the
+cited core tests, offered examinations and at least two grounded history
+topics are complete and **no supported modeled diagnosis exists in all
+released evidence**, including findings the learner chose not to cite.
+It cannot coexist with an alternative or concurrent diagnosis. The feedback
+reports appropriate uncertainty separately from evidence that supports a
+specific diagnosis. Earlier cases and their grades remain unchanged.
+This is a fictional rubric, not a clinical triage or diagnostic rule.

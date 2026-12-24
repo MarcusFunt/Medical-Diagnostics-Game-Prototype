@@ -59,7 +59,11 @@ MEASURED_PRACTICE_VERSION = laboratory.MEASURED_PRACTICE_VERSION
 EXPANDED_PRACTICE_VERSION = laboratory.EXPANDED_PRACTICE_VERSION
 COMPREHENSIVE_PRACTICE_VERSION = laboratory.COMPREHENSIVE_PRACTICE_VERSION
 TEN_FAMILY_PRACTICE_VERSION = laboratory.TEN_FAMILY_PRACTICE_VERSION
-PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION, COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION)
+JUDGMENT_PRACTICE_VERSION = laboratory.JUDGMENT_PRACTICE_VERSION
+DEFER = "unresolved_assessment"
+DEFER_LABEL = "Defer specific diagnosis: evidence insufficient"
+DEFERRAL_RUBRIC = "mixed-judgment-deferral/1"
+PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION, COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION,JUDGMENT_PRACTICE_VERSION)
 PRACTICE_FAMILIES = (patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
                      patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL)
 EXPANDED_PRACTICE_FAMILIES = (*PRACTICE_FAMILIES, patient_state.RENAL_MODEL)
@@ -96,6 +100,8 @@ ACID_BASE_DIAGNOSES = {
 
 
 def diagnosis_catalog_for(model, practice=False):
+    if practice==JUDGMENT_PRACTICE_VERSION:
+        return {**diagnosis_catalog_for(model,TEN_FAMILY_PRACTICE_VERSION),DEFER:DEFER_LABEL}
     if practice == TEN_FAMILY_PRACTICE_VERSION:
         return {**DIAGNOSES,**ACID_BASE_DIAGNOSES,**renal_clinical.DIAGNOSES,**cardiac_clinical.DIAGNOSES,
                 **hepatic_clinical.DIAGNOSES,**cardiorenal_clinical.DIAGNOSES,**water_balance_clinical.DIAGNOSES}
@@ -118,6 +124,7 @@ def diagnosis_catalog_for(model, practice=False):
 
 
 def diagnosis_label(diagnosis):
+    if diagnosis==DEFER:return DEFER_LABEL
     if diagnosis in DIAGNOSES:
         return DIAGNOSES[diagnosis]
     if diagnosis in ACID_BASE_DIAGNOSES:
@@ -426,7 +433,7 @@ def practice_families(version):
         return EXPANDED_PRACTICE_FAMILIES
     if version==COMPREHENSIVE_PRACTICE_VERSION:
         return COMPREHENSIVE_PRACTICE_FAMILIES
-    if version==TEN_FAMILY_PRACTICE_VERSION:
+    if version in (TEN_FAMILY_PRACTICE_VERSION,JUDGMENT_PRACTICE_VERSION):
         return TEN_FAMILY_PRACTICE_FAMILIES
     raise ValueError("invalid practice version")
 
@@ -434,7 +441,8 @@ def practice_families(version):
 def make_practice_case(seed, version=PRACTICE_VERSION):
     if type(seed) is not int or not 0 <= seed <= 2**31 - 1 or version not in PRACTICE_VERSIONS:
         raise ValueError("invalid practice seed")
-    domain = version if version in (EXPANDED_PRACTICE_VERSION,COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION) else PRACTICE_VERSION
+    domain = (TEN_FAMILY_PRACTICE_VERSION if version==JUDGMENT_PRACTICE_VERSION else
+              version if version in (EXPANDED_PRACTICE_VERSION,COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION) else PRACTICE_VERSION)
     families = practice_families(version)
     family = families[int(digest([domain, seed, "family"])[:16], 16) % len(families)]
     focused = make_case(seed, family)
@@ -974,7 +982,9 @@ def projection(play):
 
 def public_case(case):
     if case.get("practice_version") in PRACTICE_VERSIONS:
-        label = ("Ten-family mixed clinical practice (measurement variation)"
+        label = ("Clinical judgment mixed practice (measurement variation)"
+                 if case["practice_version"] == JUDGMENT_PRACTICE_VERSION else
+                 "Ten-family mixed clinical practice (measurement variation)"
                  if case["practice_version"] == TEN_FAMILY_PRACTICE_VERSION else
                  "Comprehensive mixed clinical practice (measurement variation)"
                  if case["practice_version"] == COMPREHENSIVE_PRACTICE_VERSION else
@@ -1032,6 +1042,9 @@ def validate_submission(play, payload):
         not set(cited).issubset({e["id"] for e in play["clinical"]["evidence"]}) or
         not (reasoning is None or isinstance(reasoning, str) and len(reasoning) <= 1200)):
         raise ValueError("invalid clinical submission")
+    if DEFER in differential+concurrent and (leading!=DEFER or differential!=[DEFER] or concurrent
+            or case.get("practice_version")!=JUDGMENT_PRACTICE_VERSION):
+        raise ValueError("deferral must be the sole conclusion in judgment practice")
     return {
         "leading_diagnosis": leading, "differential": list(differential),
         "concurrent_diagnoses": list(concurrent), "reasoning": reasoning,
@@ -1125,7 +1138,55 @@ def metabolic_evidence_feedback(selected, roles):
             "interpretation": "These are requirements of this fictional teaching rubric, not clinical diagnostic rules."}
 
 
-def grade(play, submission):
+def grade(play,submission):
+    if DEFER in [submission["leading_diagnosis"],*submission["differential"],*submission["concurrent_diagnoses"]]:
+        if (play["_private_case"].get("practice_version")!=JUDGMENT_PRACTICE_VERSION
+                or submission["leading_diagnosis"]!=DEFER or submission["differential"]!=[DEFER]
+                or submission["concurrent_diagnoses"]):
+            raise ValueError("invalid deferral submission")
+    result=_grade_reference(play,submission)
+    if submission["leading_diagnosis"]!=DEFER:
+        return result
+    # Evaluate all released evidence as well as cited evidence: deliberately
+    # overlooking a supported conclusion cannot earn uncertainty credit.
+    all_ids=[e["id"] for e in play["clinical"]["evidence"]]
+    all_feedback=_grade_reference(play,{**submission,"cited_evidence_ids":all_ids})
+    available=all_feedback["dimensions"]["evidence_binding"]["supported_diagnoses"]
+    cited=set(submission["cited_evidence_ids"])
+    workup=result["dimensions"]["test_selection"]
+    required=set(workup["required"])
+    cited_core={o["test_id"] for o in play["clinical"]["orders"].values()
+                if o["status"]=="released" and o.get("evidence_id") in cited}
+    offered_exams=set(examinations_for(play["_private_case"]["clinical_model"]).values())
+    cited_exams={e["label"] for e in play["clinical"]["evidence"]
+                 if e["kind"]=="examination" and e["id"] in cited}
+    history_topics={ref for turn in play["dialogue_history"] if turn.get("evidence_id") in cited
+                    for ref in turn.get("fact_refs",[])}
+    complete=(workup["status"]=="core_released" and bool(required) and required<=cited_core
+              and offered_exams<=cited_exams and len(history_topics)>=2)
+    if available:
+        status="incorrect"
+        explanation="Released observations support at least one modeled conclusion. Consider that finding rather than deferring all diagnoses."
+    elif complete:
+        status="appropriate_uncertainty"
+        explanation="The cited core workup, grounded history and examinations are complete and no available released evidence meets a modeled diagnosis pathway. Deferring a more specific conclusion is reasonable within this fictional rubric."
+    else:
+        status="partial" if cited_core else "incorrect"
+        explanation="A deferred conclusion is not yet justified: complete and cite the required available workup, at least two grounded history topics and offered examinations before claiming insufficient evidence."
+    result["rubric_version"]=DEFERRAL_RUBRIC
+    result["dimensions"]["diagnostic_accuracy"]={"status":status,"deferred":True,
+        "explanation":explanation,"available_supported_conclusions":available,
+        "missing_cited_core":sorted(required-cited_core),"missing_cited_examinations":sorted(offered_exams-cited_exams),
+        "grounded_history_topics":len(history_topics)}
+    result["dimensions"]["evidence_binding"]={"status":"not_assessed" if cited else "none_cited",
+        "cited_count":len(cited),"supported_diagnoses":[],"missing_diagnoses":[],
+        "interpretation":"No specific diagnosis was asserted. Deferral is reviewed separately; it is not evidence supporting a diagnosis."}
+    result["dimensions"]["differential_quality"]={"status":"not_assessed","ranked":submission["differential"]}
+    result["reference_explanation"].append(explanation)
+    return result
+
+
+def _grade_reference(play, submission):
     model = play["_private_case"]["clinical_model"]
     rubric = submission.get("rubric_version")
     expected_rubric = {patient_state.MODEL: LEGACY_REVISED_RUBRIC,

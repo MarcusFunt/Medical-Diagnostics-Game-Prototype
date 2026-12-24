@@ -50,6 +50,7 @@ GOLDEN = {
     "mixed-practice/3":"c290accf3e079c6fbdecaf353aad3d31bac14ef4afa5d4a416c0b2c69ab8a8aa",
     "mixed-practice/4":"8257bc928de7904bbf58a26f24305778ccc0ef27b66a4b3b71cb3eceae3a03f2",
     "mixed-practice/5":"a248c237a01cf16c5bef4bedcda40ac4618877615bb350358cb0a5935ba85d39",
+    "mixed-practice/6":"e1bdeae15687dd49666bb6b6879bcd697f9a62bf1e3294b3664830c420317ba3",
 }
 PRACTICE_SEEDS=(11,0,1,4,5)
 EXPANDED_SEEDS=(29,1,5,6,2,0)
@@ -75,7 +76,7 @@ class CaseCapabilitiesTest(unittest.TestCase):
     def test_pinned_case_snapshot_and_acquisition_fingerprints(self):
         for version,expected in GOLDEN.items():
             with self.subTest(version=version):
-                seeds=TEN_FAMILY_SEEDS if version=="mixed-practice/5" else COMPREHENSIVE_SEEDS if version=="mixed-practice/4" else EXPANDED_SEEDS if version=="mixed-practice/3" else PRACTICE_SEEDS
+                seeds=TEN_FAMILY_SEEDS if version in ("mixed-practice/5","mixed-practice/6") else COMPREHENSIVE_SEEDS if version=="mixed-practice/4" else EXPANDED_SEEDS if version=="mixed-practice/3" else PRACTICE_SEEDS
                 cases=([clinical.make_practice_case(seed,version) for seed in seeds]
                        if version.startswith('mixed-practice/') else
                        [clinical.make_case(seed,version) for seed in (range(6) if version==patient.CARDIORENAL_MODEL else (0,1,2))])

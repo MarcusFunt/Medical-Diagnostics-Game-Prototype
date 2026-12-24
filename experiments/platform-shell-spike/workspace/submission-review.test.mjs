@@ -137,3 +137,16 @@ test("clinical review distinguishes historical chart retrieval from sample colle
   p.data.clinical.evidence[0].body.collection_context.days_before_encounter=-1;
   assert.throws(()=>makeReview(db,p,d),/historical/i);
 });
+
+test("judgment deferral is available only as a sole explicit conclusion",()=>{
+  const p={target_id:"synthetic",revision:0,elapsed_ms:0,status:"active",data:{clinical:{
+    presentation:{practice_version:"mixed-practice/6"},diagnosis_catalog:[{id:"unresolved_assessment"},{id:"pneumonia"}],
+    evidence:[],orders:[]}}};
+  const d={leading:"unresolved_assessment",alternative:"",reasoning:"",cited:[]};
+  const review=makeReview(db,p,d);
+  assert.deepEqual(review.payload.differential,["unresolved_assessment"]);
+  assert.throws(()=>makeReview(db,p,{...d,concurrent:"pneumonia"}),/deferring/i);
+  assert.throws(()=>makeReview(db,p,{...d,leading:"pneumonia",alternative:"unresolved_assessment"}),/deferring/i);
+  p.data.clinical.presentation.practice_version="mixed-practice/5";
+  assert.throws(()=>makeReview(db,p,d),/deferring/i);
+});

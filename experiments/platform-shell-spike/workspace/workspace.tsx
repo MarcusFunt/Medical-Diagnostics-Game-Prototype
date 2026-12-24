@@ -516,6 +516,9 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
   const edit = (value: Draft) => { session?.edit(value); };
   const clinical = p.data.clinical;
   const labels = clinical?.diagnosis_catalog || [{ id: "DX-A", label: "DX-A" }, { id: "DX-B", label: "DX-B" }];
+  const deferralId="unresolved_assessment";
+  const deferring=draft.leading===deferralId;
+  const specificLabels=labels.filter(item=>item.id!==deferralId);
   const released = [
     ...(clinical?.evidence.map(item => ({ id: item.id, label: item.label, orderId: item.id })) || []),
     ...(p.data.platform?.orders.filter(order => order.status === "released")
@@ -527,6 +530,9 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
   return <section className="work-card"><h2>Prepare a diagnosis</h2>
     <p className="work-muted">{clinical ? "Choose a leading diagnosis, up to two concurrent conditions and the evidence supporting your reasoning."
       : "The current fixture uses fictional labels only."}</p>
+    {labels.some(item=>item.id===deferralId)&&<p className="work-muted">
+      In judgment practice, you can defer a specific diagnosis; choosing this option clears the alternative and concurrent diagnoses. It is not a guess: cite the completed core investigations, offered examinations and grounded patient-history reports. Deferral is credited only when the available evidence does not support a modeled conclusion.
+    </p>}
     <form className="work-form" onSubmit={event => { event.preventDefault(); startReview(); }}>
       <fieldset disabled={disabled}>
         {(clinical || p.data.platform || p.data.pulse_investigations) && <fieldset className="work-evidence"><legend>{clinical ? "Recorded clinical evidence" : "Released artifact evidence"}</legend>
@@ -540,26 +546,28 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
             edit({ ...draft, cited: draft.cited.filter(value => value !== id) })} />Remove unavailable evidence {id}</label>)}
         </fieldset>}
         <label>Leading diagnosis<select required value={draft.leading}
-          onChange={event => edit({ ...draft, leading: event.target.value })}>
+          onChange={event => edit(event.target.value===deferralId
+            ? {...draft,leading:deferralId,alternative:"",concurrent:"",concurrent2:""}
+            : {...draft,leading:event.target.value})}>
           <option value="">Select a diagnosis</option>{labels.map(item => <option key={item.id} value={item.id}
             disabled={item.id === draft.alternative || item.id === draft.concurrent || item.id === draft.concurrent2}>{item.label}</option>)}
         </select></label>
-        <label>Alternative diagnosis<select value={draft.alternative}
+        <label>Alternative diagnosis<select disabled={deferring} value={draft.alternative}
           onChange={event => edit({ ...draft, alternative: event.target.value })}>
-          <option value="">None</option>{labels.map(item => <option key={item.id} value={item.id}
+          <option value="">None</option>{specificLabels.map(item => <option key={item.id} value={item.id}
             disabled={item.id === draft.leading || item.id === draft.concurrent || item.id === draft.concurrent2}>{item.label}</option>)}
         </select></label>
-        {clinical && <label>Concurrent diagnosis<select value={draft.concurrent || ""}
+        {clinical && <label>Concurrent diagnosis<select disabled={deferring} value={draft.concurrent || ""}
           onChange={event => {
             const value = event.target.value;
             edit(value ? { ...draft, concurrent: value } : { ...draft, concurrent: draft.concurrent2 || "", concurrent2: "" });
           }}>
-          <option value="">None</option>{labels.map(item => <option key={item.id} value={item.id}
+          <option value="">None</option>{specificLabels.map(item => <option key={item.id} value={item.id}
             disabled={item.id === draft.leading || item.id === draft.alternative || item.id === draft.concurrent2}>{item.label}</option>)}
         </select></label>}
-        {clinical && <label>Additional condition<select disabled={!draft.concurrent} value={draft.concurrent2 || ""}
+        {clinical && <label>Additional condition<select disabled={deferring||!draft.concurrent} value={draft.concurrent2 || ""}
           onChange={event => edit({ ...draft, concurrent2: event.target.value })}>
-          <option value="">None</option>{labels.map(item => <option key={item.id} value={item.id}
+          <option value="">None</option>{specificLabels.map(item => <option key={item.id} value={item.id}
             disabled={item.id === draft.leading || item.id === draft.alternative || item.id === draft.concurrent}>{item.label}</option>)}
         </select></label>}
         <div className="work-field"><label htmlFor="draft-reasoning">Reasoning</label>
