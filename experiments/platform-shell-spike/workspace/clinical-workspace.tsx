@@ -5,6 +5,7 @@ import { measurementHistory, scatterGeometry } from "./measurement-history.mjs";
 import { debriefView } from "./debrief-view.mjs";
 import { timelineEntries, timelineFilter } from "./clinical-timeline.mjs";
 import { filterInvestigations, investigationGroups } from "./investigation-search.mjs";
+import { EvidenceCitationToggle } from "./ClinicalCitationControls";
 
 export function clinicalTime(ms: number) {
   if (ms < 60000) return (ms / 1000).toFixed(1) + " s";
@@ -52,7 +53,7 @@ export function ClinicalOverview({ projection, navigate }: {
   </>;
 }
 
-export function ClinicalEvidenceCard({ item, client }: { item: ClinicalEvidence; client?: WorkspaceClient }) {
+export function ClinicalEvidenceCard({ item, client, allowCitation=false }: { item: ClinicalEvidence; client?: WorkspaceClient; allowCitation?:boolean }) {
   return <article className="work-clinical-evidence">
     <h3>{item.label}</h3>
     <p className="work-muted">{item.id} · recorded {clinicalTime(item.at_ms)}
@@ -72,6 +73,7 @@ export function ClinicalEvidenceCard({ item, client }: { item: ClinicalEvidence;
     {item.body.artifact && client && <button className="work-secondary" disabled={!client.canAct()}
       onClick={() => void client.inspectWaveform(item.body.artifact!.artifact_id)}>Inspect ECG waveform</button>}
     {item.body.notes?.map(note => <p className="work-muted" key={note}>{note}</p>)}
+    {allowCitation&&<EvidenceCitationToggle id={item.id} label={item.label}/> }
   </article>;
 }
 
@@ -96,7 +98,7 @@ function ClinicalTimeline({projection}:{projection:Projection}) {
         <strong>{row.label}</strong>{row.preview&&<p>{row.preview}</p>}
         {!!row.status&&<p className="work-muted">Current status: {row.status.replaceAll("_"," ")}{row.expectedAtMs!==undefined?` · Expected ${clinicalTime(row.expectedAtMs)}`:""}</p>}
         {row.historicalDaysBefore!==undefined&&<p className="work-muted">Prior sample: {row.historicalDaysBefore} days before encounter.</p>}
-        {item&&<details><summary>Review recorded observation</summary><ClinicalEvidenceCard item={item}/></details>}
+        {item&&<details><summary>Review recorded observation</summary><ClinicalEvidenceCard item={item} allowCitation/></details>}
       </div></li>;
     })}</ol>:<p>No recorded events in this view.</p>}
     {filtered.length>limit&&<button className="work-secondary" onClick={()=>setLimit(n=>n+10)}>Show earlier events</button>}
@@ -115,7 +117,7 @@ export function ClinicalExaminations({ projection, client }: { projection: Proje
       </li>)}</ul>
     </section>
     <section className="work-card"><h2>Recorded examinations</h2>
-      {exams.length ? exams.map(e => <ClinicalEvidenceCard key={e.id} item={e} />) : <p>No examinations recorded.</p>}
+      {exams.length ? exams.map(e => <ClinicalEvidenceCard key={e.id} item={e} allowCitation/>) : <p>No examinations recorded.</p>}
     </section>
   </>;
 }
@@ -215,7 +217,7 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
     <ClinicalMeasurementHistory projection={projection} />
     <section className="work-card"><h2 id="clinical-released" tabIndex={-1}>Released reports</h2>
       {c.evidence.some(e => e.kind === "investigation")
-        ? c.evidence.filter(e => e.kind === "investigation").map(e => <ClinicalEvidenceCard key={e.id} item={e} client={client} />)
+        ? c.evidence.filter(e => e.kind === "investigation").map(e => <ClinicalEvidenceCard key={e.id} item={e} client={client} allowCitation/>)
         : <p>No reports have been released.</p>}
     </section>
     {!!c.unavailable_modalities?.length && <section className="work-card">

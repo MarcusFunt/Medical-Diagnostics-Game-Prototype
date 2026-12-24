@@ -33,7 +33,7 @@ export interface PulseTraceProjection {
   traces: { id: string; label: string }[]; orders: PulseTraceOrder[];
 }
 export interface PatientUtterance {
-  question: string; answer: string; fact_refs: string[]; subjective_report: boolean; at_ms: number;
+  question: string; answer: string; fact_refs: string[]; subjective_report: boolean; at_ms: number; evidence_id?:string;
 }
 export interface ClinicalVitals {
   temperature_c: number; respiratory_rate: number; spo2_percent: number; heart_rate: number; blood_pressure: string;

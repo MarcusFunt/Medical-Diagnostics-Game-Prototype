@@ -297,3 +297,6 @@ h2 { font-size: 1.2rem; }
  .work-timeline > li {grid-template-columns:4rem minmax(0,1fr);gap:.6rem;}
  .work-investigation-filter > label {flex:1 1 100%;}
 }
+
+.work-evidence-annotation { display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; margin-top:0.75rem; }
+.work-evidence-annotation button[aria-pressed="true"] { background:#e2f2ef; border-color:#006b70; color:#075860; }

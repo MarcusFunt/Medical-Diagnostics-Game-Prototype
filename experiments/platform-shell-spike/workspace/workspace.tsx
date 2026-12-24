@@ -13,7 +13,8 @@ import { SpirometryViewer } from "./spirometry-viewer";
 import { DeveloperSandbox } from "./DeveloperSandbox";
 import { ClinicalOverview, ClinicalExaminations, ClinicalInvestigations, ClinicalFeedback, clinicalTime } from "./clinical-workspace";
 import { ClinicalCitationList } from "./ClinicalCitationList";
-import { MAX_CITATIONS, updateCitations } from "./citation-view.mjs";
+import { MAX_CITATIONS, updateCitations, updateReleasedCitation } from "./citation-view.mjs";
+import { ClinicalCitationContext, EvidenceCitationToggle } from "./ClinicalCitationControls";
 import { LearningProgress } from "./LearningProgress";
 import { CaseLibrary } from "./CaseLibrary";
 import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
@@ -181,6 +182,7 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
           <p className="work-interview-text">{turn.question}</p>
           <p><strong>Patient · subjective report</strong></p>
           <p className="work-interview-text">{turn.answer}</p>
+          {turn.evidence_id&&<EvidenceCitationToggle id={turn.evidence_id} label="Patient report"/>}
         </li>)}</ol> : <p>No patient responses have been recorded.</p>}
     </section>
   </>;
@@ -707,7 +709,20 @@ function App() {
     finally { setReviewBusy(false); }
   }
   const title = sections.find(s => s.id === section)!.label;
-  return <div className="work-shell">
+  const projection=state.projection;
+  const citationControls=projection?.status==="active"&&projection.data.clinical?{
+    cited:view.draft.cited,
+    eligible:new Set(projection.data.clinical.evidence.map(item=>item.id)),
+    disabled:!session||!client.canAct()||reviewBusy||!["ready","saving"].includes(view.status)||projection.data.continuation_status==="restore_blocked",
+    change:(id:string,checked:boolean)=>{
+      const latest=client.getSnapshot(),draft=session?.getSnapshot();
+      if(!session||!draft||!client.canAct()||reviewBusy||latest.databaseId!==state.databaseId||
+        !["ready","saving"].includes(draft.status))return;
+      const next=updateReleasedCitation(draft.draft,latest.projection,play,id,checked);
+      if(next!==draft.draft)session.edit(next);
+    },
+  }:null;
+  return <ClinicalCitationContext.Provider value={citationControls}><div className="work-shell">
     <Sidebar state={state} section={section} navigate={navigate} />
     <main id="main-content" tabIndex={-1} className="work-main">
       <div className="work-topline"><span>{section === "developer" ? "Local developer workspace" : "Local clinical workspace"}</span><span className="work-badge">{section === "library" ? "Fictional practice" : section === "progress" ? "Learning summary" : section === "developer" ? "Isolated engineering" : encounterKind(state)}</span></div>
@@ -754,6 +769,6 @@ function App() {
           error={reviewError} startReview={() => void startReview()} />)}
       <footer className="work-footer"><a href="./workspace-third-party-notices.txt">Third-party notices</a></footer>
     </main>
-  </div>;
+  </div></ClinicalCitationContext.Provider>;
 }
 createRoot(document.getElementById("workspace-root")!).render(<App />);

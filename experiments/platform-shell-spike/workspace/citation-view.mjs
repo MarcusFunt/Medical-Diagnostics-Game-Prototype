@@ -24,3 +24,13 @@ export function updateCitations(cited,id,checked){
   if(checked)return cited.includes(id)||cited.length>=MAX_CITATIONS?cited:[...cited,id];
   return cited.includes(id)?cited.filter(value=>value!==id):cited;
 }
+
+// A card action can select only an exact observation in the current released
+// projection. It is not a new order or evidence source, nor a grade signal.
+export function updateReleasedCitation(draft, projection, targetId, id, checked){
+ if(!projection || projection.status!=="active" || projection.target_id!==targetId ||
+    projection.data?.continuation_status==="restore_blocked" ||
+    !projection.data?.clinical?.evidence.some(item=>item.id===id))return draft;
+ const cited=updateCitations(draft.cited,id,checked);
+ return cited===draft.cited?draft:{...draft,cited};
+}
