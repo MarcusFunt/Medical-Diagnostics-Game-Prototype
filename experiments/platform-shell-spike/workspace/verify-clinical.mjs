@@ -312,6 +312,20 @@ try {
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   assert.equal(page.url(),practiceUrl);
+  await page.getByRole("button", {name:"Start mixed practice with lab variation", exact:true}).click();
+  await page.waitForURL(url => url.href !== practiceUrl);
+  const measuredUrl=page.url();
+  await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  await page.getByRole("heading",{name:"Order investigations"}).locator("..")
+    .getByRole("listitem").filter({hasText:"Full blood count"}).getByRole("button",{name:"Order"}).click();
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  await page.getByText(/fictional-lab-variation\/1:cbc/).waitFor();
+  await page.getByText(/not calibrated analyzer performance/).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  await page.getByText(/fictional-lab-variation\/1:cbc/).waitFor();
+  assert.equal(page.url(),measuredUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

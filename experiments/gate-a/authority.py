@@ -531,9 +531,9 @@ class SQLiteAuthority:
     def _generate_clinical_case(self, state, command):
         try:
             if "practice_version" in command.payload:
-                if command.payload["practice_version"] != clinical.PRACTICE_VERSION or "model_version" in command.payload:
+                if command.payload["practice_version"] not in clinical.PRACTICE_VERSIONS or "model_version" in command.payload:
                     raise ValueError("invalid mixed practice request")
-                case = clinical.make_practice_case(command.payload.get("seed"))
+                case = clinical.make_practice_case(command.payload.get("seed"), command.payload["practice_version"])
             else:
                 case = (clinical.make_case(command.payload.get("seed"), command.payload["model_version"])
                         if "model_version" in command.payload else clinical.make_case(command.payload.get("seed")))
@@ -2004,8 +2004,13 @@ class SQLiteAuthority:
                 manifest = captured["manifest"]
                 play["_clinical_pending"][manifest["artifact_id"]] = (manifest, payload)
             elif patient is not None and clinical_lab.managed(order["test_id"], patient["model_version"]):
-                sample = clinical_lab.capture(patient, order_id, order["test_id"])
-                if sample["body"] != body:
+                protocol = clinical_lab.measurement_protocol(play["_private_case"], order["test_id"])
+                sample = clinical_lab.capture(patient, order_id, order["test_id"], protocol=protocol)
+                if protocol is not None:
+                    body, supports = clinical.report(play["_private_case"]["clinical_model"], time_ms,
+                                                     order["test_id"], patient, measured_body=sample["body"])
+                    order["capture"] = {"body": body, "supports": supports}
+                elif sample["body"] != body:
                     raise ValueError("laboratory measurement mismatch")
                 order["capture"]["acquisition"] = sample["acquisition"]
             order["status"] = "processing"

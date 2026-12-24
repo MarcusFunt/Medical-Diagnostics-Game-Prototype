@@ -4,10 +4,13 @@ from __future__ import annotations
 import math
 from contracts.platform_v1 import canonical_sha256
 import patient_state
+import measurement_uncertainty as noise
 
 CBC_METHOD = "authored-cbc/1"
 CBC_SCHEMA = "clinical-cbc-acquisition/1"
 LAB_SCHEMA = "clinical-lab-acquisition/2"
+VARIED_LAB_SCHEMA = "clinical-lab-acquisition/3"
+MEASURED_PRACTICE_VERSION = "mixed-practice/2"
 METHODS = {"cbc": "authored-cbc/2", "chemistry": "authored-chemistry/1", "abg": "authored-abg/1"}
 URINE_METHOD = "authored-urinalysis/1"
 ACID_BASE_METHODS = {"chemistry": "authored-acid-base-chemistry/1",
@@ -183,7 +186,15 @@ def evidence_roles(body, sex, panel="cbc"):
     return ["low_haemoglobin"] if haemoglobin["value"] < HAEMOGLOBIN_REFERENCE[sex][1] else []
 
 
-def capture(patient, order_id, panel="cbc"):
+def measurement_protocol(case, panel):
+    """Select only from the authority's accepted private case, never user parameters."""
+    if (case.get("practice_version") == MEASURED_PRACTICE_VERSION
+            and panel in noise.PANELS and managed(panel, case["clinical_model"]["version"])):
+        return noise.PROTOCOL
+    return None
+
+
+def capture(patient, order_id, panel="cbc", *, protocol=None):
     """Bind the result to the exact accepted patient snapshot and order."""
     version = patient["model_version"]
     if (patient["schema"] != patient_state.SCHEMA or not isinstance(order_id, str) or not order_id
@@ -192,6 +203,14 @@ def capture(patient, order_id, panel="cbc"):
         raise ValueError("invalid laboratory acquisition")
     body = measure(patient["values"], patient["profile"]["sex"], panel=panel, model_version=version)
     legacy = version == patient_state.MODEL
+    expected_protocol = noise.PROTOCOL if (
+        patient["case_version_id"].endswith(":" + MEASURED_PRACTICE_VERSION)
+        and panel in noise.PANELS and version in noise.MODELS) else None
+    if protocol != expected_protocol:
+        raise ValueError("laboratory measurement protocol mismatch")
+    if protocol is not None:
+        body = noise.measure(body, panel, version, noise.AcquisitionKey(
+            patient["playthrough_id"], patient["case_version_id"], order_id, patient["clinical_time_ms"]))
     identity = {
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
         "method": (CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
@@ -201,6 +220,9 @@ def capture(patient, order_id, panel="cbc"):
         "order_id": order_id, "source_ms": patient["clinical_time_ms"], "source_revision": patient["revision"],
         "patient_snapshot_sha256": patient["sha256"], "body_sha256": canonical_sha256(body),
     }
+    if protocol is not None:
+        identity.update(schema=VARIED_LAB_SCHEMA, method=protocol + ":" + panel,
+                        measurement_protocol=protocol)
     if legacy:
         identity["acquisition_id"] = "cbc-" + canonical_sha256({
             key: identity[key] for key in ("playthrough_id", "case_version_id", "order_id")
@@ -227,7 +249,8 @@ def validate_capture(play, order_id, order):
     model = play["_private_case"]["clinical_model"]
     source = patient_state.snapshot(model, play["playthrough_id"], play["case_version_id"],
                                     order["capture_at_ms"], revision)
-    expected = capture(source, order_id, order["test_id"])
+    expected = capture(source, order_id, order["test_id"],
+                       protocol=measurement_protocol(play["_private_case"], order["test_id"]))
     if (set(captured) != {"body", "acquisition", "supports"}
             or captured["body"] != expected["body"] or acquisition != expected["acquisition"]):
         raise ValueError("invalid laboratory capture binding")

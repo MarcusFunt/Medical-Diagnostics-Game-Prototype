@@ -633,3 +633,29 @@ the same seed, but distinct case identity and capture method. Compute
 supports from immutable measured bodies and revalidate on restore; never
 silently change existing practice/1/legacy measurements or ECG/urinalysis.
 Add actual browser workflow and prove borderline evidence behavior.
+
+### Measured practice verified (03:15 CET)
+
+The separate mixed-practice/2 route is now playable. It keeps exactly the
+same underlying case/profile as mixed-practice/1 for the same seed, but
+uses distinct case identity and explicitly pinned fictional-lab-variation/1
+capture method for eligible quantitative panels. Acquisition is reconstructed
+on restore; captured observations, evidence roles and support binding all
+refer to the released measurements. Prior mode, older focused cases, urine
+and ECG retain their old contracts. In the synthetic seed 54 regression,
+ideal ferritin 29.6 became measured 31.3 in illustrative units; the low
+ferritin role disappeared, and the grader did not claim the hidden marker.
+Tests also reject corrupted capture body and assessment on restore.
+
+Verifier 009 passed at 03:15:32 CET: native Gate A 315 tests (2 optional
+skips), platform Python 34, platform JS 58, player Python 25, player JS 42,
+workspace 70, generated contracts, production build and actual Chromium
+clinical browser workflow all passed, including measured mode CBC release
+and reload. An earlier command used the nonexistent build:workspace script;
+the correct npm run build and comprehensive build passed. No clinical
+validation or actual patient data. Original main 851e36e and six preexisting
+dirty source hashes reconfirmed unchanged at 03:10 CET.
+
+Next: freeze old case capability allowlists and snapshot/acquisition replay
+fingerprints so new investigations cannot leak into prior saved cases.
+Then add a bounded fictional renal filtration/accumulation mechanism.

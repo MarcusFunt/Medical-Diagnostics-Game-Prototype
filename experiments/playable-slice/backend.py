@@ -210,7 +210,7 @@ def handle(request):
             request_id = uuid.UUID(request_id)
         except (ValueError, TypeError, AttributeError):
             return {"status": "invalid_command"}
-        if case_id in ("new-clinical", "new-anaemia", "new-anaemia-varied", "new-metabolic", "new-multisystem", "new-respiratory", "new-acid-base", "new-practice"):
+        if case_id in ("new-clinical", "new-anaemia", "new-anaemia-varied", "new-metabolic", "new-multisystem", "new-respiratory", "new-acid-base", "new-practice", "new-practice-measured"):
             if configuration is not None or condition is not None:
                 return {"status": "invalid_command"}
             seed = request_id.int & 0x7fffffff
@@ -220,11 +220,13 @@ def handle(request):
                        "new-multisystem": patient_state.MULTISYSTEM_MODEL,
                        "new-respiratory": patient_state.RESPIRATORY_MODEL,
                        "new-acid-base": patient_state.ACID_BASE_MODEL}.get(case_id)
+            practice_version = {"new-practice": clinical.PRACTICE_VERSION,
+                "new-practice-measured": clinical.MEASURED_PRACTICE_VERSION}.get(case_id)
             generated = authority.execute(LEARNER, Command(
                 "clinical-generate-" + request_id.hex, "catalog", None,
                 "generate_clinical_case", {"seed": seed, **({"model_version": version}
-                    if version is not None else {}), **({"practice_version": clinical.PRACTICE_VERSION}
-                    if case_id == "new-practice" else {})}))
+                    if version is not None else {}), **({"practice_version": practice_version}
+                    if practice_version is not None else {})}))
             if generated.status == "database_mismatch":
                 return {"status": "database_mismatch"}
             if generated.status not in ("committed", "case_exists"):

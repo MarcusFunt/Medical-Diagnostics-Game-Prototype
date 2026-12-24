@@ -106,6 +106,29 @@ class ClinicalBackendTest(unittest.TestCase):
         self.assertEqual(len(restored["sessions"]),1)
         self.assertEqual(restored["projection"]["data"]["clinical"]["presentation"]["model_version"],"mixed-practice/1")
 
+    def test_measured_practice_start_and_lab_replay(self):
+        request = {"op": "start", "case_id": "new-practice-measured", "command_id": str(uuid.uuid4()),
+                   "database_id": self.db_id}
+        first, replay = backend.handle(request), backend.handle(request)
+        self.assertEqual(first["status"], "committed")
+        self.assertEqual(first["playthrough_id"], replay["playthrough_id"])
+        self.assertEqual(first["projection"]["data"]["clinical"]["presentation"]["model_version"], "mixed-practice/2")
+        play = first["playthrough_id"]
+        def command(kind,payload,revision):
+            return backend.handle({"op":"command","kind":kind,"payload":payload,
+                "playthrough_id":play,"database_id":self.db_id,"expected_revision":revision,
+                "command_id":str(uuid.uuid4())})
+        order = command("order_clinical_investigation", {"test_id":"cbc"}, 0)
+        self.assertEqual(order["receipt"]["status"],"committed")
+        wait = command("wait", {"duration_ms":900000}, 1)
+        self.assertEqual(wait["receipt"]["status"],"committed")
+        restored=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":play})
+        evidence=restored["projection"]["data"]["clinical"]["evidence"]
+        self.assertEqual(evidence[0]["acquisition"]["method"],"fictional-lab-variation/1:cbc")
+        self.assertIn("not calibrated analyzer performance"," ".join(evidence[0]["body"]["notes"]))
+        other=backend.handle({**request,"case_id":"new-practice"})
+        self.assertNotEqual(other["status"],"committed")
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

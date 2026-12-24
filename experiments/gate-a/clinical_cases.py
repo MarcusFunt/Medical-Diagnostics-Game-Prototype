@@ -22,6 +22,7 @@ import respiratory_pathology
 import acid_base_population
 import acid_base_pathology
 import clinical_laboratory as laboratory
+import measurement_uncertainty as measurement_noise
 import clinical_ecg
 
 MODEL_VERSION = patient_state.MULTIMODAL_MODEL
@@ -33,6 +34,8 @@ MULTISYSTEM_RUBRIC = "adult-multisystem-rubric/1"
 RESPIRATORY_RUBRIC = "adult-respiratory-rubric/1"
 ACID_BASE_RUBRIC = "adult-acid-base-rubric/1"
 PRACTICE_VERSION = "mixed-practice/1"
+MEASURED_PRACTICE_VERSION = laboratory.MEASURED_PRACTICE_VERSION
+PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION)
 PRACTICE_FAMILIES = (patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
                      patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL)
 SOURCES = [
@@ -284,14 +287,15 @@ def make_case(seed, version=MODEL_VERSION):
         "dialogue_mode": "clinical_grounded", "clinical_model": model, "published": True,
     }
 
-def make_practice_case(seed):
-    if type(seed) is not int or not 0 <= seed <= 2**31 - 1:
+def make_practice_case(seed, version=PRACTICE_VERSION):
+    if type(seed) is not int or not 0 <= seed <= 2**31 - 1 or version not in PRACTICE_VERSIONS:
         raise ValueError("invalid practice seed")
     family = PRACTICE_FAMILIES[int(digest([PRACTICE_VERSION, seed, "family"])[:16], 16) % len(PRACTICE_FAMILIES)]
     focused = make_case(seed, family)
-    case_id = "practice-" + digest([PRACTICE_VERSION, seed, "case"])[:16]
-    return {**focused, "case_id": case_id, "case_version_id": case_id + ":" + PRACTICE_VERSION,
-            "practice_version": PRACTICE_VERSION}
+    # Preserve the family/latent profile between the two practice protocols.
+    case_id = "practice-" + digest([version, seed, "case"])[:16]
+    return {**focused, "case_id": case_id, "case_version_id": case_id + ":" + version,
+            "practice_version": version}
 
 
 def diagnoses(model):
@@ -574,9 +578,12 @@ def investigations_for(model):
             and not (model["version"] in (patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL) and key == "ferritin")}
 
 
-def report(model, time_ms, test_id, patient=None):
+def report(model, time_ms, test_id, patient=None, *, measured_body=None):
     if test_id not in investigations_for(model):
         raise ValueError("unknown investigation")
+    if measured_body is not None and (not laboratory.managed(test_id, model["version"])
+            or test_id not in measurement_noise.PANELS or model["version"] not in measurement_noise.MODELS):
+        raise ValueError("unsupported measured report")
     values = patient_state.values_for(model, time_ms, patient)
     s = patient_state.legacy_values(values)
     iron = values["state.iron_stores"]["value"] == "reduced"
@@ -585,8 +592,9 @@ def report(model, time_ms, test_id, patient=None):
         return {"name": name, "value": value, "unit": unit, "reference": reference}
     if laboratory.managed(test_id, model["version"]):
         sex = patient["profile"]["sex"] if patient is not None else model["sex"]
-        body = laboratory.measure(values, sex, annotate=patient is not None, panel=test_id,
-                                  model_version=model["version"])
+        # Only the authority may pass a freshly verified immutable measured body.
+        body = measured_body if measured_body is not None else laboratory.measure(
+            values, sex, annotate=patient is not None, panel=test_id, model_version=model["version"])
     elif test_id == "ferritin":
         body = {"measurements": [measurement("Ferritin", s["ferritin"], "µg/L", "15–150")],
                 "notes": ["Ferritin can rise with inflammation."]}
@@ -678,15 +686,16 @@ def public_evidence(item):
 def projection(play):
     case = play["_private_case"]
     model = case["clinical_model"]
-    practice = case.get("practice_version") == PRACTICE_VERSION
+    practice_version = case.get("practice_version")
+    practice = practice_version in PRACTICE_VERSIONS
     clinical = play["clinical"]
     orders = [{k: order[k] for k in ("order_id", "test_id", "status", "ordered_at_ms", "release_at_ms", "evidence_id")
                if k in order} for order in clinical["orders"].values()]
     presenting = presentation(model)
     if practice:
-        presenting["practice_version"] = PRACTICE_VERSION
+        presenting["practice_version"] = practice_version
         if play["status"] != "encounter_complete":
-            presenting["model_version"] = PRACTICE_VERSION
+            presenting["model_version"] = practice_version
     result = {
         "presentation": presenting, "current_vitals": vitals(state_at(model, play["elapsed_ms"], play.get("shared_patient"))),
         "exams": [{"id": k, "label": v} for k, v in EXAMS.items()],
@@ -702,8 +711,10 @@ def projection(play):
     return result
 
 def public_case(case):
-    if case.get("practice_version") == PRACTICE_VERSION:
-        return {"id": case["case_id"], "label": "Mixed clinical practice",
+    if case.get("practice_version") in PRACTICE_VERSIONS:
+        label = ("Mixed clinical practice (measurement variation)"
+                 if case["practice_version"] == MEASURED_PRACTICE_VERSION else "Mixed clinical practice")
+        return {"id": case["case_id"], "label": label,
                 "complaint": presentation(case["clinical_model"])["chief_complaint"]}
     label = "Adult acute assessment"
     if case["clinical_model"]["version"] in patient_state.COMPOSED_MODELS:
@@ -725,7 +736,7 @@ def public_case(case):
 
 def validate_submission(play, payload):
     case = play["_private_case"]
-    catalog = diagnosis_catalog_for(case["clinical_model"], case.get("practice_version") == PRACTICE_VERSION)
+    catalog = diagnosis_catalog_for(case["clinical_model"], case.get("practice_version") in PRACTICE_VERSIONS)
     leading = payload.get("leading_diagnosis")
     differential = payload.get("differential")
     concurrent = payload.get("concurrent_diagnoses", [])
@@ -1475,7 +1486,8 @@ def grade_acid_base(play, submission):
 
 def validate_state(play, connection=None):
     model = play["_private_case"]["clinical_model"]
-    expected_case = (make_practice_case(model["seed"]) if play["_private_case"].get("practice_version") == PRACTICE_VERSION
+    practice_version = play["_private_case"].get("practice_version")
+    expected_case = (make_practice_case(model["seed"], practice_version) if practice_version in PRACTICE_VERSIONS
                      else make_case(model["seed"], model["version"]))
     if expected_case != play["_private_case"]:
         raise ValueError("case version mismatch")
@@ -1536,7 +1548,9 @@ def validate_state(play, connection=None):
         elif ("shared_patient" in play and laboratory.managed(order["test_id"], model["version"])
                 and "capture" in order):
             acquisition = laboratory.validate_capture(play, order_id, order)
-            _, expected_supports = report(model, order["capture_at_ms"], order["test_id"])
+            measured = (order["capture"]["body"] if laboratory.measurement_protocol(
+                play["_private_case"], order["test_id"]) is not None else None)
+            _, expected_supports = report(model, order["capture_at_ms"], order["test_id"], measured_body=measured)
             if order["capture"]["supports"] != expected_supports:
                 raise ValueError("invalid laboratory assessment binding")
             captured = order["capture"]["acquisition"]
