@@ -121,6 +121,11 @@ try {
   await page.getByRole("button", {name:"Confirm submission"}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   await page.getByText("Community-acquired pneumonia and Iron deficiency anaemia").waitFor();
+  await page.getByText(/^Cited observations \(\d+\)$/).click();
+  const citedCbc = page.locator(".work-debrief-observation").filter({hasText:"Full blood count"});
+  await citedCbc.locator("summary").click();
+  await citedCbc.getByRole("rowheader", {name:"Haemoglobin"}).waitFor();
+  await page.getByText(/^Uncited observations \(\d+\)$/).waitFor();
   await page.getByRole("button", {name:"Skip review"}).click();
   await page.getByRole("heading", {name:"Review the case"}).waitFor({state:"hidden"});
   await page.reload();

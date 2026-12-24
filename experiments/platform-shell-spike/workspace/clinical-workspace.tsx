@@ -2,6 +2,7 @@ import React from "react";
 import type { ClinicalEvidence, ClinicalVitals, Projection } from "./client.mjs";
 import { WorkspaceClient } from "./client.mjs";
 import { measurementHistory, scatterGeometry } from "./measurement-history.mjs";
+import { debriefView } from "./debrief-view.mjs";
 
 export function clinicalTime(ms: number) {
   if (ms < 60000) return (ms / 1000).toFixed(1) + " s";
@@ -175,24 +176,45 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
 export function ClinicalFeedback({ projection, client }: { projection: Projection; client: WorkspaceClient }) {
   const c = projection.data.clinical!, d = projection.data.debrief;
   if (!d) return <p>Feedback is unavailable.</p>;
+  const view = debriefView(projection);
   const label = (id: string) => c.diagnosis_catalog.find(item => item.id === id)?.label || id;
   const human = (s: string) => s.replaceAll("_", " ");
+  const evidenceGroup = (cited: boolean) => view?.rows.filter(row => row.cited === cited) || [];
   return <>
     <section className="work-card"><h2>Case feedback</h2>
+      {view?.submitted && <><h3>Your submission</h3>
+        <dl className="work-review-details"><dt>Leading diagnosis</dt><dd>{view.submitted.leading}</dd>
+          {!!view.submitted.concurrent.length && <><dt>Concurrent diagnoses</dt><dd>{view.submitted.concurrent.join(", ")}</dd></>}
+          {!!view.submitted.differential.length && <><dt>Ranked differential</dt><dd>{view.submitted.differential.join(", ")}</dd></>}
+          {view.submitted.reasoning && <><dt>Written reasoning</dt><dd>{view.submitted.reasoning}</dd></>}</dl>
+      </>}
       <h3>Reference diagnoses</h3><p>{d.reference_diagnoses.map(label).join(" and ")}</p>
       {d.reference_explanation.map(text => <p key={text}>{text}</p>)}
       <h3>Feedback dimensions</h3>
-      <dl className="work-review-details">{Object.entries(d.dimensions).map(([key, value]) =>
-        <React.Fragment key={key}><dt>{human(key)}</dt><dd>{human(value.status)}</dd></React.Fragment>)}</dl>
+      <dl className="work-review-details">{view?.summary.map(item =>
+        <React.Fragment key={item.key}><dt>{item.label}</dt><dd>{item.display}</dd></React.Fragment>)}</dl>
       {Object.entries(d.dimensions).map(([key, value]) => <details key={key}>
         <summary>{human(key)} details</summary>
-        <dl className="work-review-details">{Object.entries(value).filter(([k]) => k !== "status").map(([k, v]) =>
+        {key === "evidence_binding" && view && (view.citedFindings.length > 0 || view.missingFindings.length > 0) ? <>
+          {!!view.citedFindings.length && <><h4>Requirements met by citations</h4><ul>{view.citedFindings.map(s => <li key={s}>{s}</li>)}</ul></>}
+          {!!view.missingFindings.length && <><h4>Requirements still missing</h4><ul>{view.missingFindings.map(s => <li key={s}>{s}</li>)}</ul></>}
+          {view.interpretation && <p className="work-muted">{view.interpretation}</p>}
+        </> : key === "test_selection" && view?.missingTests.length ? <>
+          <h4>Core investigations unreleased at submission</h4><ul>{view.missingTests.map(test => <li key={test.id}>{test.label}</li>)}</ul>
+        </> : <dl className="work-review-details">{Object.entries(value).filter(([k]) => k !== "status").map(([k, v]) =>
           <React.Fragment key={k}><dt>{human(k)}</dt><dd>{Array.isArray(v)
-            ? v.map(x => typeof x === "string" ? label(x) : String(x)).join(", ") || "None" : String(v)}</dd></React.Fragment>)}</dl>
+            ? v.map(x => typeof x === "string" ? label(x) : String(x)).join(", ") || "None" : String(v)}</dd></React.Fragment>)}</dl>}
       </details>)}
-      <h3>Evidence considered</h3>
-      {d.key_evidence.length ? <ul>{d.key_evidence.map(e => <li key={e.item_id}>
-        {e.observation} · {e.item_id} · {e.cited ? "cited" : "not cited"}</li>)}</ul> : <p>No evidence was recorded.</p>}
+      {!!view?.next.length && <><h3>For your next case</h3><ul>{view.next.map(s => <li key={s}>{s}</li>)}</ul></>}
+      <h3>Review the recorded evidence</h3>
+      <p className="work-muted">Open an observation to review the values and collection context available at submission.</p>
+      {view?.rows.length ? [true, false].map(cited => <details className="work-debrief-group" key={String(cited)}>
+        <summary>{cited ? "Cited observations" : "Uncited observations"} ({evidenceGroup(cited).length})</summary>
+        {evidenceGroup(cited).map(row => <details className="work-debrief-observation" key={row.id}>
+          <summary>{row.label} · {row.id.slice(-8)}</summary>
+          {row.evidence ? <ClinicalEvidenceCard item={row.evidence} client={client} /> : <p>Observation details are unavailable in this saved encounter.</p>}
+        </details>)}
+      </details>) : <p>No evidence was recorded.</p>}
       <h3>Limitations</h3>{Object.values(d.uncertainty).map(text => <p key={text}>{text}</p>)}
       <h3>Reference sources</h3><ul>{d.sources.filter(s => s.url.startsWith("https://")).map(s =>
         <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ul>
