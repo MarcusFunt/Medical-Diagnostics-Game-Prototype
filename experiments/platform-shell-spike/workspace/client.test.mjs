@@ -295,3 +295,59 @@ test("expanded practice has a distinct recoverable launch route", async () => {
   assert.equal(await client.start("new-practice-expanded"),true);
   assert.equal(server.requests[0].body.case_id,"new-practice-expanded");
 });
+
+test("committed action with malformed or absent refreshed clinical projection retains exact pending request",async()=>{
+  for (const corruption of ["malformed","missing","stale","blocked","wrong-target"]) {
+    const server=fixture(),store=storage();
+    let mode="";
+    const fetcher=async(path,options)=>{
+      const response=await server.fetcher(path,options);
+      const state=await response.json();
+      if(path==="/api/action"&&state.receipt?.status==="committed")
+        return {ok:true,json:async()=>({...state,receipt:{...state.receipt,revision:state.projection.revision, target_id:mode==="wrong-target"?"other":state.projection.target_id}})};
+      if(path.startsWith("/api/bootstrap")&&mode&&state.projection){
+        const p=state.projection;
+        if(mode==="malformed") p.data.clinical={evidence:null};
+        if(mode==="missing") state.projection=null;
+        if(mode==="stale") p.revision--;
+        if(mode==="blocked") state.projection={...p,status:"restore_blocked",data:{continuation_status:"restore_blocked"}};
+      }
+      return {ok:true,json:async()=>state};
+    };
+    const client=new WorkspaceClient({fetcher,storage:store,uuid:()=>crypto.randomUUID()});
+    await client.initialize();
+    assert.equal(await client.start("Fixture-A"),true);
+    mode=corruption;
+    assert.equal(await client.command("wait",{duration_ms:1000}),false,corruption);
+    const pending=store.getItem(PENDING_KEY);
+    assert.ok(pending,corruption);
+    assert.equal(client.getSnapshot().pending,true,corruption);
+    assert.equal(await client.command("wait",{duration_ms:5000}),false);
+    if(corruption==="blocked") assert.equal(client.getSnapshot().issue,"restore_blocked");
+    mode="";
+    assert.equal(await client.retry(),true,corruption);
+    assert.deepEqual(server.requests[1],server.requests[2]);
+    assert.equal(client.getSnapshot().projection.revision,1);
+    assert.equal(store.getItem(PENDING_KEY),null);
+  }
+});
+
+test("committed start without confirmed encounter stays replayable",async()=>{
+  const server=fixture(),store=storage();
+  let missing=true;
+  const fetcher=async(path,options)=>{
+    const response=await server.fetcher(path,options),data=await response.json();
+    if(path.startsWith("/api/bootstrap")&&missing) data.projection=null;
+    return {ok:true,json:async()=>data};
+  };
+  const client=new WorkspaceClient({fetcher,storage:store,uuid:()=>uuid});
+  await client.initialize();
+  assert.equal(await client.start("Fixture-A"),false);
+  assert.ok(store.getItem(PENDING_KEY));
+  assert.equal(client.getSnapshot().pending,true);
+  missing=false;
+  assert.equal(await client.retry(),true);
+  assert.deepEqual(server.requests[0],server.requests[1]);
+  assert.equal(client.getSnapshot().projection.target_id,"play-1");
+  assert.equal(store.getItem(PENDING_KEY),null);
+});

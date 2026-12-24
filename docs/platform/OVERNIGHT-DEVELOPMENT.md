@@ -927,3 +927,50 @@ submission and reload. All previous focused and practice fingerprints
 remain exact. The new expanded practice is a separately versioned feature,
 not a migration. Next: clinical projection guard and durable committed
 request reconciliation before further new physiological mechanisms.
+
+### Clinical public projection and request recovery candidate (04:00 CET)
+
+Reproduced two real architectural gaps in test-first client fixtures: a
+confirmed action followed by malformed clinical readback returned success
+and cleared the operation journal; a confirmed start whose selected
+encounter was absent also returned success. The new presentation guard
+validates public clinical structure, analyte/body shapes, source/release
+times, IDs/evidence links, feedback, historical collection context and
+known clinical case identity before accepting the bootstrap. This is a
+client/recovery guard, not a replacement for server authority/security
+or clinical validation. No diagnosis is inferred by the validator.
+Confirmed requests remain pending until a valid matching, sufficiently
+recent encounter is read back. Malformed, absent, stale, wrong-receipt-
+target and restore-blocked responses preserve the exact request identity;
+a later retry is idempotent. Explicit definitive noncommitted missing
+encounter and old blocked-navigation behavior are preserved.
+
+26 focused client/projection tests and all 86 workspace JS tests pass;
+production build passed. Added standalone npm run test:clinical-projections
+(adapt GAME_TEST_PYTHON on the isolated environment) using a Python
+synthetic fixture generator and Node validator; 276 real public projections
+from 46 disposable encounters across all ten focused versions and all
+three practice protocols passed, covering initial, ordered, captured,
+released, completed and restored stages. No real patient or live DB data.
+Actual Chromium now deliberately intercepts a refreshed bootstrap after a
+committed expanded-practice wait, corrupts the clinical evidence body,
+requires the retry button to appear, then verifies the retry advances time
+only once. Full browser candidate in .local/overnight-verify-013-browser;
+latest verified HEAD 15d9042 until it passes. Backend code unchanged from
+native 343-test verifier 012. Next: cardiac pump/filling mechanism
+foundation, source leads recorded in expanded-practice research.
+
+### Clinical projection and recovery hardening verified (04:06 CET)
+
+First browser fault injection checked the Retry button too early (it is
+shown during the sending state), so it failed before proving the corrupted
+readback was received. Corrected the test to wait for the actual uncertain
+response and use an explicit bootstrap URL match; no production code
+change in this retry. Full Chromium passed 04:06:55 CET. The injected
+malformed clinical bootstrap after a committed wait kept the pending
+journal, displayed the uncertainty, and retry advanced exactly once
+from 0 to 5 minutes. All 86 workspace JS tests, production build and 276
+actual synthetic public projection checks passed; native 343 tests
+(2 skipped) from verifier 012 remain the most recent backend result.
+The original main and six dirty source hashes reconfirmed unchanged at
+04:00 CET. Next: cardiac systolic versus filling impairment foundation.

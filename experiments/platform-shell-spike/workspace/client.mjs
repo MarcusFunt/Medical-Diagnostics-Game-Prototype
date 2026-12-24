@@ -3,6 +3,7 @@ import { resolveSessionSelection } from "../../playable-slice/ui-model.mjs";
 import { decodeWaveform } from "./waveform.mjs";
 import { decodeVolume } from "./volume.mjs";
 import { decodeCine } from "./cine.mjs";
+import { assertWorkspaceProjection } from "./clinical-projection.mjs";
 
 const databaseIdPattern = /^[0-9a-f]{32}$/;
 const interviewKey = (databaseId, play) => "medical-game.interview-draft.v1:" + databaseId + ":" + play;
@@ -67,6 +68,7 @@ export class WorkspaceClient {
     if (state.status !== "ok" || !databaseIdPattern.test(state.database_id || "") ||
         typeof state.csrf !== "string" || !Array.isArray(state.sessions) ||
         !Array.isArray(state.catalog?.data?.playable_case_ids)) throw Error("The local workspace is unavailable.");
+    assertWorkspaceProjection(state);
     return state;
   }
   acceptBootstrap(state, play) {
@@ -196,6 +198,23 @@ export class WorkspaceClient {
       this.request = null;
       this.update({ pending: false, issue: "different_database", message: "The local database changed. Check the encounter before discarding the request." });
       return false;
+    }
+    // A receipt alone is not enough to clear the recovery journal if the
+    // authoritative refreshed encounter is missing, blocked or older.
+    if (status === "committed") {
+      const confirmed=state.projection;
+      if (confirmed?.target_id === play && (confirmed.status === "restore_blocked" ||
+          confirmed.data?.continuation_status === "restore_blocked")) {
+        this.update({issue:"restore_blocked",pending:true,projection:confirmed,
+          message:"Restoration is blocked. This request may already have committed. Check the encounter and backup before discarding it."});
+        return false;
+      }
+      const receiptRevision=starting ? result.projection?.revision : result.receipt?.revision;
+      if (!confirmed || confirmed.target_id!==play || !["active","encounter_complete"].includes(confirmed.status) ||
+          (!starting && result.receipt?.target_id !== undefined && result.receipt.target_id !== play) ||
+          (receiptRevision!=null && (!Number.isSafeInteger(receiptRevision) || receiptRevision<0 ||
+                                     confirmed.revision<receiptRevision)))
+        throw Error("The committed encounter could not be reconciled.");
     }
     this.storage.removeItem(PENDING_KEY);
     this.request = null;

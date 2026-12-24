@@ -377,6 +377,31 @@ try {
   await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
   await page.getByRole("button",{name:/^Play .*Expanded mixed clinical practice/}).waitFor();
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  // Simulate a committed clock action followed by a malformed authoritative
+  // readback. The UI must retain the original journal and recover exactly once.
+  const bootPattern=/\/api\/bootstrap\?/;
+  let invalidated=false;
+  const invalidate=async route=>{
+    const response=await route.fetch(), data=await response.json();
+    if(!invalidated && data.projection?.data?.clinical){
+      data.projection.data.clinical.evidence=null;
+      invalidated=true;
+    }
+    await route.fulfill({response,json:data});
+  };
+  const timeLabel=page.locator(".work-clock strong");
+  assert.equal(await timeLabel.innerText(),"0.0 s");
+  await page.route(bootPattern,invalidate);
+  await page.getByRole("button",{name:"Advance 5 min",exact:true}).click();
+  await page.getByText("Response uncertain. Retry the same request before making another change.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Retry same request",exact:true}).waitFor();
+  assert.ok(invalidated);
+  assert.equal(await timeLabel.innerText(),"0.0 s");
+  await page.unroute(bootPattern,invalidate);
+  await page.getByRole("button",{name:"Retry same request",exact:true}).click();
+  await page.locator(".work-clock strong").filter({hasText:/^5 min$/}).waitFor();
+  await page.getByRole("button",{name:"Retry same request",exact:true}).waitFor({state:"hidden"});
+
   await page.getByRole("heading",{name:"Order investigations"}).locator("..")
     .getByRole("listitem").filter({hasText:"Full blood count"}).getByRole("button",{name:"Order"}).click();
   await page.getByRole("button",{name:"Advance 1 h"}).click();
