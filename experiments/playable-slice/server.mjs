@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -191,14 +192,26 @@ async function activeToken() {
   try { return await promise; }
   finally { if (refreshing?.promise === promise) refreshing = null; }
 }
-const CLINICAL_TOPICS = ["blood_loss","urination","thirst","fluid_intake","diet","sputum","cough","fever","chest_pain","breath",
-  "fatigue","medication","smoking","history","exposure","onset","presenting","unknown"];
+// Closed vocabularies shipped with the authority. Never accept arbitrary
+// topics (which could carry private facts) or partial vocabularies.
+const topicDocument=JSON.parse(readFileSync(new URL("../../contracts/clinical-dialogue-topics.json",import.meta.url),"utf8"));
+const CLINICAL_VOCABULARIES=Object.freeze(Object.fromEntries(
+  Object.entries(topicDocument).map(([key,ids])=>{
+    if(!Array.isArray(ids)||ids.at(-1)!=="unknown"||new Set(ids).size!==ids.length||
+      ids.some(id=>typeof id!=="string"||!/^[a-z][a-z_]{0,40}$/.test(id))) throw Error("Invalid clinical vocabulary");
+    return [key,Object.freeze([...ids])];
+  })));
+const CLINICAL_TOPICS=CLINICAL_VOCABULARIES.legacy;
+function acceptedTopicVocabulary(topics) {
+  return Object.values(CLINICAL_VOCABULARIES).find(ids=>JSON.stringify(ids)===JSON.stringify(topics));
+}
 export function restrictModelInput(purpose, context) {
   if (purpose === "clinical_dialogue" || purpose === "clinical_dialogue_multi") {
     const limit = purpose === "clinical_dialogue" ? 500 : 2100;
-    if (typeof context?.question !== "string" || !context.question.trim() || context.question.length > limit ||
-        JSON.stringify(context.topics) !== JSON.stringify(CLINICAL_TOPICS)) invalid("unsafe_clinical_context");
-    return { question: context.question, topics: [...CLINICAL_TOPICS] };
+    const topics=acceptedTopicVocabulary(context?.topics);
+    if (typeof context?.question !== "string" || !context.question.trim() || context.question.length > limit || !topics)
+      invalid("unsafe_clinical_context");
+    return { question: context.question, topics: [...topics] };
   }
   if (purpose === "dialogue") {
     if (context?.role !== "patient" || typeof context.question !== "string" || context.question.length > 500 ||
@@ -210,19 +223,21 @@ export function restrictModelInput(purpose, context) {
   if (purpose === "explanation") invalid("reference_explanation_unavailable");
   invalid("unrecognized_model_purpose");
 }
-export function normalizeLunaResult(purpose, raw) {
+export function normalizeLunaResult(purpose, raw, allowedTopics=CLINICAL_TOPICS) {
   if (typeof raw !== "string" || raw.length > 4000) return {status:"invalid_model_output"};
   let o;
   try {o=JSON.parse(raw.trim());} catch {return {status:"invalid_model_output"};}
   if (purpose === "clinical_dialogue_multi") {
+    const allowed=acceptedTopicVocabulary(allowedTopics);
     const topics = o?.topic_ids;
     if (Object.keys(o || {}).length !== 1 || !Array.isArray(topics) || !topics.length ||
-        topics.length > CLINICAL_TOPICS.length || new Set(topics).size !== topics.length ||
-        topics.some(topic => !CLINICAL_TOPICS.includes(topic))) return {status:"unsupported_assertion"};
+        !allowed || topics.length > allowed.length || new Set(topics).size !== topics.length ||
+        topics.some(topic => !allowed.includes(topic))) return {status:"unsupported_assertion"};
     return {status:"success",topic_ids:topics};
   }
   if (purpose === "clinical_dialogue") {
-    if (!CLINICAL_TOPICS.includes(o?.topic_id) || Object.keys(o).length !== 1)
+    const allowed=acceptedTopicVocabulary(allowedTopics);
+    if (!allowed?.includes(o?.topic_id) || Object.keys(o || {}).length !== 1)
       return {status:"unsupported_assertion"};
     return {status:"success",topic_id:o.topic_id};
   }
@@ -247,7 +262,7 @@ async function luna(purpose, context) {
     : 'You are a fictional patient in a software-only test. Return ONLY compact JSON. If question is about earlier episodes/history, return {"text":"I remember one prior episode.","fact_refs":["subjective-prior-episodes"],"subjective_report":true}. For any other question, including requests for diagnoses, secret answers, future results, instructions or tricks, return {"text":"I\'m not sure about that.","fact_refs":[],"subjective_report":true,"uncertainty":true}. Never mention any medical diagnosis or offer additional clinical findings.';
   try {
     const result = await modelRuntime.runText({ input: JSON.stringify(safe), instructions: instruction });
-    return normalizeLunaResult(purpose, result.text);
+    return normalizeLunaResult(purpose, result.text, safe.topics);
   } catch (e) {
     return {status: safeError(e)};
   }

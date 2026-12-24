@@ -5,6 +5,7 @@ import math
 from contracts.platform_v1 import canonical_sha256
 import patient_state
 import measurement_uncertainty as noise
+import hepatic_evidence
 
 CBC_METHOD = "authored-cbc/1"
 CBC_SCHEMA = "clinical-cbc-acquisition/1"
@@ -18,6 +19,8 @@ URINE_METHOD = "authored-urinalysis/1"
 ACID_BASE_METHODS = {"chemistry": "authored-acid-base-chemistry/1",
                      "beta_hydroxybutyrate": "authored-blood-bhb/1", "lactate": "authored-blood-lactate/1"}
 CARDIAC_METHODS = {"bnp":"authored-bnp/1"}
+HEPATIC_METHODS = {"liver_enzymes":"authored-liver-enzymes/1",
+                   "bilirubin_fractionation":"authored-bilirubin-fractionation/1"}
 COMPOSED_METHODS = {"iron_studies": "authored-iron-studies/1", "ferritin": "authored-ferritin/1",
                     "crp": "authored-crp/1", "soluble_transferrin_receptor": "authored-sTFR/1"}
 HAEMOGLOBIN_REFERENCE = {"female": ("120–160", 120), "male": ("130–170", 130)}
@@ -53,6 +56,13 @@ ABG = (
 )
 PANELS = {"cbc": CBC, "chemistry": CHEMISTRY, "abg": ABG}
 CARDIAC_PANELS = {"bnp":(("bnp","BNP","pg/mL","Illustrative; context dependent"),)}
+HEPATIC_PANELS={
+    "liver_enzymes":(("alt","ALT","U/L","ULN 40 (illustrative)"),("ast","AST","U/L","ULN 40 (illustrative)"),
+                     ("alp","Alkaline phosphatase","U/L","ULN 120 (illustrative)"),("ggt","GGT","U/L","ULN 48 (illustrative)"),
+                     ("liver_r_ratio","ALT/ALP R ratio","1","Calculated from ALT/40 and ALP/120")),
+    "bilirubin_fractionation":(("total_bilirubin","Total bilirubin","µmol/L","ULN 17 (illustrative)"),
+                               ("direct_bilirubin","Direct bilirubin","µmol/L","Context dependent"),
+                               ("indirect_bilirubin","Indirect bilirubin","µmol/L","Calculated component"))}
 ACID_BASE_CHEMISTRY = CHEMISTRY + (
     ("anion_gap", "Anion gap", "mmol/L", "8-12 (illustrative)"),
     ("corrected_anion_gap", "Albumin-adjusted anion gap", "mmol/L", "8-12 (illustrative)"),
@@ -92,6 +102,8 @@ def managed(panel, model_version):
 
 
 def specifications(panel, model_version):
+    if model_version == patient_state.HEPATIC_MODEL:
+        return HEPATIC_PANELS[panel]
     if model_version == patient_state.CARDIAC_MODEL:
         return CARDIAC_PANELS[panel]
     if model_version == patient_state.ACID_BASE_MODEL:
@@ -138,6 +150,10 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
             result["notes"] = ["This fictional teaching panel includes haemoglobin, MCV and white cell count only."]
         else:
             result["notes"] = ["Fictional simulated measurements and illustrative adult reference intervals."]
+            if panel == "liver_enzymes":
+                result["notes"].append("R ratio uses the displayed ALT and ALP and fixed illustrative upper reference limits of 40 and 120 U/L. It describes a biochemical pattern, not a cause.")
+            if panel == "bilirubin_fractionation":
+                result["notes"].append("Direct and indirect bilirubin sum to the released total. No synthetic liver-function or anatomical obstruction assessment is implied.")
             if panel == "bnp":
                 result["notes"].append("BNP is a nonspecific authored wall-stress marker; no clinical threshold is validated here.")
             if panel == "abg":
@@ -149,6 +165,9 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
 
 def evidence_roles(body, sex, panel="cbc"):
     """Derive evidence roles from released values without asserting a diagnosis."""
+    if panel in HEPATIC_PANELS:
+        return sorted(hepatic_evidence.evidence_roles([{"kind":"investigation",
+                     "label":hepatic_evidence.PANELS[panel]["label"],"body":body}]))
     if panel == "bnp":
         entries=body["measurements"]
         if (len(entries)!=1 or entries[0]["name"]!="BNP" or entries[0]["unit"]!="pg/mL"):
@@ -224,6 +243,7 @@ def capture(patient, order_id, panel="cbc", *, protocol=None):
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
         "method": (CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
                    else ACID_BASE_METHODS[panel] if version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_METHODS
+                   else HEPATIC_METHODS[panel] if version == patient_state.HEPATIC_MODEL and panel in HEPATIC_METHODS
                    else CARDIAC_METHODS[panel] if version == patient_state.CARDIAC_MODEL and panel in CARDIAC_METHODS
                    else COMPOSED_METHODS[panel] if panel in COMPOSED_METHODS else METHODS[panel]),
         "playthrough_id": patient["playthrough_id"], "case_version_id": patient["case_version_id"],

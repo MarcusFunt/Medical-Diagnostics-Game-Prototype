@@ -1115,3 +1115,31 @@ high ALT alone not proving cellular contribution, and cited-versus-hidden
 truth. Full nonnative Gate A 373, 26 optional skips, PASS. Case is not
 yet playable in this checkpoint; the scratch integration and scoped
 gateway tests passed and are ready for promotion.
+
+### Playable hepatobiliary assessment v12 and scoped dialogue verified (05:03 CET)
+
+New focused case route exposes timed liver-enzyme and bilirubin-fraction
+panels, general/abdominal examination, and targeted subjective symptoms.
+Both managed acquisitions bind to the exact shared patient snapshot and
+released findings; evidence does not establish a definitive etiology.
+Version-specific public topic vocabulary preserves the original exact
+legacy list and introduces six hepatobiliary topics only in v12.
+Python authority and Node model gateway share a checked static contract;
+only question and exact allowed topic list leave the authority for model
+classification. Invented, malformed and cross-version topic sets are
+rejected, with no private case facts supplied. Local compound interview
+and mock classification return separate authored itch, dark urine and
+pale stool answers. Unsupported endocrine, synthetic liver function,
+other lab and imaging observations are explicitly unavailable.
+
+Native Gate A 377 tests (2 optional skips), Python platform 34, JS contract
+58, player Python 32 + JS 43, workspace 91, production build and 312
+actual public projections (52 cases), Chromium PASS at 05:02:38 CET.
+Additional test-only loopback mock Ollama bridge added after the full
+verification: real gateway→Python authority→local mock retrieval of three
+hepatic topics passes, and the same output on an older case is rejected
+without changing revision. Targeted Node suite 2/2 passed at 05:03:07.
+No real model API or personal credentials used, no clinical validation.
+New v12 and all older golden snapshot/acquisition/metadata fingerprints
+pass. Next: promote cardiorenal cross-system coupling, already tested in
+disposable source copy; all live project files remain isolated.

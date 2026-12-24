@@ -406,9 +406,41 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),cardiacUrl);
+  console.log("Browser encounter: Generate hepatobiliary assessment");
+  await page.getByRole("button",{name:"Generate hepatobiliary assessment",exact:true}).click();
+  await page.waitForURL(url=>url.href!==cardiacUrl);
+  const hepaticUrl=page.url();
+  await page.getByText("Fatigue and feeling generally unwell",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Interview",exact:true}).click();
+  await page.getByLabel("Question for the patient").fill("Have you had itching and dark urine and pale stools?");
+  await page.getByRole("button",{name:"Ask patient"}).click();
+  await page.getByText(/My skin has been itching more than usual|I haven't noticed new itching/).waitFor();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  const hepaticCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
+  assert.equal(await hepaticCard.getByRole("listitem").filter({hasText:"Full blood count"}).count(),0);
+  for (const label of ["Liver enzymes","Bilirubin fractionation"]) {
+    await hepaticCard.getByRole("listitem").filter({hasText:label}).getByRole("button",{name:"Order"}).click();
+  }
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  for(const label of ["ALT","Alkaline phosphatase","ALT/ALP R ratio","Total bilirubin","Direct bilirubin","Indirect bilirubin"])
+    await page.getByRole("rowheader",{name:label,exact:true}).waitFor();
+  await page.getByText(/authored-liver-enzymes\/1/).waitFor();
+  await page.getByText(/authored-bilirubin-fractionation\/1/).waitFor();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("liver_injury_unspecified");
+  for(const label of ["Liver enzymes","Bilirubin fractionation"])
+    await page.getByRole("checkbox",{name:new RegExp("Cite "+label)}).check();
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),hepaticUrl);
   console.log("Browser encounter: Start expanded mixed-case practice");
   await page.getByRole("button",{name:"Start expanded mixed-case practice",exact:true}).click();
-  await page.waitForURL(url=>url.href!==cardiacUrl);
+  await page.waitForURL(url=>url.href!==hepaticUrl);
   const expandedUrl=page.url();
   await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
   await page.getByRole("button",{name:/^Play .*Expanded mixed clinical practice/}).waitFor();

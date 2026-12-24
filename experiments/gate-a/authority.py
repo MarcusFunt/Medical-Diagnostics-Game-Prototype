@@ -261,7 +261,8 @@ class SQLiteAuthority:
                     except ValueError:
                         connection.rollback()
                         return Receipt("invalid_command", command.target_id, play["revision"])
-                    contexts = [{"question": part, "topics": clinical.topic_ids()} for part in parts]
+                    model_version=play["_private_case"]["clinical_model"]["version"]
+                    contexts = [{"question": part, "topics": clinical.topic_ids(model_version)} for part in parts]
                 else:
                     purpose = "dialogue"
                     facts = list(state["cases"][play["case_id"]].get("dialogue_facts", []))
@@ -277,14 +278,14 @@ class SQLiteAuthority:
                         elif getattr(self.luna, "supports_compound", False):
                             # The current gateway can classify the complete question in one call.
                             results = [self.luna.complete("clinical_dialogue_multi", {
-                                "question": "; ".join(parts), "topics": clinical.topic_ids()})]
+                                "question": "; ".join(parts), "topics": clinical.topic_ids(model_version)})]
                         elif hasattr(self.luna, "complete_many"):
                             # Older running gateways accept single-topic requests. Results may
                             # arrive out of order, so only their validated topic set is used.
                             results = self.luna.complete_many("clinical_dialogue", contexts)
                         else:
                             results = [self.luna.complete("clinical_dialogue", c) for c in contexts]
-                        response = clinical.model_topics(question, results, unknown)
+                        response = clinical.model_topics(question, results, unknown, model_version)
                     else:
                         response = self.luna.complete(purpose, context)
                 except Exception:
@@ -1939,7 +1940,7 @@ class SQLiteAuthority:
                     cause = response.get("status", "error") if isinstance(response, Mapping) else "error"
                     return Receipt("dialogue_blocked", command.target_id, play["revision"], {"cause": cause}), False
                 try:
-                    topics = clinical.ordered_topics(question, response.get("topic_ids"))
+                    topics = clinical.ordered_topics(question, response.get("topic_ids"),model["version"])
                 except ValueError:
                     return Receipt("dialogue_blocked", command.target_id, play["revision"],
                                    {"cause": "invalid_model_output"}), False

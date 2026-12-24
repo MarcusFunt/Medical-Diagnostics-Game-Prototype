@@ -23,6 +23,8 @@ import renal_population
 import renal_pathology
 import cardiac_population
 import cardiac_pathology
+import hepatic_population
+import hepatic_pathology
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
@@ -36,6 +38,7 @@ RESPIRATORY_MODEL = "adult-respiratory-v8"
 ACID_BASE_MODEL = "adult-acid-base-v9"
 RENAL_MODEL = "adult-renal-v10"
 CARDIAC_MODEL = "adult-cardiac-v11"
+HEPATIC_MODEL = "adult-hepatic-v12"
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -95,6 +98,9 @@ CASE_CAPABILITIES = MappingProxyType({
     CARDIAC_MODEL: CaseCapabilities(("bnp","echo_measurements","chest_xray"),
                                     frozenset(("bnp",)),("general","respiratory","cardiovascular"),
                                     True,False,True,frozenset(("echo_measurements","chest_xray"))),
+    HEPATIC_MODEL: CaseCapabilities(("liver_enzymes","bilirubin_fractionation"),
+                                    frozenset(("liver_enzymes","bilirubin_fractionation")),("general","abdomen"),
+                                    True,False,True),
 })
 SIGNAL_MODELS = frozenset(version for version, capability in CASE_CAPABILITIES.items() if capability.waveform_ecg)
 SUPPORTED_MODELS = frozenset(CASE_CAPABILITIES)
@@ -138,11 +144,15 @@ UNITS = {
     "state.ejection_fraction":"%", "state.cardiac_output":"L/min", "state.bnp":"pg/mL",
     "state.basal_crackles":None, "state.peripheral_oedema":None, "state.radiographic_congestion":None,
     "state.filling_clue":None,
+    "state.alt":"U/L", "state.ast":"U/L", "state.alp":"U/L", "state.ggt":"U/L", "state.liver_r_ratio":"1",
+    "state.total_bilirubin":"umol/L", "state.direct_bilirubin":"umol/L", "state.indirect_bilirubin":"umol/L",
+    "state.scleral_icterus":None, "state.ruq_tenderness":None,
 }
 CATEGORIES = {
     "state.dry_mucosa": {"present","absent"},
     "state.basal_crackles":{"present","absent"}, "state.peripheral_oedema":{"present","absent"},
     "state.radiographic_congestion":{"present","absent"}, "state.filling_clue":{"present","absent"},
+    "state.scleral_icterus":{"present","absent"}, "state.ruq_tenderness":{"present","absent"},
     "state.granular_casts": {"not_seen","few","several"},
     "state.tubular_cells": {"not_seen","few","several"},
     "state.iron_stores": {"reduced", "adequate"},
@@ -174,6 +184,15 @@ def _check_model(model, time_ms):
     if model["version"] in ACUTE_MODELS and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
+    if model["version"] == HEPATIC_MODEL:
+        expected=hepatic_population.profile(model["seed"])
+        selection=expected["pathologies"]
+        if (model["infection"] or model["iron_deficiency"]
+                or any(not multisystem_population.pinned_equal(model.get(k),expected[k])
+                       for k in ("phenotype","pathologies","age","sex","variation"))
+                or any(type(model.get(k)) is not bool or model[k]!=(k in selection)
+                       for k in (hepatic_pathology.CELLULAR,hepatic_pathology.EXCRETION))):
+            raise ValueError("invalid pinned hepatobiliary phenotype")
     if model["version"] == CARDIAC_MODEL:
         expected=cardiac_population.profile(model["seed"])
         selection=expected["pathologies"]
@@ -360,9 +379,20 @@ def _cardiac_values(model,time_ms):
             for k,v in observed.items()}
 
 
+def _hepatic_values(model,time_ms):
+    observed=hepatic_population.trajectory(model,time_ms)
+    q=model["phenotype"]
+    observed.update(scleral_icterus="present" if q["scleral_icterus_exam"] else "absent",
+                    ruq_tenderness="present" if q["ruq_tenderness_exam"] else "absent")
+    return {"state."+k:{"value":v,"unit":UNITS["state."+k],"owner":OWNER,"status":"known"}
+            for k,v in observed.items()}
+
+
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    if model["version"] == HEPATIC_MODEL:
+        return _hepatic_values(model,time_ms)
     if model["version"] == CARDIAC_MODEL:
         return _cardiac_values(model,time_ms)
     if model["version"] == RENAL_MODEL:
@@ -467,6 +497,19 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
+    if model["version"] == HEPATIC_MODEL:
+        baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,
+                  "volume_depletion":False,"hyperglycemia":False}
+        reports=knowledge_for(baseline)
+        unknown=reports["unknown"]["text"]
+        authored=hepatic_population.symptom_report(model)
+        result={topic:{**fact,"text":authored.get(topic,unknown),
+                       "certainty":"approximate" if topic in authored else "unknown"}
+                for topic,fact in reports.items()}
+        for topic,text in authored.items():
+            if topic not in result:
+                result[topic]={"text":text,"source":"patient_report","kind":"experience","certainty":"approximate"}
+        return result
     if model["version"] == CARDIAC_MODEL:
         baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,
                   "volume_depletion":False,"hyperglycemia":False}
@@ -623,6 +666,8 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         body["conditions"]["anemia_of_inflammation"] = model["anemia_of_inflammation"]
     if model["version"] == RESPIRATORY_MODEL:
         body["conditions"]["asthma"] = model["asthma"]
+    if model["version"] == HEPATIC_MODEL:
+        body["conditions"].update({k:model[k] for k in (hepatic_pathology.CELLULAR,hepatic_pathology.EXCRETION)})
     if model["version"] == CARDIAC_MODEL:
         body["conditions"].update({k:model[k] for k in (cardiac_pathology.SYSTOLIC,cardiac_pathology.FILLING)})
     if model["version"] == RENAL_MODEL:

@@ -20,6 +20,7 @@ class GenerationRouteTests(unittest.TestCase):
             "new-acid-base":{"seed":123,"model_version":"adult-acid-base-v9"},
             "new-renal":{"seed":123,"model_version":"adult-renal-v10"},
             "new-cardiac":{"seed":123,"model_version":"adult-cardiac-v11"},
+            "new-hepatic":{"seed":123,"model_version":"adult-hepatic-v12"},
             "new-practice":{"seed":123,"practice_version":"mixed-practice/1"},
             "new-practice-measured":{"seed":123,"practice_version":"mixed-practice/2"},
             "new-practice-expanded":{"seed":123,"practice_version":"mixed-practice/3"},

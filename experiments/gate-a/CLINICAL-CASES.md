@@ -112,3 +112,15 @@ variation with preserved acquisition provenance; the case family is not
 announced by name until feedback. A new protocol version is required to
 add more families without reinterpreting earlier saved encounters.
 See [overnight verification log](../../docs/platform/OVERNIGHT-DEVELOPMENT.md).
+
+### Hepatobiliary assessment
+
+The focused v12 route includes a managed liver-enzyme panel and
+bilirubin-fraction panel, a general examination and abdominal
+examination. The authored cellular-injury and impaired-excretion
+components can coexist. Enzyme patterns overlap; the calculated ALT/ALP
+R ratio describes compatible biochemical patterns, not a diagnosis of a
+particular cause. A separately versioned public interview vocabulary
+supports nausea, itching, dark urine, pale stool, jaundice and abdominal
+discomfort without exposing latent truth to the model. Unmodeled
+diagnostic workup and synthetic liver-function testing remain unavailable.

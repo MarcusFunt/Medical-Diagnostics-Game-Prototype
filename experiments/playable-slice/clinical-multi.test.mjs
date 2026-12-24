@@ -21,3 +21,20 @@ test("compound results cannot add text, diagnoses, duplicates or unknown identif
     '{"topic_ids":"fever"}', 'not json'])
     assert.notEqual(normalizeLunaResult("clinical_dialogue_multi", raw).status, "success");
 });
+
+test("hepatobiliary vocabulary is exactly scoped and cannot expose arbitrary private facts",()=>{
+  const hepatic=[...topics.slice(0,-1),"nausea","itch","dark_urine","pale_stool","jaundice","abdominal_discomfort","unknown"];
+  const ctx={question:"Have you had itching and dark urine?",topics:hepatic,private_fact:"not sent"};
+  assert.deepEqual(restrictModelInput("clinical_dialogue_multi",ctx),{question:ctx.question,topics:hepatic});
+  for(const bad of [[...hepatic,"hidden_diagnosis"],hepatic.filter(x=>x!=="itch"),[...hepatic].reverse()])
+    assert.throws(()=>restrictModelInput("clinical_dialogue_multi",{question:ctx.question,topics:bad}));
+  const raw='{"topic_ids":["itch","dark_urine"]}';
+  assert.equal(normalizeLunaResult("clinical_dialogue_multi",raw).status,"unsupported_assertion");
+  assert.deepEqual(normalizeLunaResult("clinical_dialogue_multi",raw,hepatic),
+                   {status:"success",topic_ids:["itch","dark_urine"]});
+  assert.equal(normalizeLunaResult("clinical_dialogue_multi",'{"topic_ids":["hidden_diagnosis"]}',hepatic).status,
+               "unsupported_assertion");
+  assert.equal(normalizeLunaResult("clinical_dialogue",'{"topic_id":"itch"}',hepatic).status,"success");
+  assert.equal(normalizeLunaResult("clinical_dialogue",'{"topic_id":"itch"}',["itch","unknown"]).status,
+               "unsupported_assertion");
+});
