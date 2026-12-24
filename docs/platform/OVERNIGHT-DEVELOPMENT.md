@@ -733,3 +733,29 @@ playable case with explicit CBC/chemistry and written sediment/prior-record
 reports; do not inherit unmodeled ABG/ECG/urine chemistry or other normal
 results just because they exist globally. Do not change old practice
 selection or prior case contracts.
+
+### Pinned renal population (03:24 CET)
+
+Added deterministic adult-renal-v10 profiles with independent severity,
+sex/age, baseline filtration, distinct urea clearance, urine reserve,
+pre-presentation exposure (4-40 h), background CBC/chemistry and subjective
+history, sediment and examination variation. Blood-cell indices are derived
+from shared RBC/Hb/MCV and one illustrative plasma-concentration shift;
+kinetics use fixed distribution volume (no fluid intervention). The prior
+creatinine result is an explicit historical record with age in days, or
+unavailable, never a new normal reading. No unmodeled clinical history is
+authored. The urine-output proxy is private and not a timed clinical
+measurement; the population contains no ABG or urine ketone state.
+
+Test-first missing-module failure observed. Four focused population tests
+passed, 1,200 profiles with all 39 ages in each pathway group and overlapping
+marker/subjective distributions. 30,000 state-time points at 15 min intervals
+over six hours; all finite, monotonically nondecreasing modeled creatinine
+and urea. For hypoperfusion, tubular and combined, respectively: 400
+profiles each, arrival creatinine 71.7-191.4, 68.1-229.3, 81.0-328.0;
+prior record available 296,288,308; patient reports low urine 190,155,249;
+several granular casts 75,157,173. This is authored synthetic variation,
+not patient-cohort statistics or marker calibration. Non-native Gate A
+332 tests run, 26 optional skips, zero failures (104.7 s). Next integrate
+a strictly scoped playable renal case, with visible evidence-based
+uncertainty, prior-record provenance and immutable written report restore.
