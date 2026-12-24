@@ -250,3 +250,16 @@ slots, persisted draft, review, feedback and reload. No real patient or live
 SIWC testing. The original main and normal database were not changed.
 
 Next: implement the respiratory gas exchange foundation described above.
+## 02:08 CET respiratory mechanism checkpoint
+
+[RESPIRATORY-COMPOSITION.md](RESPIRATORY-COMPOSITION.md) documents the new
+mechanism-only module, reference equations, source limits and 12,000 synthetic
+sensitivity profiles. Six focused tests (red before module, green afterward)
+cover separate oxygen mismatch and ventilatory reserve, overlapping drives,
+boundary grid, ABG algebra/rounding, saturation reference points, invalid
+inputs and effort versus effective ventilation. Full non-native Gate A ran
+270 tests with 26 optional/native skips, no failures. Existing playable v7
+remains unchanged; this foundation is not selectable in the game yet.
+Next: build pinned respiratory profiles with independently varied symptoms,
+exam/radiograph findings and bounded course; integrate as an explicit new
+case family only after focused tests and end-to-end verification.
