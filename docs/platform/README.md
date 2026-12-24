@@ -43,3 +43,7 @@ remains the production entry point. The shell spike is an isolated preview.
 - [Manual preview review and remaining release gates](MANUAL-PREVIEW-REVIEW.md)
 
 The capability matrix is generated from code: run `python experiments/gate-a/clinical_capability_matrix.py --check` from the repository root. Historical overnight counts remain historical; the Christmas log records subsequent exact verification.
+
+## Evening development, 24 December 2026
+
+- [Source-backed paired laboratory coverage audit](PAIRED-LAB-AUDIT.md)

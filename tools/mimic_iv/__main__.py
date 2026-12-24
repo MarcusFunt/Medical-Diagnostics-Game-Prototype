@@ -4,9 +4,11 @@ import csv
 import json
 import sqlite3
 import sys
+from pathlib import Path
 
 from .importer import build_database, cohort_summary, fetch_demo, report_database
 from .arterial import arterial_panel_audit
+from .paired import paired_panel_audit
 
 
 def main(argv=None):
@@ -31,6 +33,13 @@ def main(argv=None):
     arterial.add_argument("--prefix", action="append", required=True, metavar="VERSION:CODE",
                           help="Repeat an ICD prefix, e.g. 9:486 or 10:J18")
     arterial.add_argument("--hours", type=int, default=24, help="Window after hospital admission, 1–168 h")
+    paired = commands.add_parser("paired-audit", help="Aggregate strict paired CBC or chemistry coverage")
+    paired.add_argument("--database", required=True)
+    paired.add_argument("--panel", choices=("cbc", "chemistry"), required=True)
+    paired.add_argument("--prefix", action="append", default=[], metavar="VERSION:CODE",
+                        help="Optional repeated ICD prefixes; default all linked admissions")
+    paired.add_argument("--hours", type=int, default=24, help="Window after hospital admission, 1-168 h")
+    paired.add_argument("--output", type=Path, help="New aggregate JSON path; never overwrites")
     args = parser.parse_args(argv)
     def progress(message):
         print(message, file=sys.stderr, flush=True)
@@ -52,8 +61,16 @@ def main(argv=None):
                 if not separator or version not in ("9", "10"):
                     raise ValueError("Invalid ICD prefix; use VERSION:CODE")
                 prefixes.append((int(version), code))
-            result = arterial_panel_audit(args.database, prefixes, hours=args.hours)
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+            if args.command == "arterial-audit":
+                result = arterial_panel_audit(args.database, prefixes, hours=args.hours)
+            else:
+                result = paired_panel_audit(args.database, args.panel, prefixes, hours=args.hours)
+                if args.output is not None:
+                    with args.output.open("x", encoding="utf-8") as file:
+                        json.dump(result, file, indent=2, ensure_ascii=False, allow_nan=False)
+                        file.write("\n")
+                    result = {"output": str(args.output), "status": "written"}
+        print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
         return 0
     except (OSError, ValueError, EOFError, csv.Error, sqlite3.Error) as exc:
         print(f"Import error: {exc}", file=sys.stderr)

@@ -135,3 +135,7 @@ wrong subject/units, invalid dates/numerics, duplicates, nonarterial and
 ambiguous specimens, missing oxygen context, small-cell suppression,
 concurrent DB modification isolation, CLI and import provenance. No real
 patient data is required or included.
+
+## Same-specimen CBC and chemistry coverage
+
+The read-only paired-audit command selects one earliest unambiguous linked panel per distinct subject and reports aggregate-only coverage, exact original units, optional missingness, quartiles and paired correlations. It checks specimen uniqueness even for linked duplicate observations outside the admission window. Numerical summaries are suppressed below ten subjects. See [the paired coverage audit](../../docs/platform/PAIRED-LAB-AUDIT.md) for reproduction and explicitly limited public-demo results. Source data and numerical reference reports stay local; no automatic game calibration.
