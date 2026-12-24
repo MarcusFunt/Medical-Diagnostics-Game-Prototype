@@ -55,3 +55,5 @@ The capability matrix is generated from code: run `python experiments/gate-a/cli
 - [Patient-subject and exposure integrity](INTERVIEW-SUBJECT-SCOPE.md)
 - [Large case-library navigation and exact identity](LIBRARY-SCALE.md)
 - [Targeted seven-family overlap practice](OVERLAP-PRACTICE.md)
+- [Shared-menu request availability and blind learning limits](AVAILABILITY-AUDIT.md)
+- [Shared fictional state-field inventory and mechanism priorities](SHARED-FIELD-AUDIT.md)
