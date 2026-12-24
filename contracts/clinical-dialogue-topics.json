@@ -94,5 +94,33 @@
     "skin_change",
     "salt_craving",
     "unknown"
+  ],
+  "adult-thyroid-v16": [
+    "blood_loss",
+    "urination",
+    "thirst",
+    "fluid_intake",
+    "diet",
+    "sputum",
+    "cough",
+    "fever",
+    "chest_pain",
+    "breath",
+    "fatigue",
+    "medication",
+    "smoking",
+    "history",
+    "exposure",
+    "onset",
+    "presenting",
+    "temperature_preference",
+    "weight_change",
+    "bowel_change",
+    "palpitations",
+    "concentration",
+    "tremor",
+    "sleep_change",
+    "intercurrent_illness",
+    "unknown"
   ]
 }

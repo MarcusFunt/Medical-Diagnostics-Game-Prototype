@@ -20,7 +20,8 @@
     "test:developer-lab-browser": "node workspace/verify-developer-laboratory.mjs",
     "test:timeline-search-browser": "node workspace/verify-timeline-search.mjs",
     "test:clinical-cancellation-browser": "node workspace/verify-clinical-cancellation.mjs",
-    "test:evidence-annotations-browser": "node workspace/verify-evidence-annotations.mjs"
+    "test:evidence-annotations-browser": "node workspace/verify-evidence-annotations.mjs",
+    "test:thyroid-browser": "node workspace/verify-thyroid.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

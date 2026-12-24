@@ -21,7 +21,8 @@ const definitions={
  urinalysis:["renal","urinalysis urine dipstick"],prior_creatinine:["renal","historical chart prior creatinine kidney"],urine_sediment:["renal","urine sediment microscopy casts"],
  renal_function:["renal","kidney renal function creatinine urea potassium"],urine_osmolality_sodium:["renal","spot urine sodium osmolality"],
  liver_enzymes:["hepatic","liver enzymes alt ast ggt alp"],bilirubin_fractionation:["hepatic","bilirubin direct indirect"],
- basal_adrenal_markers:["endocrine","cortisol acth adrenal hormone basal"]
+ basal_adrenal_markers:["endocrine","cortisol acth adrenal hormone basal"],
+ thyroid_function:["endocrine","thyroid tsh free t4 free t3 thyrotropin thyroxine triiodothyronine"]
 };
 const normalize=value=>value.normalize("NFKD").replace(/\p{Diacritic}/gu,"").toLocaleLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const valid=menu=>{

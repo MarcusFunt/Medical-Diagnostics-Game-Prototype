@@ -8,6 +8,7 @@ import measurement_uncertainty as noise
 import hepatic_evidence
 import water_balance_evidence
 import adrenal_evidence
+import clinical_family_registry as extensions
 
 CBC_METHOD = "authored-cbc/1"
 CBC_SCHEMA = "clinical-cbc-acquisition/1"
@@ -131,6 +132,8 @@ def managed(panel, model_version):
 
 
 def specifications(panel, model_version):
+    family=extensions.family_for(model_version)
+    if family:return family.clinical.MEASURES[panel]
     if model_version == patient_state.ADRENAL_MODEL:
         return ADRENAL_PANELS[panel]
     if model_version == patient_state.WATER_BALANCE_MODEL:
@@ -185,6 +188,8 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
             result["notes"] = ["This fictional teaching panel includes haemoglobin, MCV and white cell count only."]
         else:
             result["notes"] = ["Fictional simulated measurements and illustrative adult reference intervals."]
+            family=extensions.family_for(model_version)
+            if family:result["notes"].append(family.clinical.NOTES[panel])
             if panel == "basal_adrenal_markers":
                 result["notes"].append("Paired authored basal markers; no time-of-day, assay calibration or stimulation response modeled. Not a clinical diagnostic test.")
             if panel == "sodium_osmolality":
@@ -208,6 +213,8 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
 
 def evidence_roles(body, sex, panel="cbc"):
     """Derive evidence roles from released values without asserting a diagnosis."""
+    family=extensions.family_for_panel(panel)
+    if family:return sorted(family.evidence.evidence_roles([{"kind":"investigation","source_ms":0,"label":family.clinical.PANELS[panel]["label"],"body":body}]))
     if panel == "basal_adrenal_markers":
         return sorted(adrenal_evidence.evidence_roles([{"kind":"investigation","source_ms":0,"label":adrenal_evidence.HORMONE_LABEL,"body":body}]))
     if panel in WATER_BALANCE_PANELS:
@@ -296,9 +303,10 @@ def capture(patient, order_id, panel="cbc", *, protocol=None):
     if protocol is not None:
         body = noise.measure(body, panel, version, noise.AcquisitionKey(
             patient["playthrough_id"], patient["case_version_id"], order_id, patient["clinical_time_ms"]))
+    family=extensions.family_for(version)
     identity = {
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
-        "method": (CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
+        "method": (family.clinical.METHODS[panel] if family else CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
                    else ACID_BASE_METHODS[panel] if version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_METHODS
                    else ADRENAL_METHODS[panel] if version == patient_state.ADRENAL_MODEL and panel in ADRENAL_METHODS
                    else WATER_BALANCE_METHODS[panel] if version == patient_state.WATER_BALANCE_MODEL and panel in WATER_BALANCE_METHODS

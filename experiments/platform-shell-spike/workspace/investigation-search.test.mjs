@@ -24,3 +24,9 @@ test("malformed or duplicate public catalog entries do not generate fake choices
  assert.deepEqual(filterInvestigations(null,"","all"),[]);
  assert.deepEqual(filterInvestigations(menu,"","unknown"),[]);
 });
+
+test("thyroid marker aliases remain scoped to an offered endocrine panel",()=>{
+ const thyroid={id:"thyroid_function",label:"Thyroid function panel"};
+ assert.deepEqual(filterInvestigations([thyroid],"TSH free T4","endocrine"),[thyroid]);
+ assert.deepEqual(filterInvestigations(menu,"TSH","endocrine"),[]);
+});

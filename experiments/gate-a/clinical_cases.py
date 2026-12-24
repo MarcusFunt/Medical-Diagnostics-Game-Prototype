@@ -42,6 +42,7 @@ import water_balance_clinical
 import adrenal_population
 import adrenal_pathology
 import adrenal_clinical
+import clinical_family_registry as extensions
 from contracts.clinical_dialogue_topics import topic_vocabulary
 
 MODEL_VERSION = patient_state.MULTIMODAL_MODEL
@@ -109,6 +110,10 @@ ACID_BASE_DIAGNOSES = {
 }
 
 
+if set(extensions.DIAGNOSES)&(set(DIAGNOSES)|set(ACID_BASE_DIAGNOSES)|set(renal_clinical.DIAGNOSES)|set(cardiac_clinical.DIAGNOSES)|set(hepatic_clinical.DIAGNOSES)|set(cardiorenal_clinical.DIAGNOSES)|set(water_balance_clinical.DIAGNOSES)|set(adrenal_clinical.DIAGNOSES)|{DEFER}):
+    raise ValueError("marker extension diagnosis collides with legacy catalog")
+
+
 def diagnosis_catalog_for(model, practice=False):
     if practice == ELEVEN_FAMILY_PRACTICE_VERSION:
         return {**diagnosis_catalog_for(model,SHARED_PRACTICE_VERSION),**adrenal_clinical.DIAGNOSES}
@@ -122,6 +127,8 @@ def diagnosis_catalog_for(model, practice=False):
                 **hepatic_clinical.DIAGNOSES,**cardiorenal_clinical.DIAGNOSES}
     if practice == EXPANDED_PRACTICE_VERSION:
         return {**DIAGNOSES, **ACID_BASE_DIAGNOSES, **renal_clinical.DIAGNOSES}
+    family=extensions.family_for(model["version"])
+    if family:return {**DIAGNOSES,**family.clinical.DIAGNOSES}
     if model["version"] == patient_state.ADRENAL_MODEL:
         return {**DIAGNOSES, **adrenal_clinical.DIAGNOSES}
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
@@ -153,6 +160,7 @@ def diagnosis_label(diagnosis):
         return cardiorenal_clinical.DIAGNOSES[diagnosis]
     if diagnosis in adrenal_clinical.DIAGNOSES:
         return adrenal_clinical.DIAGNOSES[diagnosis]
+    if diagnosis in extensions.DIAGNOSES:return extensions.DIAGNOSES[diagnosis]
     return water_balance_clinical.DIAGNOSES[diagnosis]
 
 
@@ -185,6 +193,8 @@ INVESTIGATIONS = {
     **water_balance_clinical.PANELS,
     "basal_adrenal_markers":adrenal_clinical.PANELS["basal_adrenal_markers"],
 }
+if set(INVESTIGATIONS)&set(extensions.PANELS):raise ValueError("marker extension panel collides with legacy catalog")
+INVESTIGATIONS.update(extensions.PANELS)
 # Pinned /7 adult-assessment menu: availability is not an advance clue to
 # the latent family. These identifiers do not expand model capabilities.
 SHARED_PRACTICE_EXAMS = ("general", "respiratory", "cardiovascular", "pallor", "abdomen")
@@ -246,6 +256,8 @@ ADRENAL_TOPICS = [
 
 
 def family_topic_patterns(model_version):
+    family=extensions.family_for(model_version)
+    if family:return list(family.topics)
     if model_version==patient_state.ADRENAL_MODEL:
         return ADRENAL_TOPICS
     if model_version==patient_state.HEPATIC_MODEL:
@@ -263,6 +275,9 @@ if [name for name,_ in TOPICS+WATER_BALANCE_TOPICS]+["unknown"]!=topic_vocabular
     raise ValueError("water-balance interview vocabulary mismatch")
 if [name for name,_ in TOPICS+ADRENAL_TOPICS]+["unknown"]!=topic_vocabulary(patient_state.ADRENAL_MODEL):
     raise ValueError("adrenal interview vocabulary mismatch")
+for version,family in extensions.FAMILIES.items():
+    if [name for name,_ in TOPICS+list(family.topics)]+["unknown"]!=topic_vocabulary(version):
+        raise ValueError("marker-family interview vocabulary mismatch")
 
 MAX_INTERVIEW_CHARS = 2000
 MAX_INTERVIEW_PARTS = 24
@@ -396,6 +411,11 @@ def make_case(seed, version=MODEL_VERSION):
     if version == patient_state.MULTIMODAL_MODEL:
         model.update({"volume_depletion": seed % 6 in (3, 5),
                       "hyperglycemia": seed % 6 in (4, 5)})
+    family=extensions.family_for(version)
+    if family:
+        candidate=family.population.profile(seed);selection=candidate["pathologies"]
+        model.update(candidate)
+        model.update({"infection":False,"iron_deficiency":False,**{k:k in selection for k in family.condition_ids}})
     if version == patient_state.ADRENAL_MODEL:
         candidate=adrenal_population.profile(seed);selection=candidate["pathologies"]
         model.update(candidate)
@@ -510,6 +530,8 @@ def make_practice_case(seed, version=PRACTICE_VERSION):
 
 
 def diagnoses(model):
+    family=extensions.family_for(model["version"])
+    if family:return family.clinical.diagnoses(model)
     if model["version"] == patient_state.ADRENAL_MODEL:
         return adrenal_clinical.diagnoses(model)
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
@@ -543,6 +565,8 @@ def diagnoses(model):
 def state_at(model, time_ms, patient=None):
     """Project the shared patient into the existing clinical field names."""
     values=patient_state.values_for(model,time_ms,patient)
+    family=extensions.family_for(model["version"])
+    if family:return family.clinical.vitals(values)
     if model["version"] == patient_state.ADRENAL_MODEL:
         return adrenal_clinical.vitals(values)
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
@@ -563,6 +587,8 @@ def vitals(state):
             "blood_pressure": state["blood_pressure"]}
 
 def presentation(model):
+    family=extensions.family_for(model["version"])
+    if family:return {"age":model["age"],"sex":model["sex"],"chief_complaint":family.chief_complaint,"setting":"Adult assessment unit","initial_vitals":vitals(state_at(model,0)),"model_version":model["version"]}
     if model["version"] == patient_state.ADRENAL_MODEL:
         return {"age":model["age"],"sex":model["sex"],"chief_complaint":"Fatigue and feeling generally unwell",
                 "setting":"Adult assessment unit","initial_vitals":vitals(state_at(model,0)),"model_version":model["version"]}
@@ -716,6 +742,8 @@ def answer(model, question, topic=None, patient=None):
     infection, iron = model["infection"], model["iron_deficiency"]
     answers = {key: fact["text"] for key, fact in knowledge.items()}
     support = []
+    family=extensions.family_for(model["version"])
+    if family:return family.clinical.knowledge_topic(answers,topic)
     if topic == "history":
         text, support = history_report(model, question, answers)
         return topic, text, support
@@ -810,6 +838,8 @@ def exam(model, time_ms, exam_id, patient=None):
     if exam_id not in examinations_for(model):
         raise ValueError("unknown examination")
     values = patient_state.values_for(model, time_ms, patient)
+    family=extensions.family_for(model["version"])
+    if family:return family.clinical.examine(values,exam_id)
     if model["version"] == patient_state.ADRENAL_MODEL:
         return adrenal_clinical.examine(values,exam_id)
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
@@ -909,6 +939,8 @@ def report(model, time_ms, test_id, patient=None, *, measured_body=None):
             or test_id not in measurement_noise.PANELS or model["version"] not in measurement_noise.MODELS):
         raise ValueError("unsupported measured report")
     values = patient_state.values_for(model, time_ms, patient)
+    family=extensions.family_for(model["version"])
+    if family:return family.clinical.report(model,values,test_id,patient is not None,measured_body=measured_body)
     if model["version"] == patient_state.ADRENAL_MODEL:
         return adrenal_clinical.report(model,values,test_id,patient is not None,measured_body=measured_body)
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
@@ -1054,6 +1086,8 @@ def projection(play):
         return result
     if patient_state.case_capabilities(model["version"]).modality_gaps:
         result["unavailable_modalities"] = list(MODALITY_GAPS)
+    family=extensions.family_for(model["version"])
+    if family:result["unavailable_modalities"].extend({"label":label,"reason":reason} for label,reason in family.gaps)
     if model["version"] == patient_state.ADRENAL_MODEL:
         result["unavailable_modalities"].extend([
             {"label":"ACTH stimulation / thyroid / renin and aldosterone","reason":"Dynamic testing, additional endocrine axes and clinical etiology are not modeled; available basal markers are fictional."},
@@ -1102,7 +1136,8 @@ def public_case(case):
                  if case["practice_version"] == MEASURED_PRACTICE_VERSION else "Mixed clinical practice")
         return {"id": case["case_id"], "label": label,
                 "complaint": presentation(case["clinical_model"])["chief_complaint"]}
-    label = "Adult acute assessment"
+    family=extensions.family_for(case["clinical_model"]["version"])
+    label = family.title if family else "Adult acute assessment"
     if case["clinical_model"]["version"] in patient_state.COMPOSED_MODELS:
         label = "Adult assessment · fatigue"
     if case["clinical_model"]["version"] == patient_state.VARIED_MODEL:
@@ -1134,6 +1169,7 @@ def public_case(case):
 
 def validate_submission(play, payload):
     case = play["_private_case"]
+    family=extensions.family_for(case["clinical_model"]["version"])
     catalog = diagnosis_catalog_for(case["clinical_model"], case.get("practice_version") or False)
     leading = payload.get("leading_diagnosis")
     differential = payload.get("differential")
@@ -1161,7 +1197,8 @@ def validate_submission(play, payload):
         "cited_evidence_ids": list(cited),
         "evidence_snapshot": [public_evidence(e) for e in play["clinical"]["evidence"]],
         "submitted_at_ms": play["elapsed_ms"], "evidence_cutoff_ms": play["elapsed_ms"],
-        **({"rubric_version": ADRENAL_RUBRIC}
+        **({"rubric_version": family.clinical.RUBRIC} if family else
+           {"rubric_version": ADRENAL_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.ADRENAL_MODEL else
            {"rubric_version": WATER_BALANCE_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.WATER_BALANCE_MODEL else
@@ -1301,6 +1338,10 @@ def grade(play,submission):
 def _grade_reference(play, submission):
     model = play["_private_case"]["clinical_model"]
     rubric = submission.get("rubric_version")
+    family=extensions.family_for(model["version"])
+    if family:
+        if rubric!=family.clinical.RUBRIC:raise ValueError("unsupported marker-family rubric")
+        return family.clinical.grade(play,submission,diagnosis_catalog_for(model,play["_private_case"].get("practice_version") or False))
     expected_rubric = {patient_state.MODEL: LEGACY_REVISED_RUBRIC,
                        patient_state.LAB_MODEL: LEGACY_REVISED_RUBRIC,
                        patient_state.MULTIMODAL_MODEL: ACUTE_RUBRIC,

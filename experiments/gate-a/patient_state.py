@@ -30,6 +30,7 @@ import water_balance_population
 import water_balance_pathology
 import adrenal_population
 import adrenal_pathology
+import clinical_family_registry as extensions
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
@@ -47,6 +48,7 @@ HEPATIC_MODEL = "adult-hepatic-v12"
 CARDIORENAL_MODEL = "adult-cardiorenal-v13"
 WATER_BALANCE_MODEL = "adult-water-balance-v14"
 ADRENAL_MODEL = "adult-adrenal-v15"
+THYROID_MODEL = extensions.THYROID.version
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -116,6 +118,7 @@ CASE_CAPABILITIES = MappingProxyType({
                                     frozenset(("sodium_osmolality","urine_osmolality_sodium")),("general",),True,False,True),
     ADRENAL_MODEL: CaseCapabilities(("sodium_osmolality","urine_osmolality_sodium","basal_adrenal_markers"),
                                     frozenset(("sodium_osmolality","urine_osmolality_sodium","basal_adrenal_markers")),("general","abdomen"),True,False,True),
+    **{version:CaseCapabilities(tuple(family.clinical.PANELS),frozenset(family.clinical.PANELS),family.exams,True,False,True) for version,family in extensions.FAMILIES.items()},
 })
 SIGNAL_MODELS = frozenset(version for version, capability in CASE_CAPABILITIES.items() if capability.waveform_ecg)
 SUPPORTED_MODELS = frozenset(CASE_CAPABILITIES)
@@ -167,6 +170,8 @@ UNITS = {
     "state.slowed_responses":None,"state.abdominal_tenderness":None,
     "state.cortisol":"nmol/L","state.acth":"pg/mL",
 }
+if any(k in UNITS and UNITS[k]!=unit for k,unit in extensions.STATE_UNITS.items()):raise ValueError("marker extension state unit collides with legacy contract")
+UNITS.update(extensions.STATE_UNITS)
 CATEGORIES = {
     "state.dry_mucosa": {"present","absent"},
     "state.basal_crackles":{"present","absent"}, "state.peripheral_oedema":{"present","absent"},
@@ -188,6 +193,8 @@ CATEGORIES = {
     "state.urine_nitrite": {"negative"},
     "state.volume_status": {"normal", "depleted"},
 }
+if any(k in CATEGORIES and CATEGORIES[k]!=values for k,values in extensions.STATE_CATEGORIES.items()):raise ValueError("marker extension category collides with legacy contract")
+CATEGORIES.update(extensions.STATE_CATEGORIES)
 
 
 def _check_model(model, time_ms):
@@ -201,6 +208,15 @@ def _check_model(model, time_ms):
             or type(model.get("iron_deficiency")) is not bool
             or type(model.get("variation")) is not int or not 0 <= model["variation"] < 5):
         raise ValueError("invalid shared patient input")
+    family=extensions.family_for(model["version"])
+    if family:
+        expected=family.population.profile(model["seed"])
+        selection=expected["pathologies"]
+        if (model["infection"] or model["iron_deficiency"]
+                or any(not multisystem_population.pinned_equal(model.get(k),expected[k])
+                       for k in ("phenotype","pathologies","age","sex","variation"))
+                or any(type(model.get(k)) is not bool or model[k]!=(k in selection) for k in family.condition_ids)):
+            raise ValueError("invalid pinned marker-family phenotype")
     if model["version"] in ACUTE_MODELS and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
@@ -472,6 +488,11 @@ def _adrenal_values(model,time_ms):
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    family=extensions.family_for(model["version"])
+    if family:
+        observed=family.population.trajectory(model,time_ms)
+        observed.update({k:"present" if model["phenotype"][k] else "absent" for k in family.qualitative})
+        return {"state."+k:{"value":v,"unit":UNITS["state."+k],"owner":OWNER,"status":"known"} for k,v in observed.items()}
     if model["version"] == ADRENAL_MODEL:
         return _adrenal_values(model,time_ms)
     if model["version"] == WATER_BALANCE_MODEL:
@@ -584,6 +605,15 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
+    family=extensions.family_for(model["version"])
+    if family:
+        baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,"volume_depletion":False,"hyperglycemia":False}
+        reports=knowledge_for(baseline);unknown=reports["unknown"]["text"]
+        authored=family.population.symptom_report(model)
+        result={topic:{**fact,"text":authored.get(topic,unknown),"certainty":"approximate" if topic in authored else "unknown"} for topic,fact in reports.items()}
+        for topic,text in authored.items():
+            if topic not in result:result[topic]={"text":text,"source":"patient_report","kind":"experience","certainty":"approximate"}
+        return result
     if model["version"] in (WATER_BALANCE_MODEL,ADRENAL_MODEL):
         baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,
                   "volume_depletion":False,"hyperglycemia":False}
@@ -768,6 +798,8 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         "conditions": {"pneumonia": model["infection"], "iron_deficiency_anemia": model["iron_deficiency"]},
         "values": values, "knowledge": knowledge_for(model),
     }
+    family=extensions.family_for(model["version"])
+    if family:body["conditions"].update({k:model[k] for k in family.condition_ids})
     if model["version"] in ACUTE_MODELS:
         body["conditions"].update({"volume_depletion": model["volume_depletion"],
                                    "hyperglycemia": model["hyperglycemia"]})
