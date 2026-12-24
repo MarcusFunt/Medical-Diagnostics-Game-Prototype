@@ -5,7 +5,7 @@
 - Branch: `pip/overnight-20261224`
 - Worktree: `D:\projects\Medical-Diagnostics-Game-Overnight-20261224`
 - Final verified code checkpoint: `ef870153ecb1a1fc2ad38e1eac739c8f21814992`.
-- 39 local code/checkpoint commits from the baseline (including the first checkpoint of six preexisting working-tree changes), followed by this documentation-only handover.
+- 39 local code/checkpoint commits from the baseline (including the first checkpoint of six preexisting working-tree changes), followed by two documentation-only handover checkpoints.
 - Original main is still `851e36e32ea9921993736f6bea23d9dc0e363250`; six preexisting uncommitted file contents verified unchanged. No merge, push or deployment.
 This is a fictional educational software prototype, not a medical device,
 clinical decision tool or validated substitute for medical training.
@@ -96,18 +96,33 @@ or service-level guarantees; long artifact-heavy histories were not tested.
 ## Manual review and rollout gate
 
 The working branch remains isolated; it has not been merged, pushed or
-started as the normal game. To manually preview on Marcus-Computer, use a
-new disposable/local review database and a different unused loopback port.
-The current native and frontend build already exist in the isolated worktree.
-For example (verify that port 18790 is free):
+started as the normal game. For manual review, open a **new Windows PowerShell
+terminal** (close it after review), verify that port 18790 is unused, and keep
+both databases and the local app-data directory separate. The native and
+frontend build already exist in the isolated worktree.
 
 ```powershell
 Set-Location 'D:\projects\Medical-Diagnostics-Game-Overnight-20261224'
-.\game.ps1 start -Port 18790 -Database "$PWD\.local\manual-review.sqlite3"
+Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1') -ErrorAction Stop
+$review = Join-Path $PWD ('.local\manual-review-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $review | Out-Null
+$env:LOCALAPPDATA = Join-Path $review 'localappdata'
+New-Item -ItemType Directory -Path $env:LOCALAPPDATA | Out-Null
+$env:GAME_DEVELOPER_DB_PATH = Join-Path $review 'developer.sqlite3'
+Remove-Item Env:GAME_DEVELOPER_TOKEN -ErrorAction SilentlyContinue
+.\game.ps1 start -Port 18790 -Database (Join-Path $review 'encounters.sqlite3')
 ```
 
-Then open `http://127.0.0.1:18790/workspace/`. The command is for deliberate
-manual review; it was not run against the normal database or service. Select
+Then open `http://127.0.0.1:18790/workspace/`. The isolated startup smoke
+passed at 07:46:22 CET: root player, workspace and fresh public bootstrap
+all returned HTTP 200; only the new test database was created and the test
+listener was verified stopped. A first fresh app-data run exposed a Windows
+PowerShell utility-module discovery issue; the explicit pinned-shell module
+import above resolves it. An intermediate automated cleanup attempt timed
+out; the exact temporary listener was subsequently stopped, and a fresh
+run completed with checked shutdown. No normal database, saved credentials,
+external model calls or live service were used. Stop with Ctrl+C in the
+new terminal when finished; do not sign in to a model for this smoke test. Select
 case library, start a familiar and an unfamiliar mixed case, verify question
 answers, examination, timed acquisition, serial comparison, evidence review,
 uncertainty, result review and reload. The existing root player remains the

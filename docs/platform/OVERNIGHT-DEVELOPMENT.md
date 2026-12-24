@@ -1483,3 +1483,24 @@ No external model calls, patient-data imports, normal game database changes,
 clinical validation, or GitHub CI asserted. Original main remains at
 851e36e and the six preexisting working-tree blobs match the copied prior
 checkpoint exactly (verified 07:38 CET). The overnight branch is not deployed.
+
+
+## Isolated manual startup/shutdown smoke (07:46 CET)
+
+Final handover validation used the actual `game.ps1 start` entry point on
+port 18790 with a new `.local` encounter database, distinct developer DB
+path and local app-data directory, no developer token or external auth.
+A first run in Windows PowerShell 5.1 with the substituted app-data path
+failed during native doctor because automatic Get-FileHash module discovery
+was unavailable. Explicit import of the installed Utility module restored
+native doctor and startup. An intermediate automated process-tree termination
+timed out; the exact temporary Node listener on 18790 was identified and
+stopped, verified against the listening PID and process name. A fresh
+separate proof directory used direct managed launcher/Node process cleanup.
+Actual PASS at 07:46:22 CET: root/player HTTP200, workspace HTTP200, public
+bootstrap HTTP200 (generation routes/progress etc.), new isolated DB present,
+no sign-in or model calls, test listener closed. The final manual preview
+instructions use the explicit module import and separate app-data/developer
+path. No source or production service changes after checkpoint ef87015;
+all native and browser suite results remain on that exact source candidate.
+Local proof: `.local/overnight-final-audits/manual-start-smoke-final/result.json`.
