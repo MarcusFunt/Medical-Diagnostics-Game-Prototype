@@ -360,6 +360,39 @@ class ClinicalBackendTest(unittest.TestCase):
         self.assertNotEqual(backend.handle({**request,"case_id":"new-practice-ten-family"})["status"],"committed")
         self.assertEqual(backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":first["playthrough_id"]})["projection"]["data"]["clinical"],clinical)
 
+    def test_progress_aggregates_only_verified_completed_clinical_encounters(self):
+        from contextlib import closing
+        def start(route):
+            r=backend.handle({"op":"start","case_id":route,"command_id":str(uuid.uuid4()),"database_id":self.db_id})
+            self.assertEqual(r["status"],"committed")
+            return r["playthrough_id"]
+        complete=start("new-hepatic")
+        active=start("new-cardiorenal")
+        fixture=start("Fixture-A")
+        submitted=backend.handle({"op":"command","kind":"submit_diagnosis","payload":{
+            "leading_diagnosis":"pneumonia","differential":["pneumonia"],"evidence_ids":[]},
+            "playthrough_id":complete,"command_id":str(uuid.uuid4()),"database_id":self.db_id,"expected_revision":0})
+        self.assertEqual(submitted["receipt"]["status"],"committed")
+        state=backend.handle({"op":"bootstrap","view":"workspace"})
+        progress=state["clinical_progress"]
+        self.assertEqual(progress["counts"],{"active_clinical":1,"restore_blocked":0,"engineering":1})
+        self.assertEqual(progress["overall"]["completed"],1)
+        self.assertEqual(progress["overall"]["diagnostic_accuracy"]["incorrect"],1)
+        self.assertEqual(progress["overall"]["evidence_binding"]["none_cited"],1)
+        self.assertEqual(progress["by_family"][0]["id"],patient_state.HEPATIC_MODEL)
+        self.assertEqual(len(progress["by_family"]),1)
+        self.assertFalse(any(play in repr(progress) for play in (complete,active,fixture)))
+        self.assertEqual(backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":complete})["clinical_progress"],progress)
+        authority=backend.SQLiteAuthority(self.db,player_safe=True)
+        with closing(authority._connect()) as con,con:
+            data=authority._load_state(con)
+            data["plays"][active]["revision"]+=1
+            authority._save_state(con,data)
+        changed=backend.handle({"op":"bootstrap","view":"workspace"})["clinical_progress"]
+        self.assertEqual(changed["counts"],{"active_clinical":0,"restore_blocked":1,"engineering":1})
+        self.assertEqual(changed["overall"],progress["overall"])
+        self.assertNotIn("clinical_progress",backend.handle({"op":"bootstrap"}))
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

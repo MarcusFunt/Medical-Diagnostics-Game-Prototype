@@ -194,3 +194,25 @@ h2 { font-size: 1.2rem; }
 .work-wave-cursor { stroke: #b45309; fill: #b45309; }
 .work-wave-cursor line { stroke-width: 1.5; stroke-dasharray: 4 3; }
 .work-wave-cursor text { stroke: none; font-size: 12px; font-weight: 700; }
+
+/* Learning feedback keeps independent counts visible on narrow screens. */
+.work-progress-totals, .work-progress-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(12rem,1fr)); gap: .75rem; margin: 1rem 0; }
+.work-progress-totals > div, .work-progress-metric { border: 1px solid var(--line); border-radius: .7rem; padding: .8rem; }
+.work-progress-totals strong { display: block; font-size: 1.65rem; }
+.work-progress-totals span { display: block; font-size: .85rem; }
+.work-progress-metric h3 { margin: 0 0 .4rem; }
+.work-progress-segments { display:flex; height:.5rem; border-radius:.3rem; overflow:hidden; background:#e2ecee; margin:.6rem 0; gap:1px; }
+.work-progress-segments span { min-width:0; flex-basis:0; background:#9aafb7; }
+.work-progress-segments .work-progress-correct,.work-progress-segments .work-progress-supported,.work-progress-segments .work-progress-core_released { background:#188178; }
+.work-progress-segments .work-progress-appropriate_uncertainty { background:#367ca9; }
+.work-progress-segments .work-progress-partial { background:#b7823c; }
+.work-progress-segments .work-progress-incorrect,.work-progress-segments .work-progress-insufficient,.work-progress-segments .work-progress-incomplete { background:#a85c53; }
+.work-progress-segments .work-progress-none_cited,.work-progress-segments .work-progress-not_assessed { background:#a5b2b8; }
+.work-progress-count { display: flex; justify-content: space-between; gap: .5rem; border-bottom: 1px solid var(--line); padding: .18rem 0; }
+.work-progress-count dt { text-transform: capitalize; }
+.work-progress-count dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.work-progress-count dd span { opacity: .7; }
+.work-progress-scroll { overflow-x: auto; }
+.work-progress-table { border-collapse: collapse; width: 100%; margin-top: .5rem; text-align: left; font-variant-numeric: tabular-nums; }
+.work-progress-table th,.work-progress-table td { padding: .5rem; border-bottom: 1px solid var(--line); }
+.work-progress-table th[scope="row"] { text-transform: capitalize; }

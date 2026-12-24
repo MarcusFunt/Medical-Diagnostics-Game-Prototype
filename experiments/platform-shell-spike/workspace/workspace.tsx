@@ -12,18 +12,20 @@ import { CineViewer } from "./cine-viewer";
 import { SpirometryViewer } from "./spirometry-viewer";
 import { DeveloperSandbox } from "./DeveloperSandbox";
 import { ClinicalOverview, ClinicalExaminations, ClinicalInvestigations, ClinicalFeedback, clinicalTime } from "./clinical-workspace";
+import { LearningProgress } from "./LearningProgress";
 import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
 import type { Draft, DraftSnapshot } from "./drafts.mjs";
 import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
 import type { SubmissionReview } from "./submission-review.mjs";
 
-type Section = "overview" | "interview" | "examinations" | "investigations" | "reasoning" | "data-sources" | "developer";
+type Section = "overview" | "interview" | "examinations" | "investigations" | "reasoning" | "progress" | "data-sources" | "developer";
 const sections: { id: Section; label: string }[] = [
   { id: "overview", label: "Encounter" },
   { id: "interview", label: "Patient interview" },
   { id: "examinations", label: "Examinations" },
   { id: "investigations", label: "Investigations" },
   { id: "reasoning", label: "Reasoning" },
+  { id: "progress", label: "Learning progress" },
   { id: "data-sources", label: "Data sources" },
   { id: "developer", label: "Developer sandbox" },
 ];
@@ -49,7 +51,7 @@ function Sidebar({ state, section, navigate, select, start }: {
     <nav aria-label="Workspace sections" className="work-nav">
       {sections.map(s => <button key={s.id} aria-current={section === s.id ? "page" : undefined}
         disabled={state.busy || state.phase !== "ready" ||
-          (s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && !state.projection) ||
+          (s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && s.id !== "progress" && !state.projection) ||
           (s.id === "examinations" && !state.projection?.data.clinical)} onClick={() => navigate(s.id)}>{s.label}</button>)}
     </nav>
     <div className="work-side-group"><a href="/models/">Open model lab</a></div>
@@ -737,12 +739,12 @@ function App() {
   return <div className="work-shell">
     <Sidebar state={state} section={section} navigate={navigate} select={id => void select(id)} start={(id, provider, condition) => void start(id, provider, condition)} />
     <main id="main-content" tabIndex={-1} className="work-main">
-      <div className="work-topline"><span>{section === "developer" ? "Local developer workspace" : "Local clinical workspace"}</span><span className="work-badge">{state.projection?.data.clinical ? "Fictional clinical case" : "Engineering fixture"}</span></div>
+      <div className="work-topline"><span>{section === "developer" ? "Local developer workspace" : "Local clinical workspace"}</span><span className="work-badge">{section === "progress" ? "Learning summary" : state.projection?.data.clinical ? "Fictional clinical case" : "Engineering fixture"}</span></div>
       <header className="work-heading"><div><p className="work-eyebrow">{section === "developer" ? "Developer workspace" : "Clinical workspace"}</p>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         <p className="work-muted">{section === "developer" ? "Isolated engineering model state" :
-          state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
-      </div>{section !== "developer" && <div className="work-clock"><span>Clinical time</span><strong>{state.projection?.data.clinical ? clinicalTime(state.projection.elapsed_ms) : formatTime(state.projection?.elapsed_ms)}</strong></div>}</header>
+          section === "progress" ? "Validated fictional practice history" : state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
+      </div>{section !== "developer" && section !== "progress" && <div className="work-clock"><span>Clinical time</span><strong>{state.projection?.data.clinical ? clinicalTime(state.projection.elapsed_ms) : formatTime(state.projection?.elapsed_ms)}</strong></div>}</header>
       {section !== "developer" && <div className="work-notice" role="status" aria-live="polite">{state.message}</div>}
       {section !== "developer" && (state.projection?.status === "restore_blocked" ||
         state.projection?.data.continuation_status === "restore_blocked") &&
@@ -753,7 +755,7 @@ function App() {
         <button onClick={() => client.discard()}>Discard saved request after checking</button>}
       {(state.phase === "error" || state.issue === "storage_unavailable") &&
         <button onClick={() => location.reload()}>Reload workspace</button>}
-      {state.projection && !state.projection.data.clinical && section !== "developer" && <section className="work-card"><h2>Patient monitor</h2>
+      {state.projection && !state.projection.data.clinical && section !== "developer" && section !== "progress" && <section className="work-card"><h2>Patient monitor</h2>
         <p className="work-muted">Committed readings are shown when a Pulse-backed encounter is available.
           The PME illustration uses synthetic sinus timing. The native preview uses Pulse model signals.</p>
         <Monitor key={state.projection.target_id} projection={state.projection} />
@@ -764,6 +766,7 @@ function App() {
         <p className="work-recovery" role="alert">Sign-in did not complete. You can try again.</p>}
       {section === "overview" && <Overview projection={state.projection} navigate={navigate} />}
       {section === "data-sources" && <DataSources state={state} />}
+      {section === "progress" && <LearningProgress summary={state.clinicalProgress} refresh={() => void client.refresh()} canRefresh={client.canAct()} />}
       {section === "examinations" && state.projection?.data.clinical && <ClinicalExaminations projection={state.projection} client={client} />}
       {section === "interview" && <Interview state={state} signIn={() => void signIn()} />}
       {section === "investigations" && <Investigations state={state} />}

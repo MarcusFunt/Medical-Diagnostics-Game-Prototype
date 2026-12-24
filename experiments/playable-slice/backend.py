@@ -25,6 +25,7 @@ from pulse_adapter import NativePulseRuntime
 import pulse_conditions
 import clinical_cases as clinical
 import clinical_generation
+import learning_progress
 import patient_state
 import reference_sources
 from provider_dispatch import WaveformDispatchers
@@ -221,6 +222,7 @@ def handle(request):
         return {"status": "ok", "database_id": initial_database_id, "catalog": to_dict(cases), "sessions": entries,
                 **({"platform_catalog": dispatcher.catalog(), "reference_sources": reference_sources.catalog(),
                     "clinical_generation_routes":clinical_generation.catalog(),
+                    "clinical_progress":learning_progress.summarize(snapshots[1:]),
                     "pulse_conditions": pulse_conditions.catalog() if physiology and physiology.verify_available() else []}
                    if request.get("view") == "workspace" else {}),
                 "projection": projection}

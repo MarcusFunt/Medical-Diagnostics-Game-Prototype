@@ -627,10 +627,48 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),judgmentUrl);
+  console.log("Browser view: Learning progress");
+  await page.getByRole("button",{name:"Learning progress",exact:true}).click();
+  await page.getByRole("heading",{name:"Completed fictional assessments"}).waitFor();
+  await page.getByRole("heading",{name:"Reference accuracy"}).waitFor();
+  await page.getByRole("heading",{name:"Cited evidence"}).waitFor();
+  await page.getByRole("heading",{name:"Investigation coverage"}).waitFor();
+  await page.getByRole("heading",{name:"By case family"}).waitFor();
+  await page.getByRole("heading",{name:"By practice format"}).waitFor();
+  assert.equal(await page.getByRole("columnheader",{name:"Evidence supported / assessed"}).count(),2);
+  assert.equal(await page.getByRole("columnheader",{name:"Core tests released / assessed"}).count(),2);
+  const refreshResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/bootstrap"&&response.request().method()==="GET");
+  await page.getByRole("button",{name:"Refresh summary"}).click();
+  assert.ok((await refreshResponse).ok());
+  await page.getByRole("button",{name:"Refresh summary"}).and(page.locator("button:not(:disabled)")).waitFor();
+  await page.getByText(/Only validated completed clinical encounters are scored/).waitFor();
+  assert.equal(await page.getByRole("heading",{name:"Learning summary unavailable"}).count(),0);
+  // Entire page remains usable on a phone; wide data tables scroll locally.
+  await page.getByRole("heading",{name:"By practice format"}).waitFor();
+  if(process.env.GAME_PROOF_DIR){
+    await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"learning-progress-desktop.png"),fullPage:true});
+    await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"learning-progress-desktop-viewport.png")});
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("heading",{name:"Completed fictional assessments"}).waitFor();
+  const dimensions=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
+  assert.ok(dimensions.scroll<=dimensions.width+1,JSON.stringify(dimensions));
+  await page.getByRole("heading",{name:"By practice format"}).scrollIntoViewIfNeeded();
+  if(process.env.GAME_PROOF_DIR){
+    await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"learning-progress-mobile.png"),fullPage:true});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"learning-progress-mobile-viewport.png")});
+  }
+  await page.setViewportSize({width:1280,height:900});
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {
   if (browser) await browser.close();
-  server.kill();
-  await rm(temp, {recursive:true, force:true});
+  // Windows can retain SQLite locks while the server/worker finishes.
+  // Wait for this own child process before removing the exact disposable directory.
+  if(server.exitCode===null&&server.signalCode===null){
+    const closed=new Promise(resolve=>server.once("close",resolve));
+    server.kill(); await closed;
+  }
+  await rm(temp, {recursive:true, force:true,maxRetries:5,retryDelay:200});
 }

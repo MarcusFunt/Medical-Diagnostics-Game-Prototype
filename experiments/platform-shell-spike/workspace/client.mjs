@@ -4,6 +4,7 @@ import { decodeWaveform } from "./waveform.mjs";
 import { decodeVolume } from "./volume.mjs";
 import { decodeCine } from "./cine.mjs";
 import { assertWorkspaceProjection } from "./clinical-projection.mjs";
+import { parseClinicalProgress } from "./learning-progress.mjs";
 
 const databaseIdPattern = /^[0-9a-f]{32}$/;
 const interviewKey = (databaseId, play) => "medical-game.interview-draft.v1:" + databaseId + ":" + play;
@@ -24,7 +25,7 @@ function interviewFailure(cause) {
   return "The patient response is unavailable. Your question was kept for retry.";
 }
 const initial = () => ({
-  phase: "loading", busy: false, databaseId: "", catalog: [], clinicalCases: [], generationRoutes: [], sessions: [],
+  phase: "loading", busy: false, databaseId: "", catalog: [], clinicalCases: [], generationRoutes: [], clinicalProgress: null, sessions: [],
   projection: null, artifact: null, platformCatalog: [], pulseConditions: [], referenceSources: [], pending: false, issue: null,
   auth: { connected: false, model: null }, interviewQuestion: "", interviewIssue: null,
   interviewDraftError: false, message: "Loading local workspace…",
@@ -92,6 +93,7 @@ export class WorkspaceClient {
       catalog: state.catalog.data.playable_case_ids, sessions: state.sessions,
       clinicalCases: Array.isArray(state.catalog.data.clinical_cases) ? state.catalog.data.clinical_cases : [],
           generationRoutes: state.clinical_generation_routes ?? [],
+          clinicalProgress: parseClinicalProgress(state.clinical_progress),
       platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
       pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [],
       referenceSources: Array.isArray(state.reference_sources) ? state.reference_sources.filter(source =>
@@ -253,6 +255,7 @@ export class WorkspaceClient {
         this.update({ auth: authState(state), sessions: state.sessions, catalog: state.catalog.data.playable_case_ids,
           clinicalCases: Array.isArray(state.catalog.data.clinical_cases) ? state.catalog.data.clinical_cases : [],
           generationRoutes: state.clinical_generation_routes ?? [],
+          clinicalProgress: parseClinicalProgress(state.clinical_progress),
           platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
           pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [],
           referenceSources: Array.isArray(state.reference_sources) ? state.reference_sources.filter(source =>

@@ -1355,3 +1355,43 @@ modeled conclusion. One of ten judgment sample cases appropriately
 deferred; nine not credited because evidence supported at least one
 modeled conclusion. See [final rubric audit](RUBRIC-AUDIT-JUDGMENT-20261224.md).
 No actual clinical validity inference or production changes.
+
+
+## Learning progress and exact synthetic review queue (06:55 CET)
+
+Added the optional authority-owned `clinical-learning-progress/1` aggregate
+from the already validated batched public workspace snapshot. Only completed
+fictional clinical cases score. Active, restore-blocked (unknown type) and
+engineering fixtures are counted separately. No diagnosis truth, raw evidence,
+patient text or play IDs are exported in the aggregate. Accuracy, appropriate
+uncertainty, cited support and released core workup remain distinct, grouped
+by case family and practice version. Historical noncomparable evidence/workup
+dimensions are not assessed; group-table denominators exclude those cases.
+The client validates counts and totals; invalid/missing optional summary is
+unavailable without blocking ordinary gameplay. Old player bootstrap is
+unchanged. Actual red-first backend/client failures confirmed missing feature;
+4 Python metric tests, backend, client and 2 JS parser tests passed.
+
+Optional synthetic rubric review-candidate output matches previous 157-case
+aggregate exactly when removed. 47 versioned unsupported-reference cases,
+13 with no supported modeled conclusion (7 distinct family/seed pairs).
+All five audit module tests passed. Reproduced all 13 in disposable DBs;
+additional repeated chemistry in seven versioned metabolic/renal cases gave
+three at least one supported modeled conclusion, one full reference support.
+No invariant issues. Primary-study context and future observation-model
+recommendations in [ambiguity review](AMBIGUOUS-CASE-REVIEW-20261224.md),
+exact reproduction queue [here](RUBRIC-REPRODUCTION-20261224.md). No rubric
+or patient-model changes in this audit; do not infer clinical validity.
+
+Verifier024: native Gate A443 (2 optional skips), Python platform34, JS58,
+player Python42 + JS44, workspace95, production build and 522 actual
+public synthetic projections passed. All first Chromium workflow assertions
+passed, but final temporary SQLite unlink hit Windows EBUSY, so that run
+was correctly recorded FAIL. Fixed the test to await dashboard refresh,
+server-child close and bounded temp cleanup retries. Full actual Chromium
+retry PASS 06:54:57 CET, with desktop and 390px mobile evidence captures;
+no horizontal document overflow. Desktop summary visually inspected. The
+old mobile sidebar is still too long; dedicated case library is the next
+checkpoint. Removed only the single exact disposable failed-test database
+and empty directory, after confirming path/contents. No normal saves or
+running service were modified.

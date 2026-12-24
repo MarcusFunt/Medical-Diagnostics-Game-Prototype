@@ -15,6 +15,7 @@ const generationIds=["new-clinical","new-anaemia","new-anaemia-varied","new-meta
 const route = id => ({id,label:"Generate "+id,group:id.startsWith("new-practice")?"practice":"focused",description:"Fictional test route"});
 function fixture() {
   let routes=generationIds.map(route);
+  let progress;
   let projection = null, loseResponse = false, databaseId = db;
   const requests = [], receipts = new Map();
   async function fetcher(path, options) {
@@ -24,6 +25,7 @@ function fixture() {
       data = { status: "ok", database_id: databaseId, csrf: "local",
         catalog: { data: { playable_case_ids: ["Fixture-A"] } },
         ...(routes===undefined?{}:{clinical_generation_routes:routes}),
+        ...(progress===undefined?{}:{clinical_progress:progress}),
         sessions: projection ? [{ playthrough_id: "play-1", case_id: "Fixture-A", status: "active", elapsed_ms: 0 }] : [],
         projection: selected === projection?.target_id ? projection : null };
     } else {
@@ -44,7 +46,7 @@ function fixture() {
     }
     return { ok: true, json: async () => structuredClone(data) };
   }
-  return { fetcher, requests, setRoutes: value => { routes=value; }, loseNext: () => { loseResponse = true; }, changeDatabase: () => { databaseId = "b".repeat(32); } };
+  return { fetcher, requests, setRoutes: value => { routes=value; }, setProgress:value=>{progress=value;}, loseNext: () => { loseResponse = true; }, changeDatabase: () => { databaseId = "b".repeat(32); } };
 }
 const make = (server, store, id = uuid) => new WorkspaceClient({ fetcher: server.fetcher, storage: store, uuid: () => id });
 
@@ -306,6 +308,24 @@ test("expanded practice has a distinct recoverable launch route", async () => {
   await client.initialize();
   assert.equal(await client.start("new-practice-expanded"),true);
   assert.equal(server.requests[0].body.case_id,"new-practice-expanded");
+});
+
+test("optional progress readback refreshes without blocking an ordinary game when unavailable",async()=>{
+  const server=fixture(),client=make(server,storage());
+  const metrics={completed:0,diagnostic_accuracy:{correct:0,appropriate_uncertainty:0,partial:0,incorrect:0,not_assessed:0},
+    evidence_binding:{supported:0,partial:0,insufficient:0,none_cited:0,not_assessed:0},
+    test_selection:{core_released:0,incomplete:0,not_assessed:0}};
+  const summary={schema:"clinical-learning-progress/1",counts:{active_clinical:1,restore_blocked:0,engineering:0},
+    overall:metrics,by_family:[],by_practice:[]};
+  server.setProgress(summary);
+  await client.initialize();
+  assert.deepEqual(client.getSnapshot().clinicalProgress,summary);
+  server.setProgress({...summary,overall:{...metrics,completed:3}});
+  assert.equal(await client.refresh(),true);
+  assert.equal(client.getSnapshot().clinicalProgress,null);
+  assert.equal(client.canAct(),true);
+  assert.equal(await client.start("Fixture-A"),true);
+  assert.equal(client.getSnapshot().clinicalProgress,null);
 });
 
 test("generation routes are received from the authority, not a local hardcoded list", async()=>{

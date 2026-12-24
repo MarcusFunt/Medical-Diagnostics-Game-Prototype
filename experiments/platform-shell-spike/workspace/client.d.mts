@@ -93,6 +93,19 @@ export interface Session {
 export interface ReferenceSource {
   id: string; title: string; url: string; rights: string; availability: string; scope: string; citation: string;
 }
+export interface ProgressMetrics {
+  completed:number;
+  diagnostic_accuracy:Record<"correct"|"appropriate_uncertainty"|"partial"|"incorrect"|"not_assessed",number>;
+  evidence_binding:Record<"supported"|"partial"|"insufficient"|"none_cited"|"not_assessed",number>;
+  test_selection:Record<"core_released"|"incomplete"|"not_assessed",number>;
+}
+export interface ClinicalProgress {
+  schema:"clinical-learning-progress/1";
+  counts:{active_clinical:number;restore_blocked:number;engineering:number};
+  overall:ProgressMetrics;
+  by_family:(ProgressMetrics & {id:string})[];
+  by_practice:(ProgressMetrics & {id:string})[];
+}
 export interface Snapshot {
   phase: "loading" | "ready" | "blocked" | "error";
   busy: boolean;
@@ -100,6 +113,7 @@ export interface Snapshot {
   catalog: string[];
   clinicalCases?: { id: string; label: string; complaint: string }[];
   generationRoutes: { id: string; label: string; group: "practice" | "focused"; description: string }[];
+  clinicalProgress: ClinicalProgress | null;
   platformCatalog: PlatformDefinition[];
   pulseConditions: { id: string; label: string }[];
   referenceSources: ReferenceSource[];

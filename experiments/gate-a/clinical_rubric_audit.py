@@ -174,6 +174,8 @@ def run_case(version,seed,*,comprehensive_history=False):
                 "appropriate_uncertainty_available":possible_uncertainty,
                 "supported_partial_available":possible_partial,
                 "reference_not_fully_supported":full_metrics["binding"]!="supported",
+                "supported_labels":sorted(supported),
+                "missing_reference_labels":sorted(set(truth)-set(supported)),
                 "deferral_status":deferral,
                 "alternative_choices_tested":len(alternatives),
                 "alternative_uncited_binding_violations":alternative_uncited,
@@ -182,7 +184,9 @@ def run_case(version,seed,*,comprehensive_history=False):
                 "supported_alternatives":supported_alternatives,
                 "invalid_evidence_rejected":rejected,"restored_same_feedback":restored,"issues":issues}
 
-def audit(scope,*,comprehensive_history=False):
+def audit(scope,*,comprehensive_history=False,include_review_candidates=False):
+    if type(include_review_candidates) is not bool:
+        raise ValueError("invalid review candidate option")
     scope=list(scope)
     if not 1<=len(scope)<=1000:
         raise ValueError("invalid fictional audit count")
@@ -192,7 +196,7 @@ def audit(scope,*,comprehensive_history=False):
         _scope(*item)
     if len(set(map(tuple,scope)))!=len(scope):
         raise ValueError("duplicate fictional case scope")
-    groups=defaultdict(Counter);issues=[]
+    groups=defaultdict(Counter);issues=[];review_candidates=[]
     for version,seed in scope:
         row=run_case(version,seed,comprehensive_history=comprehensive_history);counter=groups[version,row["family"]];counter["cases"]+=1
         for scenario in ("correct_without_evidence","correct_with_evidence","baseline_with_evidence","wrong_with_evidence"):
@@ -211,9 +215,21 @@ def audit(scope,*,comprehensive_history=False):
         if row["invalid_evidence_rejected"]:counter["invalid_evidence_rejected"]+=1
         if row["restored_same_feedback"]:counter["restored_same_feedback"]+=1
         if row["issues"]:issues.append({"version":version,"seed":seed,"issues":row["issues"]})
+        if include_review_candidates and (row["reference_not_fully_supported"] or row["issues"]):
+            # This is a developer-only reproduction coordinate, not a player
+            # projection. No raw case values, dialogue, private state or IDs.
+            review_candidates.append({"version":version,"family":row["family"],"seed":seed,
+                "reference_binding":row["correct_with_evidence"]["binding"],
+                "baseline_binding":row["baseline_with_evidence"]["binding"],
+                "missing_reference_labels":row["missing_reference_labels"],
+                "supported_labels":row["supported_labels"],
+                "any_supported_conclusion":row["any_supported_conclusion"],
+                "appropriate_uncertainty_available":row["appropriate_uncertainty_available"],
+                "supported_partial_available":row["supported_partial_available"],
+                "deferral_status":row["deferral_status"],"issues":row["issues"]})
     return {"schema":SCHEMA,"scope":"Generated fictional cases and disposable authority databases only",
             "cases":len(scope),"comprehensive_history":comprehensive_history,"groups":[{"version":v,"family":f,**dict(sorted(c.items()))} for (v,f),c in sorted(groups.items())],
-            "issues":issues,"limitations":["Authored rubric invariants, not clinical validity or diagnostic performance.",
+            "issues":issues,**({"review_candidates":review_candidates} if include_review_candidates else {}),"limitations":["Authored rubric invariants, not clinical validity or diagnostic performance.",
                 "Correct selected reference does not guarantee observable evidence.",
                 "Plausible nonreference diagnoses can have compatible findings; only absent cross-family pathways must not support them.",
                 "Older saved rubric versions are separately tested for immutable restoration."]}
@@ -222,6 +238,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-count",type=int,default=3)
     parser.add_argument("--comprehensive-history",action="store_true")
+    parser.add_argument("--include-review-candidates",action="store_true",
+                        help="Include synthetic reproduction seeds and missing/supported labels for ambiguous cases; developer-only.")
     parser.add_argument("--output",required=True,type=Path)
     args=parser.parse_args()
     if not 1<=args.seed_count<=25:parser.error("seed count must be 1..25")
@@ -230,7 +248,8 @@ def main():
         for family in clinical.practice_families(version):
             seed=next(s for s in range(500) if clinical.make_practice_case(s,version)["clinical_model"]["version"]==family)
             scope.append((version,seed))
-    report=audit(scope,comprehensive_history=args.comprehensive_history)
+    report=audit(scope,comprehensive_history=args.comprehensive_history,
+                 include_review_candidates=args.include_review_candidates)
     with args.output.open("x",encoding="utf-8") as file:json.dump(report,file,indent=2,ensure_ascii=True,allow_nan=False);file.write("\n")
     print(f"{report['cases']} fictional cases, {len(report['issues'])} cases with invariant findings")
     if report["issues"]:raise SystemExit(1)

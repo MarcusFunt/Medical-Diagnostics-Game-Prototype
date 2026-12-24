@@ -109,3 +109,17 @@ feedback. Any evidence-based tuning must preserve versioned prior cases
 and distinguish observed structure/measurement from authored behavior.
 The benchmark and aggregate tools are designed to make future changes
 inspectable; successful software tests do not confer clinical validity.
+
+
+### Reproduce inconclusive cases
+
+The optional `--include-review-candidates` flag on
+`clinical_rubric_audit.py` includes exact generated version/seed coordinates,
+missing and supported reference labels, available uncertainty/partial status
+and invariant findings. Default aggregate schema and values are unchanged.
+The report is developer-only, never an active gameplay projection. Use the
+version and seed to recreate a fictional encounter in a disposable database.
+See [reproduction queue](RUBRIC-REPRODUCTION-20261224.md) and
+[focused ambiguity review](AMBIGUOUS-CASE-REVIEW-20261224.md). Do not tune a
+model simply to make every hidden diagnosis inferable, or treat authored
+certainty as a clinical diagnostic-performance estimate.
