@@ -228,7 +228,8 @@ export class WorkspaceClient {
       ? interviewFailure(result.receipt?.data?.cause || status) : null;
     this.update({ pending: false, issue: null,
       ...(!starting && request.body.kind === "ask_patient" ? { interviewIssue } : {}),
-      message: status === "committed" ? "Change saved." : "No change: " + status + "." });
+      message: status === "committed" ? "Change saved." : status === "not_modeled"
+        ? "This option is not modeled in this fictional encounter; no result was recorded." : "No change: " + status + "." });
     return status === "committed";
   }
   async start(caseId, providerConfiguration, pulseCondition) {

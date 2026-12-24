@@ -1921,7 +1921,9 @@ class SQLiteAuthority:
         if command.kind == "clinical_examine":
             exam_id = data.get("exam_id")
             if not isinstance(exam_id, str) or exam_id not in clinical.examinations_for(model):
-                return Receipt("invalid_command", command.target_id, play["revision"]), False
+                status = ("not_modeled" if isinstance(exam_id,str) and clinical.shared_practice_menu(play["_private_case"])
+                          and exam_id in clinical.SHARED_PRACTICE_EXAMS else "invalid_command")
+                return Receipt(status, command.target_id, play["revision"]), False
             body, supports = clinical.exam(model, now, exam_id, play.get("shared_patient"))
             item = clinical.add_evidence(play, "examination", clinical.EXAMS[exam_id], body, supports,
                                          roles=clinical.examination_roles(exam_id, supports))
@@ -1960,7 +1962,9 @@ class SQLiteAuthority:
         else:
             test_id = data.get("test_id")
             if not isinstance(test_id, str) or test_id not in clinical.investigations_for(model):
-                return Receipt("invalid_command", command.target_id, play["revision"]), False
+                status = ("not_modeled" if isinstance(test_id,str) and clinical.shared_practice_menu(play["_private_case"])
+                          and test_id in clinical.SHARED_PRACTICE_INVESTIGATIONS else "invalid_command")
+                return Receipt(status, command.target_id, play["revision"]), False
             orders = play["clinical"]["orders"]
             if any(o["test_id"] == test_id and o["status"] in {"ordered", "processing"} for o in orders.values()):
                 return Receipt("order_pending", command.target_id, play["revision"]), False

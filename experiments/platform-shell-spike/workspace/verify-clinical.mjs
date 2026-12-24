@@ -194,10 +194,17 @@ try {
   await page.getByRole("button", {name:"Confirm submission"}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   await page.getByText("Iron deficiency anaemia and Anaemia of inflammation").waitFor();
-  await page.getByText("diagnostic accuracy", {exact:true}).locator("xpath=following-sibling::dd[1]")
-    .filter({hasText:"correct"}).waitFor();
-  await page.getByText("evidence binding", {exact:true}).locator("xpath=following-sibling::dd[1]")
-    .filter({hasText:"supported"}).waitFor();
+  await page.getByText("Diagnostic conclusion", {exact:true}).locator("xpath=following-sibling::dd[1]")
+    .filter({hasText:/^Reference match$/}).waitFor();
+  await page.getByText("Support from cited evidence", {exact:true}).locator("xpath=following-sibling::dd[1]")
+    .filter({hasText:/^Supported$/}).waitFor();
+  await page.getByRole("heading",{name:"Your submission"}).waitFor();
+  await page.getByRole("heading",{name:"Review the recorded evidence"}).waitFor();
+  const citedGroup=page.locator("details.work-debrief-group").filter({has:page.getByText(/^Cited observations/)});
+  await citedGroup.locator(":scope > summary").click();
+  const citedCBC=citedGroup.locator("details.work-debrief-observation").filter({has:page.getByText(/^Full blood count . /)});
+  await citedCBC.locator(":scope > summary").click();
+  await citedCBC.getByRole("rowheader",{name:"Haemoglobin",exact:true}).waitFor();
   console.log("Browser encounter: Generate anaemia assessment");
   await openCaseLibrary(page);
   await page.getByRole("button", {name:"Generate anaemia assessment"}).click();
@@ -365,8 +372,8 @@ try {
   await page.getByRole("button", {name:"Review submission"}).click();
   await page.getByRole("button", {name:"Confirm submission"}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
-  await page.getByText("diagnostic accuracy",{exact:true}).locator("xpath=following-sibling::dd[1]")
-    .filter({hasText:"appropriate uncertainty"}).waitFor();
+  await page.getByText("Diagnostic conclusion",{exact:true}).locator("xpath=following-sibling::dd[1]")
+    .filter({hasText:/^Appropriate uncertainty$/}).waitFor();
   await page.reload();
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
@@ -772,6 +779,51 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),judgmentUrl);
+  console.log("Browser encounter: Start shared-catalog practice");
+  await openCaseLibrary(page);
+  // Pin just this synthetic generation request to seed 15 (hepatobiliary).
+  // The actual server handles the normal route, authority, persistence and reports.
+  await page.evaluate(()=>{
+    const original=crypto.randomUUID.bind(crypto);
+    crypto.randomUUID=()=>{crypto.randomUUID=original;return "22f5859e-4ab1-4f90-b2bf-00000000000f";};
+  });
+  await page.getByRole("button",{name:"Start shared-catalog practice",exact:true}).click();
+  await page.getByText(/the assessment menu is shared/).waitFor();
+  const sharedUrl=page.url();
+  await page.getByRole("button",{name:"Examinations",exact:true}).click();
+  const sharedExamCard=page.getByRole("heading",{name:"Physical examination"}).locator("..");
+  assert.equal(await sharedExamCard.getByRole("button",{name:"Examine",exact:true}).count(),5);
+  await sharedExamCard.getByRole("listitem").filter({hasText:"Respiratory examination"}).getByRole("button",{name:"Examine"}).click();
+  await page.getByRole("status").filter({hasText:/not modeled.*no result/i}).waitFor();
+  await page.getByText("No examinations recorded.").waitFor();
+  await sharedExamCard.getByRole("listitem").filter({hasText:"Abdominal examination"}).getByRole("button",{name:"Examine"}).click();
+  await page.getByRole("heading",{name:"Recorded examinations"}).locator("..").getByText("Abdominal examination",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  const sharedOrderCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
+  assert.equal(await sharedOrderCard.getByRole("button",{name:"Order",exact:true}).count(),21);
+  await sharedOrderCard.getByRole("listitem").filter({hasText:"Full blood count"}).getByRole("button",{name:"Order"}).click();
+  await page.getByRole("status").filter({hasText:/not modeled.*no result/i}).waitFor();
+  await page.getByText("No orders.",{exact:true}).waitFor();
+  await page.getByText("No reports have been released.",{exact:true}).waitFor();
+  await sharedOrderCard.getByRole("listitem").filter({hasText:"Liver enzymes"}).getByRole("button",{name:"Order"}).click();
+  await page.getByRole("heading",{name:"Investigation orders"}).locator("..").getByText("Liver enzymes",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader",{name:"ALT",exact:true}).waitFor();
+  if(process.env.GAME_PROOF_DIR) await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"shared-catalog-investigations.png"),fullPage:true});
+  await page.reload();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  assert.equal(await sharedOrderCard.getByRole("button",{name:"Order",exact:true}).count(),21);
+  await page.getByRole("rowheader",{name:"ALT",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("unresolved_assessment");
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),sharedUrl);
   console.log("Browser view: Learning progress");
   await page.getByRole("button",{name:"Learning progress",exact:true}).click();
   await page.getByRole("heading",{name:"Completed fictional assessments"}).waitFor();

@@ -60,10 +60,12 @@ EXPANDED_PRACTICE_VERSION = laboratory.EXPANDED_PRACTICE_VERSION
 COMPREHENSIVE_PRACTICE_VERSION = laboratory.COMPREHENSIVE_PRACTICE_VERSION
 TEN_FAMILY_PRACTICE_VERSION = laboratory.TEN_FAMILY_PRACTICE_VERSION
 JUDGMENT_PRACTICE_VERSION = laboratory.JUDGMENT_PRACTICE_VERSION
+SHARED_PRACTICE_VERSION = laboratory.SHARED_PRACTICE_VERSION
+DEFERRAL_PRACTICE_VERSIONS = (JUDGMENT_PRACTICE_VERSION,SHARED_PRACTICE_VERSION)
 DEFER = "unresolved_assessment"
 DEFER_LABEL = "Defer specific diagnosis: evidence insufficient"
 DEFERRAL_RUBRIC = "mixed-judgment-deferral/1"
-PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION, COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION,JUDGMENT_PRACTICE_VERSION)
+PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION, COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION,JUDGMENT_PRACTICE_VERSION,SHARED_PRACTICE_VERSION)
 PRACTICE_FAMILIES = (patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
                      patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL)
 EXPANDED_PRACTICE_FAMILIES = (*PRACTICE_FAMILIES, patient_state.RENAL_MODEL)
@@ -100,7 +102,7 @@ ACID_BASE_DIAGNOSES = {
 
 
 def diagnosis_catalog_for(model, practice=False):
-    if practice==JUDGMENT_PRACTICE_VERSION:
+    if practice in DEFERRAL_PRACTICE_VERSIONS:
         return {**diagnosis_catalog_for(model,TEN_FAMILY_PRACTICE_VERSION),DEFER:DEFER_LABEL}
     if practice == TEN_FAMILY_PRACTICE_VERSION:
         return {**DIAGNOSES,**ACID_BASE_DIAGNOSES,**renal_clinical.DIAGNOSES,**cardiac_clinical.DIAGNOSES,
@@ -168,6 +170,15 @@ INVESTIGATIONS = {
     "renal_function":{"label":cardiorenal_clinical.RENAL_LABEL,"delay_ms":1800000},
     **water_balance_clinical.PANELS,
 }
+# Pinned /7 adult-assessment menu: availability is not an advance clue to
+# the latent family. These identifiers do not expand model capabilities.
+SHARED_PRACTICE_EXAMS = ("general", "respiratory", "cardiovascular", "pallor", "abdomen")
+SHARED_PRACTICE_INVESTIGATIONS = (
+    "cbc", "chemistry", "abg", "ferritin", "iron_studies", "soluble_transferrin_receptor",
+    "chest_xray", "crp", "ecg", "urinalysis", "beta_hydroxybutyrate", "lactate",
+    "prior_creatinine", "urine_sediment", "bnp", "echo_measurements", "liver_enzymes",
+    "bilirubin_fractionation", "renal_function", "sodium_osmolality", "urine_osmolality_sodium",
+)
 MODALITY_GAPS = (
     {"label": "Ultrasound", "reason": "A case-linked anatomical and acoustic model is not available."},
     {"label": "CT and MRI", "reason": "No case-linked volumetric anatomy and acquisition model is available."},
@@ -433,7 +444,7 @@ def practice_families(version):
         return EXPANDED_PRACTICE_FAMILIES
     if version==COMPREHENSIVE_PRACTICE_VERSION:
         return COMPREHENSIVE_PRACTICE_FAMILIES
-    if version in (TEN_FAMILY_PRACTICE_VERSION,JUDGMENT_PRACTICE_VERSION):
+    if version in (TEN_FAMILY_PRACTICE_VERSION,*DEFERRAL_PRACTICE_VERSIONS):
         return TEN_FAMILY_PRACTICE_FAMILIES
     raise ValueError("invalid practice version")
 
@@ -441,7 +452,7 @@ def practice_families(version):
 def make_practice_case(seed, version=PRACTICE_VERSION):
     if type(seed) is not int or not 0 <= seed <= 2**31 - 1 or version not in PRACTICE_VERSIONS:
         raise ValueError("invalid practice seed")
-    domain = (TEN_FAMILY_PRACTICE_VERSION if version==JUDGMENT_PRACTICE_VERSION else
+    domain = (TEN_FAMILY_PRACTICE_VERSION if version in DEFERRAL_PRACTICE_VERSIONS else
               version if version in (EXPANDED_PRACTICE_VERSION,COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION) else PRACTICE_VERSION)
     families = practice_families(version)
     family = families[int(digest([domain, seed, "family"])[:16], 16) % len(families)]
@@ -817,6 +828,10 @@ def investigations_for(model):
     return {key: INVESTIGATIONS[key] for key in patient_state.case_capabilities(model["version"]).investigations}
 
 
+def shared_practice_menu(case):
+    return case.get("practice_version") == SHARED_PRACTICE_VERSION
+
+
 def report(model, time_ms, test_id, patient=None, *, measured_body=None):
     if test_id not in investigations_for(model):
         raise ValueError("unknown investigation")
@@ -945,13 +960,20 @@ def projection(play):
         presenting["practice_version"] = practice_version
         if play["status"] != "encounter_complete":
             presenting["model_version"] = practice_version
+    shared = shared_practice_menu(case) and play["status"] == "active"
+    exam_catalog = {k:EXAMS[k] for k in SHARED_PRACTICE_EXAMS} if shared else examinations_for(model)
+    investigation_catalog = {k:INVESTIGATIONS[k] for k in SHARED_PRACTICE_INVESTIGATIONS} if shared else investigations_for(model)
     result = {
         "presentation": presenting, "current_vitals": vitals(state_at(model, play["elapsed_ms"], play.get("shared_patient"))),
-        "exams": [{"id": k, "label": v} for k, v in examinations_for(model).items()],
-        "investigations": [{"id": k, "label": v["label"]} for k, v in investigations_for(model).items()],
+        "exams": [{"id": k, "label": v} for k, v in exam_catalog.items()],
+        "investigations": [{"id": k, "label": v["label"]} for k, v in investigation_catalog.items()],
         "diagnosis_catalog": [{"id": k, "label": v} for k, v in diagnosis_catalog_for(model, practice_version or False).items()],
         "orders": orders, "evidence": [public_evidence(e) for e in clinical["evidence"]],
     }
+    if shared:
+        result["unavailable_modalities"] = [*MODALITY_GAPS, {
+            "label":"Shared assessment menu", "reason":"Some listed requests are not modeled in this fictional encounter. A declined request is not a negative finding and cannot be cited. The available model scope is revealed after submission."}]
+        return result
     if patient_state.case_capabilities(model["version"]).modality_gaps:
         result["unavailable_modalities"] = list(MODALITY_GAPS)
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
@@ -982,7 +1004,9 @@ def projection(play):
 
 def public_case(case):
     if case.get("practice_version") in PRACTICE_VERSIONS:
-        label = ("Clinical judgment mixed practice (measurement variation)"
+        label = ("Shared-catalog mixed clinical practice"
+                 if case["practice_version"] == SHARED_PRACTICE_VERSION else
+                 "Clinical judgment mixed practice (measurement variation)"
                  if case["practice_version"] == JUDGMENT_PRACTICE_VERSION else
                  "Ten-family mixed clinical practice (measurement variation)"
                  if case["practice_version"] == TEN_FAMILY_PRACTICE_VERSION else
@@ -1043,7 +1067,7 @@ def validate_submission(play, payload):
         not (reasoning is None or isinstance(reasoning, str) and len(reasoning) <= 1200)):
         raise ValueError("invalid clinical submission")
     if DEFER in differential+concurrent and (leading!=DEFER or differential!=[DEFER] or concurrent
-            or case.get("practice_version")!=JUDGMENT_PRACTICE_VERSION):
+            or case.get("practice_version") not in DEFERRAL_PRACTICE_VERSIONS):
         raise ValueError("deferral must be the sole conclusion in judgment practice")
     return {
         "leading_diagnosis": leading, "differential": list(differential),
@@ -1140,7 +1164,7 @@ def metabolic_evidence_feedback(selected, roles):
 
 def grade(play,submission):
     if DEFER in [submission["leading_diagnosis"],*submission["differential"],*submission["concurrent_diagnoses"]]:
-        if (play["_private_case"].get("practice_version")!=JUDGMENT_PRACTICE_VERSION
+        if (play["_private_case"].get("practice_version") not in DEFERRAL_PRACTICE_VERSIONS
                 or submission["leading_diagnosis"]!=DEFER or submission["differential"]!=[DEFER]
                 or submission["concurrent_diagnoses"]):
             raise ValueError("invalid deferral submission")

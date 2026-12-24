@@ -37,6 +37,9 @@ function fixture() {
           data: { case_id: "Fixture-A", orders: {}, released_results: {} } };
         data = { status: "committed", playthrough_id: "play-1", projection };
         receipts.set(body.command_id, data);
+      } else if (body.kind === "order_clinical_investigation" && body.payload?.test_id === "unsupported-assertion") {
+        data = { receipt: { status: "not_modeled" }, projection };
+        receipts.set(body.command_id, data);
       } else {
         projection = { ...projection, revision: projection.revision + 1 };
         data = { receipt: { status: "committed" }, projection };
@@ -434,4 +437,18 @@ test("committed start without confirmed encounter stays replayable",async()=>{
   assert.deepEqual(server.requests[0],server.requests[1]);
   assert.equal(client.getSnapshot().projection.target_id,"play-1");
   assert.equal(store.getItem(PENDING_KEY),null);
+});
+
+
+test("explicit unmodeled investigation leaves no false observation or pending request", async () => {
+  const server=fixture(),store=storage(),first=make(server,store);
+  await first.initialize();assert.equal(await first.start("Fixture-A"),true);
+  const client=make(server,store,"e91d6ad1-90c4-48b6-9cc3-a1f130da0351");
+  await client.initialize("play-1");
+  const before=client.getSnapshot().projection;
+  assert.equal(await client.command("order_clinical_investigation",{test_id:"unsupported-assertion"}),false);
+  assert.deepEqual(client.getSnapshot().projection,before);
+  assert.equal(store.getItem(PENDING_KEY),null);
+  assert.equal(client.canAct(),true);
+  assert.match(client.getSnapshot().message,/not modeled.*no result/i);
 });

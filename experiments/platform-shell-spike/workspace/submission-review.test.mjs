@@ -150,3 +150,12 @@ test("judgment deferral is available only as a sole explicit conclusion",()=>{
   p.data.clinical.presentation.practice_version="mixed-practice/5";
   assert.throws(()=>makeReview(db,p,d),/deferring/i);
 });
+
+
+test("shared-catalog practice supports sole evidence-bound deferral",()=>{
+  const p={target_id:"synthetic",revision:0,elapsed_ms:0,status:"active",data:{clinical:{
+    presentation:{practice_version:"mixed-practice/7"},diagnosis_catalog:[{id:"unresolved_assessment"},{id:"pneumonia"}],evidence:[],orders:[]}}};
+  const d={leading:"unresolved_assessment",alternative:"",reasoning:"",cited:[]};
+  assert.deepEqual(makeReview(db,p,d).payload.differential,["unresolved_assessment"]);
+  assert.throws(()=>makeReview(db,p,{...d,concurrent:"pneumonia"}),/deferring/i);
+});

@@ -31,8 +31,10 @@ export function ClinicalOverview({ projection, navigate }: {
       <h3>Current observations</h3><Vitals value={c.current_vitals} />
       <p className="work-muted">Fictional teaching encounter. Findings and results share a versioned case model.</p>
       {c.presentation.practice_version && projection.status === "active" &&
-        <p className="work-muted">Mixed-case practice. The family is withheld until feedback; available tests remain model-specific.</p>}
-      {["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6"].includes(c.presentation.practice_version ?? "") &&
+        <p className="work-muted">{c.presentation.practice_version === "mixed-practice/7"
+          ? "Mixed-case practice. The family is withheld until feedback; the assessment menu is shared. Some requests may not be modeled."
+          : "Mixed-case practice. The family is withheld until feedback; available tests remain model-specific."}</p>}
+      {["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7"].includes(c.presentation.practice_version ?? "") &&
         <p className="work-muted">Laboratory variation is fictional and bounded; repeat results may differ.</p>}
     </section>
     <section className="work-card"><h2>Assess the patient</h2>
@@ -76,6 +78,7 @@ export function ClinicalExaminations({ projection, client }: { projection: Proje
   return <>
     <section className="work-card"><h2>Physical examination</h2>
       <p>Choose an examination to record the findings at the current clinical time.</p>
+      {c.presentation.practice_version === "mixed-practice/7" && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. An unmodeled examination records no findings.</p>}
       <ul className="work-list">{c.exams.map(exam => <li key={exam.id}><strong>{exam.label}</strong>
         <button disabled={disabled} onClick={() => void client.command("clinical_examine", { exam_id: exam.id })}>Examine</button>
       </li>)}</ul>
@@ -141,6 +144,7 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
   return <>
     <section className="work-card"><h2>Order investigations</h2>
       <p>Results are collected and released on the clinical clock. Advance time to receive them.</p>
+      {c.presentation.practice_version === "mixed-practice/7" && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. Unmodeled requests return no observation and must not be interpreted as normal results.</p>}
       <ul className="work-list">{c.investigations.map(test => {
         const pending = c.orders.some(o => o.test_id === test.id && ["ordered", "processing"].includes(o.status));
         return <li key={test.id}><strong>{test.label}</strong>

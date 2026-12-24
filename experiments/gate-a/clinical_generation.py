@@ -39,6 +39,8 @@ class GenerationRoute:
 
 
 _ENTRIES=(
+    GenerationRoute("new-practice-shared","Start shared-catalog practice","practice",
+                    "Ten fictional families with a shared examination and investigation menu. Unmodeled requests are explicitly unavailable, not negative findings; evidence-aware deferral remains available.",practice_version=clinical.SHARED_PRACTICE_VERSION),
     GenerationRoute("new-practice-judgment","Start clinical judgment practice","practice",
                     "Ten possible fictional families with laboratory variation and an explicit, evidence-bound option to defer a specific diagnosis.",practice_version=clinical.JUDGMENT_PRACTICE_VERSION),
     GenerationRoute("new-practice-ten-family","Start ten-family mixed-case practice","practice",
