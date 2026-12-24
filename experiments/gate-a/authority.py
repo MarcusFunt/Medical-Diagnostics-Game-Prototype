@@ -1940,7 +1940,7 @@ class SQLiteAuthority:
             exam_id = data.get("exam_id")
             if not isinstance(exam_id, str) or exam_id not in clinical.examinations_for(model):
                 status = ("not_modeled" if isinstance(exam_id,str) and clinical.shared_practice_menu(play["_private_case"])
-                          and exam_id in clinical.SHARED_PRACTICE_EXAMS else "invalid_command")
+                          and exam_id in clinical.shared_practice_examinations(play["_private_case"]) else "invalid_command")
                 return Receipt(status, command.target_id, play["revision"]), False
             body, supports = clinical.exam(model, now, exam_id, play.get("shared_patient"))
             item = clinical.add_evidence(play, "examination", clinical.EXAMS[exam_id], body, supports,

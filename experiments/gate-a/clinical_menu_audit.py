@@ -50,4 +50,4 @@ def audit(version,scratch=None):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--scratch',type=Path);args=p.parse_args()
     print(json.dumps({'scope':'initial public authority menus only, two training and two held-out seeds per family per protocol',
-                      'versions':[audit(v,args.scratch) for v in (clinical.JUDGMENT_PRACTICE_VERSION,clinical.SHARED_PRACTICE_VERSION,clinical.ELEVEN_FAMILY_PRACTICE_VERSION)]},indent=2))
+                      'versions':[audit(v,args.scratch) for v in (clinical.JUDGMENT_PRACTICE_VERSION,clinical.SHARED_PRACTICE_VERSION,clinical.ELEVEN_FAMILY_PRACTICE_VERSION,clinical.THIRTEEN_FAMILY_PRACTICE_VERSION)]},indent=2))

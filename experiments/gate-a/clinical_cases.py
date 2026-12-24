@@ -68,18 +68,20 @@ TEN_FAMILY_PRACTICE_VERSION = laboratory.TEN_FAMILY_PRACTICE_VERSION
 JUDGMENT_PRACTICE_VERSION = laboratory.JUDGMENT_PRACTICE_VERSION
 SHARED_PRACTICE_VERSION = laboratory.SHARED_PRACTICE_VERSION
 ELEVEN_FAMILY_PRACTICE_VERSION = laboratory.ELEVEN_FAMILY_PRACTICE_VERSION
-SHARED_MENU_PRACTICE_VERSIONS = (SHARED_PRACTICE_VERSION,ELEVEN_FAMILY_PRACTICE_VERSION)
+THIRTEEN_FAMILY_PRACTICE_VERSION = laboratory.THIRTEEN_FAMILY_PRACTICE_VERSION
+SHARED_MENU_PRACTICE_VERSIONS = (SHARED_PRACTICE_VERSION,ELEVEN_FAMILY_PRACTICE_VERSION,THIRTEEN_FAMILY_PRACTICE_VERSION)
 DEFERRAL_PRACTICE_VERSIONS = (JUDGMENT_PRACTICE_VERSION,*SHARED_MENU_PRACTICE_VERSIONS)
 DEFER = "unresolved_assessment"
 DEFER_LABEL = "Defer specific diagnosis: evidence insufficient"
 DEFERRAL_RUBRIC = "mixed-judgment-deferral/1"
-PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION, COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION,JUDGMENT_PRACTICE_VERSION,SHARED_PRACTICE_VERSION,ELEVEN_FAMILY_PRACTICE_VERSION)
+PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION, COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION,JUDGMENT_PRACTICE_VERSION,SHARED_PRACTICE_VERSION,ELEVEN_FAMILY_PRACTICE_VERSION,THIRTEEN_FAMILY_PRACTICE_VERSION)
 PRACTICE_FAMILIES = (patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
                      patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL)
 EXPANDED_PRACTICE_FAMILIES = (*PRACTICE_FAMILIES, patient_state.RENAL_MODEL)
 COMPREHENSIVE_PRACTICE_FAMILIES = (*EXPANDED_PRACTICE_FAMILIES,patient_state.CARDIAC_MODEL,patient_state.HEPATIC_MODEL,patient_state.CARDIORENAL_MODEL)
 TEN_FAMILY_PRACTICE_FAMILIES = (*COMPREHENSIVE_PRACTICE_FAMILIES,patient_state.WATER_BALANCE_MODEL)
 ELEVEN_FAMILY_PRACTICE_FAMILIES = (*TEN_FAMILY_PRACTICE_FAMILIES,patient_state.ADRENAL_MODEL)
+THIRTEEN_FAMILY_PRACTICE_FAMILIES = (*ELEVEN_FAMILY_PRACTICE_FAMILIES,patient_state.THYROID_MODEL,patient_state.NUTRITION_MODEL)
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
@@ -115,6 +117,10 @@ if set(extensions.DIAGNOSES)&(set(DIAGNOSES)|set(ACID_BASE_DIAGNOSES)|set(renal_
 
 
 def diagnosis_catalog_for(model, practice=False):
+    if practice == THIRTEEN_FAMILY_PRACTICE_VERSION:
+        # Explicit version-pinned families: adding a future extension must not
+        # silently alter the catalog in already generated /9 encounters.
+        return {**diagnosis_catalog_for(model,ELEVEN_FAMILY_PRACTICE_VERSION),**extensions.THYROID.clinical.DIAGNOSES,**extensions.NUTRITION.clinical.DIAGNOSES}
     if practice == ELEVEN_FAMILY_PRACTICE_VERSION:
         return {**diagnosis_catalog_for(model,SHARED_PRACTICE_VERSION),**adrenal_clinical.DIAGNOSES}
     if practice in DEFERRAL_PRACTICE_VERSIONS:
@@ -513,6 +519,8 @@ def practice_families(version):
         return EXPANDED_PRACTICE_FAMILIES
     if version==COMPREHENSIVE_PRACTICE_VERSION:
         return COMPREHENSIVE_PRACTICE_FAMILIES
+    if version==THIRTEEN_FAMILY_PRACTICE_VERSION:
+        return THIRTEEN_FAMILY_PRACTICE_FAMILIES
     if version==ELEVEN_FAMILY_PRACTICE_VERSION:
         return ELEVEN_FAMILY_PRACTICE_FAMILIES
     if version in (TEN_FAMILY_PRACTICE_VERSION,*DEFERRAL_PRACTICE_VERSIONS):
@@ -523,7 +531,7 @@ def practice_families(version):
 def make_practice_case(seed, version=PRACTICE_VERSION):
     if type(seed) is not int or not 0 <= seed <= 2**31 - 1 or version not in PRACTICE_VERSIONS:
         raise ValueError("invalid practice seed")
-    domain = (ELEVEN_FAMILY_PRACTICE_VERSION if version==ELEVEN_FAMILY_PRACTICE_VERSION else
+    domain = (version if version in (ELEVEN_FAMILY_PRACTICE_VERSION,THIRTEEN_FAMILY_PRACTICE_VERSION) else
               TEN_FAMILY_PRACTICE_VERSION if version in DEFERRAL_PRACTICE_VERSIONS else
               version if version in (EXPANDED_PRACTICE_VERSION,COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION) else PRACTICE_VERSION)
     families = practice_families(version)
@@ -930,7 +938,15 @@ def shared_practice_menu(case):
     return case.get("practice_version") in SHARED_MENU_PRACTICE_VERSIONS
 
 
+def shared_practice_examinations(case):
+    if case.get("practice_version")==THIRTEEN_FAMILY_PRACTICE_VERSION:
+        return (*SHARED_PRACTICE_EXAMS,"neuro_sensation_gait")
+    return SHARED_PRACTICE_EXAMS if shared_practice_menu(case) else ()
+
+
 def shared_practice_investigations(case):
+    if case.get("practice_version") == THIRTEEN_FAMILY_PRACTICE_VERSION:
+        return (*SHARED_PRACTICE_INVESTIGATIONS,"basal_adrenal_markers","thyroid_function","nutritional_vitamin_markers","nutritional_functional_markers")
     if case.get("practice_version") == ELEVEN_FAMILY_PRACTICE_VERSION:
         return (*SHARED_PRACTICE_INVESTIGATIONS,"basal_adrenal_markers")
     if shared_practice_menu(case):
@@ -1093,7 +1109,7 @@ def projection(play):
         if play["status"] != "encounter_complete":
             presenting["model_version"] = practice_version
     shared = shared_practice_menu(case) and play["status"] == "active"
-    exam_catalog = {k:EXAMS[k] for k in SHARED_PRACTICE_EXAMS} if shared else examinations_for(model)
+    exam_catalog = {k:EXAMS[k] for k in shared_practice_examinations(case)} if shared else examinations_for(model)
     investigation_catalog = {k:INVESTIGATIONS[k] for k in shared_practice_investigations(case)} if shared else investigations_for(model)
     result = {
         "presentation": presenting, "current_vitals": vitals(state_at(model, play["elapsed_ms"], play.get("shared_patient"))),
@@ -1142,7 +1158,9 @@ def projection(play):
 
 def public_case(case):
     if case.get("practice_version") in PRACTICE_VERSIONS:
-        label = ("Eleven-family shared clinical practice"
+        label = ("Thirteen-family shared clinical practice (measurement variation)"
+                 if case["practice_version"] == THIRTEEN_FAMILY_PRACTICE_VERSION else
+                 "Eleven-family shared clinical practice"
                  if case["practice_version"] == ELEVEN_FAMILY_PRACTICE_VERSION else
                  "Shared-catalog mixed clinical practice"
                  if case["practice_version"] == SHARED_PRACTICE_VERSION else

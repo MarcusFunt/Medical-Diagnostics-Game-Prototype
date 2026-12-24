@@ -168,3 +168,10 @@ test("eleven-family practice retains sole diagnostic deferral",()=>{
  assert.deepEqual(makeReview(db,p,d).payload.differential,["unresolved_assessment"]);
  assert.throws(()=>makeReview(db,p,{...d,concurrent:"adrenal_axis_marker_unspecified"}),/deferring/i);
 });
+
+test("thirteen-family practice accepts sole explicit deferral and no hidden concurrent diagnosis",()=>{
+ const p={target_id:"synthetic",revision:0,elapsed_ms:0,status:"active",data:{clinical:{presentation:{practice_version:"mixed-practice/9"},diagnosis_catalog:[{id:"unresolved_assessment"},{id:"nutritional_marker_unspecified"}],evidence:[],orders:[]}}};
+ const d={leading:"unresolved_assessment",alternative:"",reasoning:"",cited:[]};
+ assert.deepEqual(makeReview(db,p,d).payload.differential,["unresolved_assessment"]);
+ assert.throws(()=>makeReview(db,p,{...d,concurrent:"nutritional_marker_unspecified"}),/deferring/i);
+});

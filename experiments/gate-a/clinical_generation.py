@@ -40,6 +40,8 @@ class GenerationRoute:
 
 
 _ENTRIES=(
+    GenerationRoute("new-practice-thirteen","Start thirteen-family shared practice","practice",
+                    "Thirteen fictional families, including thyroid and nutritional neurological assessment; shared menu, bounded measurement variation and evidence-aware deferral.",practice_version=clinical.THIRTEEN_FAMILY_PRACTICE_VERSION),
     GenerationRoute("new-practice-eleven","Start eleven-family shared practice","practice",
                     "Eleven fictional families including adrenal-axis patterns, shared assessment menu, bounded measurement variation and evidence-aware deferral.",practice_version=clinical.ELEVEN_FAMILY_PRACTICE_VERSION),
     GenerationRoute("new-practice-shared","Start shared-catalog practice","practice",
