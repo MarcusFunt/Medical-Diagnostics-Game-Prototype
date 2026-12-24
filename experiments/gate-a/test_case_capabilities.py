@@ -44,6 +44,7 @@ GOLDEN = {
     "adult-cardiac-v11":"ac2fb02c57e113f7e3abc4827fe7472e60811426092f5c1c203594573e6b8b79",
     "adult-hepatic-v12":"a2f427ed0b131da457bb02eb9035ad82a9a5bd30b26a2813c3aa2fe18e6b5b73",
     "adult-cardiorenal-v13":"5ba36d17dd9f07055f43c6bf19ed33028d741c2d65eaba81abb78c5fd0fcae74",
+    "adult-water-balance-v14":"606c39685b1cb33cd8a023bc4011148a4ce2e40e292166f7e5cdef50078c17ee",
     "mixed-practice/1":"89e98ff18764295429d18baae61ec7f468180a2604e5edf1c2e78850236ac30f",
     "mixed-practice/2":"06cc009e06c39078b3aff07ab9dc922252bc2783a3b4b94df72ceb9601eed16a",
     "mixed-practice/3":"c290accf3e079c6fbdecaf353aad3d31bac14ef4afa5d4a416c0b2c69ab8a8aa",
@@ -148,6 +149,14 @@ class CaseCapabilitiesTest(unittest.TestCase):
                     body,supports=clinical.report(model,time,panel,snap)
                     rows.append({"seed":seed,"time":time,"panel":panel,"body":body,"supports":supports})
         self.assertEqual(canonical_sha256(rows),"91550fddcf334aa04b507ad365db67708a95c9b2a5c0e58eaa962cbc15e90b9b")
+
+    def test_focused_water_balance_metadata_is_pinned(self):
+        v=patient.WATER_BALANCE_MODEL
+        model=clinical.make_case(0,v)["clinical_model"]
+        metadata={"v":v,"investigations":[[k,val] for k,val in clinical.investigations_for(model).items()],
+              "examinations":[[k,val] for k,val in clinical.examinations_for(model).items()],
+              "diagnoses":[[k,val] for k,val in clinical.diagnosis_catalog_for(model).items()]}
+        self.assertEqual(canonical_sha256(metadata),"0f99705836ed5829f025e7c80ea3e6731ca3c44e512bdcbe0bc8eed42d866c46")
 
     def test_new_global_investigation_cannot_leak_into_old_saved_cases(self):
         with patch.dict(clinical.INVESTIGATIONS,{"future-unmodeled-test":{"label":"Future laboratory","delay_ms":900000}}):

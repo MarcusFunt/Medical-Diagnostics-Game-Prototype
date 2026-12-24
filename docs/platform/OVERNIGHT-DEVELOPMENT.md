@@ -1206,3 +1206,43 @@ player Python 34 + JS 43, workspace 91, production build, and 384 actual
 public synthetic projections passed. Full Chromium passed including
 creation, released varied lab, cross-family selection, submission and
 reload. No clinical validation, real patient data, or model API calls.
+
+### Sodium and water balance assessment v14
+
+A focused fictional assessment with independent extrarenal solute-loss and
+water-retention contributors. Both influence a shared simplified
+exchangeable solute/water ratio; electrolyte values, calculated total and
+effective osmolarity, and the separately authored serum osmolality proxy
+are kept distinct (mOsm/L versus mOsm/kg). This is not a calibrated
+hormonal/renal model, SIADH diagnosis, treatment or dosing guidance.
+
+Two managed panels (serum sodium/osmolality and spot urine sodium/
+osmolality), general examination and targeted history expose overlapping
+findings. The rubric requires compatible paired serum/urine source times
+within 15 minutes; the actual authority regression demonstrates that a
+30-minute separation removes paired support without changing reference
+accuracy. The four targeted dialogue topics (nausea, headache, confusion,
+fluid loss) are scoped to v14 through the shared static vocabulary and
+tested via a local mock model bridge; no private truth sent to a model.
+No unsupported endocrine tests or other laboratories returned as normal.
+
+Primary qualitative background: https://pubmed.ncbi.nlm.nih.gov/21218377/,
+https://pubmed.ncbi.nlm.nih.gov/18477658/,
+https://pubmed.ncbi.nlm.nih.gov/16006260/,
+https://pubmed.ncbi.nlm.nih.gov/6537784/ and
+https://pubmed.ncbi.nlm.nih.gov/31983046/. These do not quantitatively
+calibrate the authored proxies or establish clinical thresholds.
+
+12,000 broad synthetic draws; 1,200 pinned profiles and 30,000 state-time
+snapshots. Group sodium ranges 125.2–133.2 /123.7–132.0 /118.3–130.5
+mmol/L; effective calculated osmolarity 255.9–271.6 /251.8–269.7
+/241.4–265.9 mOsm/L; authored serum proxy 257.8–282.9 /252.9–278.6
+/246.7–274.5 mOsm/kg. Spot urine sodium and osmolality overlap.
+Eleven focused red/green tests, eleven capability/previous fingerprint
+tests, actual authority route replay and scope test, four JS gateway
+checks passed. Native Gate A 406 (2 optional skips), Python platform 34,
+JS contract 58, player Python 35 + JS 44, workspace 91, production build,
+402 actual public projections and full Chromium (including generation,
+scoped dialogue, labs, reasoning, submission and reload) PASS 05:50:28 CET.
+No real patient data, clinical validation, actual treatment, or external
+model calls.

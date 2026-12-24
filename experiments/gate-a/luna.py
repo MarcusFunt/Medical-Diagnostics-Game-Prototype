@@ -30,8 +30,8 @@ class LunaStub:
             return {"status": outcome}
         if purpose == "clinical_dialogue":
             from clinical_cases import classify,topic_ids
-            from patient_state import HEPATIC_MODEL
-            version=HEPATIC_MODEL if safe_context.get("topics")==topic_ids(HEPATIC_MODEL) else None
+            from patient_state import HEPATIC_MODEL,WATER_BALANCE_MODEL
+            version=next((v for v in (HEPATIC_MODEL,WATER_BALANCE_MODEL) if safe_context.get("topics")==topic_ids(v)),None)
             return {"status": "success", "topic_id": classify(str(safe_context.get("question", "")),version)}
         if purpose == "dialogue":
             facts = safe_context.get("facts", [])

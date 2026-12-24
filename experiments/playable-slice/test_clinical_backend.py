@@ -309,6 +309,29 @@ class ClinicalBackendTest(unittest.TestCase):
         restored=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":first["playthrough_id"]})
         self.assertEqual(restored["projection"]["data"]["clinical"],clinical)
 
+    def test_water_balance_route_replay_and_scoped_panel(self):
+        manifest=self.boot["clinical_generation_routes"]
+        self.assertIn("new-water-balance",{x["id"] for x in manifest})
+        request={"op":"start","case_id":"new-water-balance","command_id":str(uuid.uuid4()),"database_id":self.db_id}
+        first,replay=backend.handle(request),backend.handle(request)
+        self.assertEqual(first["status"],"committed")
+        self.assertEqual(first["playthrough_id"],replay["playthrough_id"])
+        clinical=first["projection"]["data"]["clinical"]
+        self.assertEqual(clinical["presentation"]["model_version"],patient_state.WATER_BALANCE_MODEL)
+        self.assertEqual([x["id"] for x in clinical["investigations"]],
+                         ["sodium_osmolality","urine_osmolality_sodium"])
+        play=first["playthrough_id"]
+        def command(kind,payload,revision):
+            return backend.handle({"op":"command","kind":kind,"payload":payload,"playthrough_id":play,
+                "database_id":self.db_id,"expected_revision":revision,"command_id":str(uuid.uuid4())})
+        self.assertEqual(command("order_clinical_investigation",{"test_id":"sodium_osmolality"},0)["receipt"]["status"],"committed")
+        self.assertEqual(command("wait",{"duration_ms":3600000},1)["receipt"]["status"],"committed")
+        state=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":play})
+        e=state["projection"]["data"]["clinical"]["evidence"][0]
+        self.assertEqual(e["acquisition"]["method"],"authored-sodium-osmolality/1")
+        self.assertTrue({"Calculated osmolarity","Calculated effective osmolarity","Simulated measured serum osmolality"}
+                        <= {m["name"] for m in e["body"]["measurements"]})
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

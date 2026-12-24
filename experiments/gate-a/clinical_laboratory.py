@@ -6,6 +6,7 @@ from contracts.platform_v1 import canonical_sha256
 import patient_state
 import measurement_uncertainty as noise
 import hepatic_evidence
+import water_balance_evidence
 
 CBC_METHOD = "authored-cbc/1"
 CBC_SCHEMA = "clinical-cbc-acquisition/1"
@@ -21,6 +22,8 @@ ACID_BASE_METHODS = {"chemistry": "authored-acid-base-chemistry/1",
                      "beta_hydroxybutyrate": "authored-blood-bhb/1", "lactate": "authored-blood-lactate/1"}
 CARDIAC_METHODS = {"bnp":"authored-bnp/1"}
 CARDIORENAL_METHODS={**CARDIAC_METHODS,"renal_function":"authored-renal-function/1"}
+WATER_BALANCE_METHODS={"sodium_osmolality":"authored-sodium-osmolality/1",
+                       "urine_osmolality_sodium":"authored-spot-urine-osmolality-sodium/1"}
 HEPATIC_METHODS = {"liver_enzymes":"authored-liver-enzymes/1",
                    "bilirubin_fractionation":"authored-bilirubin-fractionation/1"}
 COMPOSED_METHODS = {"iron_studies": "authored-iron-studies/1", "ferritin": "authored-ferritin/1",
@@ -60,6 +63,19 @@ PANELS = {"cbc": CBC, "chemistry": CHEMISTRY, "abg": ABG}
 CARDIAC_PANELS = {"bnp":(("bnp","BNP","pg/mL","Illustrative; context dependent"),)}
 CARDIORENAL_RENAL=tuple(spec for spec in CHEMISTRY if spec[0] in {"potassium","serum_total_co2","creatinine","urea_nitrogen"})
 CARDIORENAL_PANELS={**CARDIAC_PANELS,"renal_function":CARDIORENAL_RENAL}
+WATER_BALANCE_PANELS={
+    "sodium_osmolality":(("sodium","Sodium","mmol/L","135-145 (illustrative)"),
+        ("potassium","Potassium","mmol/L","3.5-5.1 (illustrative)"),
+        ("chloride","Chloride","mmol/L","98-107 (illustrative)"),
+        ("glucose","Glucose","mmol/L","Context dependent"),
+        ("urea","Urea","mmol/L","3-7 (illustrative)"),
+        ("creatinine","Creatinine","µmol/L","Context dependent"),
+        ("calculated_osmolarity","Calculated osmolarity","mOsm/L","2*Na + glucose + urea"),
+        ("effective_osmolarity","Calculated effective osmolarity","mOsm/L","2*Na + glucose"),
+        ("serum_osmolality","Simulated measured serum osmolality","mOsm/kg","Illustrative proxy")),
+    "urine_osmolality_sodium":(("urine_sodium","Urine sodium","mmol/L","Context dependent spot sample"),
+        ("urine_osmolality","Urine osmolality","mOsm/kg","Context dependent spot sample")),
+}
 HEPATIC_PANELS={
     "liver_enzymes":(("alt","ALT","U/L","ULN 40 (illustrative)"),("ast","AST","U/L","ULN 40 (illustrative)"),
                      ("alp","Alkaline phosphatase","U/L","ULN 120 (illustrative)"),("ggt","GGT","U/L","ULN 48 (illustrative)"),
@@ -106,6 +122,8 @@ def managed(panel, model_version):
 
 
 def specifications(panel, model_version):
+    if model_version == patient_state.WATER_BALANCE_MODEL:
+        return WATER_BALANCE_PANELS[panel]
     if model_version == patient_state.CARDIORENAL_MODEL:
         return CARDIORENAL_PANELS[panel]
     if model_version == patient_state.HEPATIC_MODEL:
@@ -156,6 +174,10 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
             result["notes"] = ["This fictional teaching panel includes haemoglobin, MCV and white cell count only."]
         else:
             result["notes"] = ["Fictional simulated measurements and illustrative adult reference intervals."]
+            if panel == "sodium_osmolality":
+                result["notes"].append("Calculated osmolarity (mOsm/L) includes urea; calculated effective osmolarity excludes it. The separate authored measured-osmolality proxy (mOsm/kg) is not analyzer-calibrated.")
+            if panel == "urine_osmolality_sodium":
+                result["notes"].append("Spot urine concentrations, not timed excretion. Interpret alongside a temporally compatible serum panel; this fictional result cannot establish an endocrine diagnosis.")
             if panel == "renal_function":
                 result["notes"].append("Scoped fictional renal function panel; no calibrated eGFR, full chemistry or measured timed urine output.")
             if panel == "liver_enzymes":
@@ -173,6 +195,8 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
 
 def evidence_roles(body, sex, panel="cbc"):
     """Derive evidence roles from released values without asserting a diagnosis."""
+    if panel in WATER_BALANCE_PANELS:
+        return sorted(water_balance_evidence.evidence_roles([{"kind":"investigation","source_ms":0,"label":water_balance_evidence.PANELS[panel]["label"],"body":body}]))
     if panel == "renal_function":
         entries=body["measurements"]
         expected={name:unit for _,name,unit,_ in CARDIORENAL_RENAL}
@@ -261,6 +285,7 @@ def capture(patient, order_id, panel="cbc", *, protocol=None):
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
         "method": (CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
                    else ACID_BASE_METHODS[panel] if version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_METHODS
+                   else WATER_BALANCE_METHODS[panel] if version == patient_state.WATER_BALANCE_MODEL and panel in WATER_BALANCE_METHODS
                    else CARDIORENAL_METHODS[panel] if version == patient_state.CARDIORENAL_MODEL and panel in CARDIORENAL_METHODS
                    else HEPATIC_METHODS[panel] if version == patient_state.HEPATIC_MODEL and panel in HEPATIC_METHODS
                    else CARDIAC_METHODS[panel] if version == patient_state.CARDIAC_MODEL and panel in CARDIAC_METHODS

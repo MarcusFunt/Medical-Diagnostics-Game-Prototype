@@ -26,6 +26,8 @@ import cardiac_pathology
 import hepatic_population
 import hepatic_pathology
 import cardiorenal_population
+import water_balance_population
+import water_balance_pathology
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
@@ -41,6 +43,7 @@ RENAL_MODEL = "adult-renal-v10"
 CARDIAC_MODEL = "adult-cardiac-v11"
 HEPATIC_MODEL = "adult-hepatic-v12"
 CARDIORENAL_MODEL = "adult-cardiorenal-v13"
+WATER_BALANCE_MODEL = "adult-water-balance-v14"
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -106,6 +109,8 @@ CASE_CAPABILITIES = MappingProxyType({
     CARDIORENAL_MODEL: CaseCapabilities(("bnp","echo_measurements","chest_xray","renal_function","prior_creatinine","urine_sediment"),
                                     frozenset(("bnp","renal_function")),("general","respiratory","cardiovascular"),
                                     True,False,True,frozenset(("echo_measurements","chest_xray","prior_creatinine","urine_sediment"))),
+    WATER_BALANCE_MODEL: CaseCapabilities(("sodium_osmolality","urine_osmolality_sodium"),
+                                    frozenset(("sodium_osmolality","urine_osmolality_sodium")),("general",),True,False,True),
 })
 SIGNAL_MODELS = frozenset(version for version, capability in CASE_CAPABILITIES.items() if capability.waveform_ecg)
 SUPPORTED_MODELS = frozenset(CASE_CAPABILITIES)
@@ -152,12 +157,16 @@ UNITS = {
     "state.alt":"U/L", "state.ast":"U/L", "state.alp":"U/L", "state.ggt":"U/L", "state.liver_r_ratio":"1",
     "state.total_bilirubin":"umol/L", "state.direct_bilirubin":"umol/L", "state.indirect_bilirubin":"umol/L",
     "state.scleral_icterus":None, "state.ruq_tenderness":None,
+    "state.urea":"mmol/L","state.calculated_osmolarity":"mOsm/L","state.effective_osmolarity":"mOsm/L",
+    "state.serum_osmolality":"mOsm/kg","state.urine_osmolality":"mOsm/kg","state.urine_sodium":"mmol/L",
+    "state.slowed_responses":None,
 }
 CATEGORIES = {
     "state.dry_mucosa": {"present","absent"},
     "state.basal_crackles":{"present","absent"}, "state.peripheral_oedema":{"present","absent"},
     "state.radiographic_congestion":{"present","absent"}, "state.filling_clue":{"present","absent"},
     "state.scleral_icterus":{"present","absent"}, "state.ruq_tenderness":{"present","absent"},
+    "state.slowed_responses":{"present","absent"},
     "state.granular_casts": {"not_seen","few","several"},
     "state.tubular_cells": {"not_seen","few","several"},
     "state.iron_stores": {"reduced", "adequate"},
@@ -189,6 +198,15 @@ def _check_model(model, time_ms):
     if model["version"] in ACUTE_MODELS and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
+    if model["version"] == WATER_BALANCE_MODEL:
+        expected=water_balance_population.profile(model["seed"])
+        selection=expected["pathologies"]
+        if (model["infection"] or model["iron_deficiency"]
+                or any(not multisystem_population.pinned_equal(model.get(k),expected[k])
+                       for k in ("phenotype","pathologies","age","sex","variation"))
+                or any(type(model.get(k)) is not bool or model[k]!=(k in selection)
+                       for k in (water_balance_pathology.SOLUTE_LOSS,water_balance_pathology.WATER_RETENTION))):
+            raise ValueError("invalid pinned water-balance phenotype")
     if model["version"] == CARDIORENAL_MODEL:
         expected=cardiorenal_population.profile(model["seed"])
         selection=expected["pathologies"]
@@ -419,9 +437,20 @@ def _cardiorenal_values(model,time_ms):
             for k,v in observed.items()}
 
 
+def _water_balance_values(model,time_ms):
+    observed=water_balance_population.trajectory(model,time_ms)
+    q=model["phenotype"]
+    observed.update(dry_mucosa="present" if q["dry_mucosa"] else "absent",
+                    slowed_responses="present" if q["slowed_responses"] else "absent")
+    return {"state."+k:{"value":v,"unit":UNITS["state."+k],"owner":OWNER,"status":"known"}
+            for k,v in observed.items()}
+
+
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    if model["version"] == WATER_BALANCE_MODEL:
+        return _water_balance_values(model,time_ms)
     if model["version"] == CARDIORENAL_MODEL:
         return _cardiorenal_values(model,time_ms)
     if model["version"] == HEPATIC_MODEL:
@@ -530,6 +559,19 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
+    if model["version"] == WATER_BALANCE_MODEL:
+        baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,
+                  "volume_depletion":False,"hyperglycemia":False}
+        reports=knowledge_for(baseline)
+        unknown=reports["unknown"]["text"]
+        authored=water_balance_population.symptom_report(model)
+        result={topic:{**fact,"text":authored.get(topic,unknown),
+                       "certainty":"approximate" if topic in authored else "unknown"}
+                for topic,fact in reports.items()}
+        for topic,text in authored.items():
+            if topic not in result:
+                result[topic]={"text":text,"source":"patient_report","kind":"experience","certainty":"approximate"}
+        return result
     if model["version"] == CARDIORENAL_MODEL:
         baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,
                   "volume_depletion":False,"hyperglycemia":False}
@@ -708,6 +750,8 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         body["conditions"]["anemia_of_inflammation"] = model["anemia_of_inflammation"]
     if model["version"] == RESPIRATORY_MODEL:
         body["conditions"]["asthma"] = model["asthma"]
+    if model["version"] == WATER_BALANCE_MODEL:
+        body["conditions"].update({k:model[k] for k in (water_balance_pathology.SOLUTE_LOSS,water_balance_pathology.WATER_RETENTION)})
     if model["version"] == CARDIORENAL_MODEL:
         body["conditions"].update({k:model[k] for k in ("heart_failure","cardiac_associated_renal_impairment",
                     "acute_tubular_injury",cardiac_pathology.SYSTOLIC,cardiac_pathology.FILLING)})

@@ -44,5 +44,29 @@
     "jaundice",
     "abdominal_discomfort",
     "unknown"
+  ],
+  "adult-water-balance-v14": [
+    "blood_loss",
+    "urination",
+    "thirst",
+    "fluid_intake",
+    "diet",
+    "sputum",
+    "cough",
+    "fever",
+    "chest_pain",
+    "breath",
+    "fatigue",
+    "medication",
+    "smoking",
+    "history",
+    "exposure",
+    "onset",
+    "presenting",
+    "nausea",
+    "headache",
+    "confusion",
+    "fluid_loss",
+    "unknown"
   ]
 }

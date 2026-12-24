@@ -142,3 +142,14 @@ families, nine in total. The new measurement protocol preserves the
 existing bounded variation and extends it to BNP, liver enzymes, bilirubin
 fractions and the narrow renal panel. Derived results follow the rounded
 observed primitives. Earlier practice formats remain replayable.
+
+### Sodium/water balance assessment
+
+Focused v14 models extrarenal solute loss, water retention or their
+coexistence. Timed serum and spot urine panels provide overlapping
+findings. Calculated osmolarity is distinguished from the authored measured
+serum-osmolality proxy. Evidence pairing uses the actual collection time;
+the fictional rubric requires a near-contemporaneous pair. A limited
+version-scoped interview includes nausea, headache, confusion and fluid
+loss. No clinical SIADH diagnosis, endocrine testing, dosing or treatment
+simulation is implied.

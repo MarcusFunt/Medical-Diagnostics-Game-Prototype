@@ -38,3 +38,13 @@ test("hepatobiliary vocabulary is exactly scoped and cannot expose arbitrary pri
   assert.equal(normalizeLunaResult("clinical_dialogue",'{"topic_id":"itch"}',["itch","unknown"]).status,
                "unsupported_assertion");
 });
+
+test("water-balance vocabulary is distinct from hepatic and legacy scopes",()=>{
+  const water=[...topics.slice(0,-1),"nausea","headache","confusion","fluid_loss","unknown"];
+  const ctx={question:"Have you had a headache and diarrhoea?",topics:water,private_fact:"not sent"};
+  assert.deepEqual(restrictModelInput("clinical_dialogue_multi",ctx),{question:ctx.question,topics:water});
+  assert.equal(normalizeLunaResult("clinical_dialogue_multi",'{"topic_ids":["headache","fluid_loss"]}',water).status,"success");
+  assert.equal(normalizeLunaResult("clinical_dialogue_multi",'{"topic_ids":["headache"]}').status,"unsupported_assertion");
+  assert.equal(normalizeLunaResult("clinical_dialogue_multi",'{"topic_ids":["itch"]}',water).status,"unsupported_assertion");
+  assert.throws(()=>restrictModelInput("clinical_dialogue_multi",{...ctx,topics:[...water,"itch"]}));
+});

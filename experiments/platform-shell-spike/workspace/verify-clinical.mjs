@@ -545,6 +545,36 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),comprehensiveUrl);
+  console.log("Browser encounter: Generate sodium/water balance assessment");
+  await page.getByRole("button",{name:"Generate sodium/water balance assessment",exact:true}).click();
+  await page.waitForURL(url=>url.href!==comprehensiveUrl);
+  const waterUrl=page.url();
+  await page.getByText("Fatigue and feeling generally unwell",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Interview",exact:true}).click();
+  await page.getByLabel("Question for the patient").fill("Have you had a headache, nausea and diarrhoea?");
+  await page.getByRole("button",{name:"Ask patient"}).click();
+  await page.getByText(/I've had a dull headache|I haven't noticed a new headache/).waitFor();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  const waterCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
+  assert.equal(await waterCard.getByRole("listitem").filter({hasText:"Chemistry panel"}).count(),0);
+  for(const label of ["Sodium and osmolality panel","Spot urine sodium and osmolality"])
+    await waterCard.getByRole("listitem").filter({hasText:label}).getByRole("button",{name:"Order"}).click();
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  for(const label of ["Sodium","Calculated effective osmolarity","Simulated measured serum osmolality","Urine osmolality","Urine sodium"])
+    await page.getByRole("rowheader",{name:label,exact:true}).waitFor();
+  await page.getByText(/^Sample lab-[0-9a-f]{24} . authored-sodium-osmolality\/1$/).waitFor();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("hypotonic_sodium_imbalance_unspecified");
+  for(const label of ["Sodium and osmolality panel","Spot urine sodium and osmolality"])
+    await page.getByRole("checkbox",{name:new RegExp("Cite "+label)}).check();
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),waterUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

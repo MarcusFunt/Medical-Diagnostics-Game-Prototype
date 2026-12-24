@@ -119,6 +119,23 @@ test("one model request retrieves multiple grounded topics through a fresh gatew
     assert.equal(oldRejected.projection.revision,answer.projection.revision);
     assert.ok(!lastContext.topics.includes("itch"));
     assert.equal(calls,5);
+    const water=await post("/api/start",{case_id:"new-water-balance",
+      command_id:randomUUID(),database_id:initial.database_id});
+    assert.equal(water.status,"committed");
+    replyTopics=["fluid_loss","headache","nausea"];
+    const waterAnswer=await askH(water.playthrough_id,"Have you had a headache, nausea and diarrhoea?");
+    assert.equal(waterAnswer.receipt.status,"committed");
+    assert.deepEqual(waterAnswer.projection.data.dialogue_history.at(-1).fact_refs,
+                     ["headache","nausea","fluid_loss"]);
+    assert.ok(lastContext.topics.includes("headache"));
+    assert.ok(!lastContext.topics.includes("itch"));
+    assert.equal(calls,6);
+    const hepaticRejected=await askH(hPlay,"Have you had a headache?");
+    assert.equal(hepaticRejected.receipt.status,"dialogue_blocked");
+    assert.equal(hepaticRejected.projection.revision,hepaticAnswer.projection.revision);
+    assert.ok(lastContext.topics.includes("itch"));
+    assert.ok(!lastContext.topics.includes("headache"));
+    assert.equal(calls,7);
   } finally {
     if (child && child.exitCode === null) { child.kill(); await once(child, "exit"); }
     await new Promise(resolve => provider.close(resolve));

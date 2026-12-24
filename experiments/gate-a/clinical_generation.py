@@ -58,6 +58,7 @@ _ENTRIES=(
     GenerationRoute("new-cardiac","Generate cardiac assessment","focused","Pump and filling clues, BNP and written echo measurements.",patient.CARDIAC_MODEL),
     GenerationRoute("new-hepatic","Generate hepatobiliary assessment","focused","Liver enzymes, bilirubin fractions and overlapping patient reports.",patient.HEPATIC_MODEL),
     GenerationRoute("new-cardiorenal","Generate cardiorenal assessment","focused","Shared cardiac circulation and time-dependent renal clearance.",patient.CARDIORENAL_MODEL),
+    GenerationRoute("new-water-balance","Generate sodium/water balance assessment","focused","Overlapping solute-loss and water-retention markers; paired serum and spot urine.",patient.WATER_BALANCE_MODEL),
 )
 ROUTES=MappingProxyType({route.id:route for route in _ENTRIES})
 if len(ROUTES)!=len(_ENTRIES):
