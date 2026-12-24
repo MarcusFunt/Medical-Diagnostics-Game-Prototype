@@ -1271,3 +1271,53 @@ player Python 36 + JS 44, workspace 91, build and 462 actual public
 synthetic projections. Full Chromium passed including measured result,
 cross-family choice, submission and reload. No clinical validation,
 external model call, or private patient data.
+
+### Evidence grading, database identity and developer audit hardening
+
+A 77-case disposable audit revealed an older v1/v2 rubric could credit an
+incorrect selected diagnosis with the reference diagnosis's evidence
+(6/6 reproduced examples). Newly submitted v1/v2 cases now use the
+versioned adult-dyspnoea-rubric/2 with visible selected-diagnosis evidence;
+correct cited answers remain supported, wrong choices no longer borrow
+support. Unmarked old completed feedback restores unchanged. Actual
+targeted red/green tests passed for both model versions.
+
+A separate cold-bootstrap test reproduced an identity-replacement race:
+the old path created fixture/starter entries after the local database
+identity changed, before returning database_mismatch. Bootstrap writes
+now bind the initial identity. The regression verifies the replacement
+database remains unseeded. An initialized workspace uses its one
+authorized batch snapshot rather than deserializing the state for two
+redundant catalog checks. Starter identifiers use the existing digest
+formula without constructing full models. Actual red/green tests and
+previous case fingerprints passed. In a disposable source-copy benchmark
+with learning aggregation (five warm reads each, lightweight fictional
+sessions), loads dropped from 3 to 1; median times 208.14→184.02 ms (10
+sessions), 261.82→231.71 ms (30), 349.68→275.88 ms (60).
+Directional local timings, not browser/network latency or service-level
+guarantee; native engineering/reference capabilities unchanged.
+
+New developer-only tools: synthetic population summaries, offline
+distribution plots, manually reviewed exact-unit/context aggregate
+comparison, rubric stress audit and isolated workspace benchmark.
+Each refuses unsupported scope or malformed relevant inputs and does not
+read a real game DB or clinical dataset. Documentation:
+[FICTIONAL-VALIDATION.md](FICTIONAL-VALIDATION.md).
+Actual branch audit (147 fictional encounters, 1,555 alternative choices,
+zero uncited/correct/cross-family support invariant violations; 147 exact
+restores). Standardized additional interview adds 270 evidence items to
+the same prior released tests: 85/30/32 supported/partial/insufficient with
+generic history becomes 103/25/19. Twelve cases still had no modeled
+supported conclusion after standardized assessment. This motivates an
+explicit, evidence-bound deferral mode, not clinical diagnostic
+calibration or hidden-truth guessing. See [RUBRIC-AUDIT-20261224.md](RUBRIC-AUDIT-20261224.md).
+
+Native Gate A 431 (2 optional skips), Python platform 34, JS contract 58,
+player Python 40 + JS 44, workspace 91, production build and 462 actual
+public synthetic projections passed. Full Chromium PASS 06:19:17 CET.
+A further isolated offline HTML report-shape validation regression was
+reproduced in scratch (checksum is not authentication; escaped malformed
+count field could otherwise inject markup), fixed, copied after this full
+verification and all four targeted report tests passed on actual branch.
+The next full suite includes the additional report regression. No external
+model calls, live game DB, real patient data, or publishing.

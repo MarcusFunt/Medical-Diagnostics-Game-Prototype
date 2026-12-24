@@ -159,3 +159,8 @@ families in total) with bounded measured serum/urine variability. The
 calculated osmolarities are recomputed from the observed rounded
 primitives; observed pairing and provenance remain explicit. Previous
 formats are still available and their saved acquisitions are immutable.
+
+Historical v1/v2 dyspnoea cases now use a corrected selected-evidence
+rubric for new submissions. Previously completed, unmarked legacy
+feedback retains its original rubric and exact replay; do not compare
+non-equivalent historical evidence scores as if they were revised scores.

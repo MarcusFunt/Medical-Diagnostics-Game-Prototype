@@ -42,6 +42,7 @@ from contracts.clinical_dialogue_topics import topic_vocabulary
 
 MODEL_VERSION = patient_state.MULTIMODAL_MODEL
 RUBRIC_VERSION = "adult-dyspnoea-rubric-v1"
+LEGACY_REVISED_RUBRIC = "adult-dyspnoea-rubric/2"
 ACUTE_RUBRIC = "adult-acute-rubric-v3"
 COMPOSED_RUBRIC = "adult-anaemia-composition-rubric/2"
 METABOLIC_RUBRIC = "adult-metabolic-rubric/1"
@@ -317,10 +318,15 @@ def digest(value):
     raw = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
-def make_case(seed, version=MODEL_VERSION):
+def case_id_for(seed, version=MODEL_VERSION):
     if (type(seed) is not int or not 0 <= seed <= 2**31 - 1 or not isinstance(version, str)
             or version not in patient_state.SUPPORTED_MODELS):
         raise ValueError("invalid seed")
+    return "clinical-" + digest([version, seed])[:16]
+
+
+def make_case(seed, version=MODEL_VERSION):
+    case_id=case_id_for(seed,version)
     profile = ("pneumonia", "iron_deficiency_anemia", "both")[seed % 3]
     renal = version == patient_state.MULTIMODAL_MODEL and seed % 6 >= 3
     sex = "female" if (seed // 3) % 2 == 0 else "male"
@@ -407,7 +413,6 @@ def make_case(seed, version=MODEL_VERSION):
         if varied is not None:
             model.update(demographic)
             model["phenotype"] = varied["phenotype"]
-    case_id = "clinical-" + digest([version, seed])[:16]
     return {
         "case_id": case_id, "case_version_id": case_id + ":" + version,
         "schema_version": 1, "initial_state": {}, "trajectory": [],
@@ -1054,7 +1059,9 @@ def validate_submission(play, payload):
            {"rubric_version": ACUTE_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.MULTIMODAL_MODEL else
            {"rubric_version": COMPOSED_RUBRIC}
-           if play["_private_case"]["clinical_model"]["version"] in patient_state.COMPOSED_MODELS else {}),
+           if play["_private_case"]["clinical_model"]["version"] in patient_state.COMPOSED_MODELS else
+           {"rubric_version": LEGACY_REVISED_RUBRIC}
+           if play["_private_case"]["clinical_model"]["version"] in (patient_state.MODEL,patient_state.LAB_MODEL) else {}),
     }
 
 
@@ -1121,7 +1128,9 @@ def metabolic_evidence_feedback(selected, roles):
 def grade(play, submission):
     model = play["_private_case"]["clinical_model"]
     rubric = submission.get("rubric_version")
-    expected_rubric = {patient_state.MULTIMODAL_MODEL: ACUTE_RUBRIC,
+    expected_rubric = {patient_state.MODEL: LEGACY_REVISED_RUBRIC,
+                       patient_state.LAB_MODEL: LEGACY_REVISED_RUBRIC,
+                       patient_state.MULTIMODAL_MODEL: ACUTE_RUBRIC,
                        patient_state.COMPOSED_MODEL: COMPOSED_RUBRIC,
                        patient_state.VARIED_MODEL: COMPOSED_RUBRIC,
                        patient_state.METABOLIC_MODEL: METABOLIC_RUBRIC,
@@ -1166,7 +1175,7 @@ def grade(play, submission):
     selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
     cited = set(submission["cited_evidence_ids"])
     evidence = play["clinical"]["evidence"]
-    if rubric in (ACUTE_RUBRIC, METABOLIC_RUBRIC):
+    if rubric in (LEGACY_REVISED_RUBRIC, ACUTE_RUBRIC, METABOLIC_RUBRIC):
         roles = {role for item in evidence if item["id"] in cited
                  for role in acute_evidence_roles(item, model["sex"])}
     else:
@@ -1176,7 +1185,7 @@ def grade(play, submission):
         supported.add("pneumonia")
     if {"low_haemoglobin", "low_iron_stores"}.issubset(roles):
         supported.add("iron_deficiency_anemia")
-    if rubric in (ACUTE_RUBRIC, METABOLIC_RUBRIC) and "low_haemoglobin" in roles:
+    if rubric in (LEGACY_REVISED_RUBRIC, ACUTE_RUBRIC, METABOLIC_RUBRIC) and "low_haemoglobin" in roles:
         supported.add("anemia_unspecified")
     if {"high_glucose", "glycosuria"}.issubset(roles):
         supported.add("hyperglycemia")
@@ -1190,11 +1199,11 @@ def grade(play, submission):
     ordered = {o["test_id"] for o in orders}
     released = {o["test_id"] for o in orders if o["status"] == "released"}
     status = "correct" if selected == truth else "partial" if selected & truth else "incorrect"
-    if (rubric == ACUTE_RUBRIC and selected == {"anemia_unspecified"}
+    if (rubric in (LEGACY_REVISED_RUBRIC, ACUTE_RUBRIC) and selected == {"anemia_unspecified"}
             and truth == {"iron_deficiency_anemia"} and "anemia_unspecified" in supported
             and "iron_deficiency_anemia" not in supported):
         status = "appropriate_uncertainty"
-    if rubric in (ACUTE_RUBRIC, METABOLIC_RUBRIC):
+    if rubric in (LEGACY_REVISED_RUBRIC, ACUTE_RUBRIC, METABOLIC_RUBRIC):
         binding_status = ("none_cited" if not cited else "supported" if selected <= supported
                           else "partial" if selected & supported else "insufficient")
         missing_evidence = selected - supported
@@ -1203,7 +1212,7 @@ def grade(play, submission):
         binding_status = "none_cited" if not cited else "supported" if truth <= supported else "partial"
         missing_evidence = truth - supported
     result = {
-        "rubric_version": (rubric if rubric in (ACUTE_RUBRIC, METABOLIC_RUBRIC) else
+        "rubric_version": (rubric if rubric in (LEGACY_REVISED_RUBRIC, ACUTE_RUBRIC, METABOLIC_RUBRIC) else
                            "adult-acute-rubric-v2" if model["version"] == patient_state.MULTIMODAL_MODEL
                            else RUBRIC_VERSION), "submitted_at_ms": submission["submitted_at_ms"],
         "reference_diagnoses": [d for d in DIAGNOSES if d in truth],

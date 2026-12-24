@@ -106,8 +106,8 @@ def to_dict(obj):
     return asdict(obj)
 
 
-def ensure_fixture(authority):
-    catalog = authority.project(LEARNER, "catalog")
+def ensure_fixture(authority,catalog=None):
+    if catalog is None:catalog=authority.project(LEARNER,"catalog")
     if "Fixture-A" not in catalog.data.get("playable_case_ids", []):
         result = authority.execute(LEARNER, Command(
             "demo-fixture-create", "catalog", None, "generate_case",
@@ -120,29 +120,31 @@ def ensure_fixture(authority):
     return True
 
 
-def ensure_clinical_catalog(authority):
+def missing_clinical_starters(catalog):
     # Stable starter seeds are published once. New encounters can publish new seeds.
-    existing = {c["id"] for c in authority.project(LEARNER, "catalog").data.get("clinical_cases", [])}
+    existing={c["id"] for c in catalog.data.get("clinical_cases",[])}
+    commands=[]
     for seed in range(6):
-        if clinical.make_case(seed)["case_id"] in existing:
-            continue
-        result = authority.execute(LEARNER, Command(
-            f"clinical-starter-{clinical.MODEL_VERSION}-{seed}", "catalog", None, "generate_clinical_case", {"seed": seed}))
-        if result.status == "database_mismatch":
-            return False
-        if result.status not in ("committed", "case_exists"):
-            raise RuntimeError("clinical_catalog_failed_" + result.status)
+        if clinical.case_id_for(seed) not in existing:
+            commands.append(Command(f"clinical-starter-{clinical.MODEL_VERSION}-{seed}","catalog",None,
+                                    "generate_clinical_case",{"seed":seed}))
     for seed in range(3):
-        case = clinical.make_case(seed, patient_state.COMPOSED_MODEL)
-        if case["case_id"] in existing:
-            continue
-        result = authority.execute(LEARNER, Command(
-            f"clinical-starter-{patient_state.COMPOSED_MODEL}-{seed}", "catalog", None,
-            "generate_clinical_case", {"seed": seed, "model_version": patient_state.COMPOSED_MODEL}))
-        if result.status == "database_mismatch":
+        if clinical.case_id_for(seed,patient_state.COMPOSED_MODEL) not in existing:
+            commands.append(Command(f"clinical-starter-{patient_state.COMPOSED_MODEL}-{seed}","catalog",None,
+                                    "generate_clinical_case",{"seed":seed,"model_version":patient_state.COMPOSED_MODEL}))
+    return commands
+
+
+def ensure_clinical_catalog(authority,catalog=None,pending=None):
+    if pending is None:
+        if catalog is None:catalog=authority.project(LEARNER,"catalog")
+        pending=missing_clinical_starters(catalog)
+    for command in pending:
+        result=authority.execute(LEARNER,command)
+        if result.status=="database_mismatch":
             return False
-        if result.status not in ("committed", "case_exists"):
-            raise RuntimeError("clinical_catalog_failed_" + result.status)
+        if result.status not in ("committed","case_exists"):
+            raise RuntimeError("clinical_catalog_failed_"+result.status)
     return True
 
 
@@ -170,18 +172,30 @@ def handle(request):
     authority = SQLiteAuthority(DB, worker=StubWorker(auto_prepare=True), luna=LunaPipe(),
                                 physiology=physiology, demo_release=True, player_safe=True,
                                 provider_dispatch=dispatcher,
-                                expected_database_id=request.get("database_id") if op in {"start", "command"} else None)
-    if not ensure_fixture(authority):
-        return {"status": "database_mismatch"}
+                                expected_database_id=(initial_database_id if op=="bootstrap" else request.get("database_id")
+                                                      if op in {"start","command"} else None))
+    if op!="bootstrap" and not ensure_fixture(authority):
+        return {"status":"database_mismatch"}
     if op == "bootstrap":
-        if request.get("view") == "workspace" and not ensure_clinical_catalog(authority):
-            return {"status": "database_mismatch"}
         # Catalog, saved encounter metadata and the selected encounter are
         # derived from a single authority read snapshot. The local session
         # index is only an index; authorization still belongs to Gate A.
         index=session_ids()
         snapshots=authority.project_many(LEARNER,["catalog",*(play_id for play_id,_ in index)])
         cases=snapshots[0]
+        # On an initialized database the initial batch is already the
+        # complete authorized read snapshot. Seed only missing entries and
+        # re-read the batch after any initialization mutation.
+        missing_fixture="Fixture-A" not in cases.data.get("playable_case_ids",[])
+        pending=missing_clinical_starters(cases) if request.get("view")=="workspace" else []
+        if missing_fixture or pending:
+            if missing_fixture and not ensure_fixture(authority,cases):
+                return {"status":"database_mismatch"}
+            if pending and not ensure_clinical_catalog(authority,cases,pending):
+                return {"status":"database_mismatch"}
+            index=session_ids()
+            snapshots=authority.project_many(LEARNER,["catalog",*(play_id for play_id,_ in index)])
+            cases=snapshots[0]
         if request.get("view") != "workspace":
             # The legacy player only renders the engineering fixture.
             from dataclasses import replace
