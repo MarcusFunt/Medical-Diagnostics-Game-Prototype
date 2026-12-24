@@ -414,3 +414,59 @@ ACID-BASE-COMPOSITION.md for distributions, scientific bounds and detailed
 playable integration contract. New profile is not yet a playable case.
 Next: v9 version-specific shared patient, managed ketone/lactate/gap analysis,
 scoped diagnosis catalog and evidence/uncertainty rubric.
+
+## 02:44 CET handoff: v9 candidate
+
+New acid-base playable candidate integrated. Ten focused case tests, 22
+focused client/clinical draft tests, 8 player backend tests and build passed.
+Red-first found new-version missing behavior, then malformed subnormal PaCO2
+could divide by zero in the evidence parser; corrected and retested. New
+blood ketone/lactate methods and versioned expanded chemistry, case-scoped
+new diagnoses, old label rejection, evidence uncertainty (including
+secondary lactate), timed acquisition/replay, and explicit unavailable
+urinalysis are verified by the focused suite. See ACID-BASE-COMPOSITION.md.
+Durable verifier 007 started about 02:43 CET, PID 1808388, logs in
+.local/overnight-verify-007. Source unchanged during the run, docs only.
+Inspect actual RESULT/stdout/stderr; expected native Gate A 300 total (290
+previous total plus 10 v9 integration), platform Python 34, JS 58, player
+Python 23/JS 42, workspace 68 plus build and browser. Keep exact counts and
+record any browser failure and corrected rerun. Latest verified HEAD is
+3f20a4b (profiles); v9 playable source/tests intentionally uncommitted pending
+verification. Original main and normal DB/services remain untouched.
+
+### Suggested next coherent milestone: mixed-case practice
+
+Now that v5–v9 offer varied cases, direct family-labeled generation can be a
+diagnostic giveaway. Add an explicit **Mixed-case practice** mode as a
+new replay-safe start action (not replacing any existing family action).
+Select among verified families with a domain-separated deterministic hash
+of the request seed instead of seed modulo, so family and internal pathogen
+pattern are not coupled. Consider a top-level practice case marker and
+separate opaque case/case-version ID, deterministic reconstruction in
+validate_state (leave old make_case identities unchanged); public catalog
+and presentation should use a generic practice label, not a family name.
+Internally retain pinned true model version and capture method provenance.
+The practice diagnosis catalog may expose the union of all labels, with
+version-appropriate grade handling of out-of-family choices (no KeyError,
+no borrowed evidence). Explicitly note that modeled investigation
+availability and capture metadata can still hint at family: do not claim
+fully blind mode or invent false-normal panels to hide that. Preserve
+unsupported modality messages, raw capture, original explicit generation
+routes, replay identity, regular authority and player isolation.
+Test distribution across families/diagnoses, stable replay, separate case
+identity from focused versions, older catalogs untouched, out-of-family
+wrong submissions, persisted case after restart, browser start action and
+feedback. If time permits, make the mixed-case action prominent while
+keeping focused practice options discoverable. Avoid new clinical
+relationships in that pass; focus on the actual learner experience.
+
+## 02:51 CET verified v9 checkpoint
+
+Durable verifier 007 PASS: native Gate A 300 run (2 optional skips), Python
+platform 34, contract JS 58, player Python 23 and JS 42, production build,
+workspace JS 68, actual browser flow all passed. Browser tested new v9 route,
+no false urine test, captured ABG/chemistry/BHB/lactate, case-scoped diagnosis,
+draft reload, justified uncertainty debrief and restored result. No live
+clinical data or LLM, deployment, merge or push. Next: generic mixed practice
+selection with replay-safe route, no family label in the active menu, and
+explicit disclosure of remaining panel-availability hints.

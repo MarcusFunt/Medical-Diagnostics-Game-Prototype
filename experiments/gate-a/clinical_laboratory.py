@@ -10,6 +10,8 @@ CBC_SCHEMA = "clinical-cbc-acquisition/1"
 LAB_SCHEMA = "clinical-lab-acquisition/2"
 METHODS = {"cbc": "authored-cbc/2", "chemistry": "authored-chemistry/1", "abg": "authored-abg/1"}
 URINE_METHOD = "authored-urinalysis/1"
+ACID_BASE_METHODS = {"chemistry": "authored-acid-base-chemistry/1",
+                     "beta_hydroxybutyrate": "authored-blood-bhb/1", "lactate": "authored-blood-lactate/1"}
 COMPOSED_METHODS = {"iron_studies": "authored-iron-studies/1", "ferritin": "authored-ferritin/1",
                     "crp": "authored-crp/1", "soluble_transferrin_receptor": "authored-sTFR/1"}
 HAEMOGLOBIN_REFERENCE = {"female": ("120–160", 120), "male": ("130–170", 130)}
@@ -44,6 +46,14 @@ ABG = (
     ("arterial_saturation", "Arterial oxygen saturation", "%", "95–100"),
 )
 PANELS = {"cbc": CBC, "chemistry": CHEMISTRY, "abg": ABG}
+ACID_BASE_CHEMISTRY = CHEMISTRY + (
+    ("anion_gap", "Anion gap", "mmol/L", "8-12 (illustrative)"),
+    ("corrected_anion_gap", "Albumin-adjusted anion gap", "mmol/L", "8-12 (illustrative)"),
+)
+ACID_BASE_PANELS = {
+    "beta_hydroxybutyrate": (("beta_hydroxybutyrate", "Beta-hydroxybutyrate", "mmol/L", "0-0.6 (illustrative)"),),
+    "lactate": (("lactate", "Lactate", "mmol/L", "0.5-2.0 (illustrative)"),),
+}
 URINALYSIS = (
     ("urine_specific_gravity", "Specific gravity", "1", "1.005–1.030"),
     ("urine_ph", "Urine pH", "1", "4.5–8.0"),
@@ -72,17 +82,27 @@ URINE_QUALITATIVE = (
 def managed(panel, model_version):
     return ((model_version == patient_state.MODEL and panel == "cbc")
             or (model_version in {patient_state.LAB_MODEL, *patient_state.SIGNAL_MODELS} and panel in PANELS)
-            or (model_version in patient_state.SIGNAL_MODELS and panel == "urinalysis")
+            or (model_version in patient_state.SIGNAL_MODELS and model_version != patient_state.ACID_BASE_MODEL and panel == "urinalysis")
             or (model_version in patient_state.ANAEMIA_MODELS and panel in COMPOSED_PANELS)
-            or (model_version == patient_state.RESPIRATORY_MODEL and panel == "crp"))
+            or (model_version == patient_state.RESPIRATORY_MODEL and panel == "crp")
+            or (model_version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_PANELS))
+
+
+def specifications(panel, model_version):
+    if model_version == patient_state.ACID_BASE_MODEL:
+        if panel == "chemistry":
+            return ACID_BASE_CHEMISTRY
+        if panel in ACID_BASE_PANELS:
+            return ACID_BASE_PANELS[panel]
+    return CBC[:3] if model_version == patient_state.MODEL else (
+        URINALYSIS if panel == "urinalysis" else COMPOSED_PANELS[panel] if panel in COMPOSED_PANELS
+        else PANELS[panel])
 
 
 def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_state.LAB_MODEL):
     if sex not in HAEMOGLOBIN_REFERENCE or not managed(panel, model_version):
         raise ValueError("unavailable laboratory panel")
-    specs = CBC[:3] if model_version == patient_state.MODEL else (
-        URINALYSIS if panel == "urinalysis" else COMPOSED_PANELS[panel] if panel in COMPOSED_PANELS
-        else PANELS[panel])
+    specs = specifications(panel, model_version)
     measurements = []
     for key, name, unit, reference in specs:
         record = values.get("state." + key)
@@ -115,6 +135,8 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
             result["notes"] = ["Fictional simulated measurements and illustrative adult reference intervals."]
             if panel == "abg":
                 result["notes"].append("Bicarbonate and oxygenation are modeled approximations.")
+            if model_version == patient_state.ACID_BASE_MODEL and panel == "chemistry":
+                result["notes"].append("Anion gap is calculated from released sodium, chloride and serum total CO2; albumin adjustment is illustrative.")
     return result
 
 
@@ -173,6 +195,7 @@ def capture(patient, order_id, panel="cbc"):
     identity = {
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
         "method": (CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
+                   else ACID_BASE_METHODS[panel] if version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_METHODS
                    else COMPOSED_METHODS[panel] if panel in COMPOSED_METHODS else METHODS[panel]),
         "playthrough_id": patient["playthrough_id"], "case_version_id": patient["case_version_id"],
         "order_id": order_id, "source_ms": patient["clinical_time_ms"], "source_revision": patient["revision"],

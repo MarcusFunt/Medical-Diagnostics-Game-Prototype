@@ -89,3 +89,26 @@ test("second concurrent condition is stored and restored in browser draft", asyn
   const second = new DraftSession({store,key,journal,writer:"second",uuid:()=>"other"});
   await second.open(); assert.deepEqual(second.getSnapshot().draft, mixed); second.dispose();
 });
+
+test("scoped acid-base labels are durable in a draft but checked against the case catalog", async () => {
+  let record = null;
+  const store = {
+    subscribe: () => () => {},
+    read: async () => ({record, conflicts:[]}),
+    save: async (_key, revision, value, writer) => {
+      record = {schema:1, revision:revision+1, status:"draft", writer, draft:structuredClone(value)};
+      return true;
+    },
+  };
+  const journal = {getItem:()=>null,setItem:()=>{},removeItem:()=>{}};
+  const key = draftKey(db, "acid-base");
+  const mixed = {...draft, leading:"ketotic_acidosis", concurrent:"lactate_associated_acidosis"};
+  const first = new DraftSession({store,key,journal,writer:"first",uuid:()=>"conflict"});
+  await first.open(); assert.ok(first.edit(mixed)); assert.ok(await first.flush()); first.dispose();
+  const second = new DraftSession({store,key,journal,writer:"second",uuid:()=>"other"});
+  await second.open(); assert.deepEqual(second.getSnapshot().draft, mixed); second.dispose();
+  assert.throws(() => makeReview(db,projection(),mixed), /diagnos/i);
+  const v9 = projection();
+  v9.data.clinical.diagnosis_catalog.push({id:"ketotic_acidosis"},{id:"lactate_associated_acidosis"});
+  assert.deepEqual(makeReview(db,v9,mixed).payload.concurrent_diagnoses,["lactate_associated_acidosis"]);
+});

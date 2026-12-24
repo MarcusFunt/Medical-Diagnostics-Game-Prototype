@@ -201,3 +201,44 @@ observed prevalence, treatment response or clinically fitted distributions.
   independent cause of lactate, diabetes type or treatment. Scope is
   explicitly fictional. Use exact panel schema/unit checks, captured source
   time, recovery, old-version isolation and the real browser flow.
+
+
+## Playable v9 candidate (full verification pending)
+
+The new **Generate acid-base assessment** action creates `adult-acid-base-v9`
+with separate rubric `adult-acid-base-rubric/1`. Its diagnosis catalog adds
+only three new labels for this version; older encounter catalogs and
+submission validity remain unchanged. The draft journal accepts the new
+labels but review binds them to the currently allowed catalog. Shared
+patient state uses one fictional ABG/chemistry/blood BHB/lactate state and
+ECG pulse. The managed chemistry method is versioned
+`authored-acid-base-chemistry/1`, with observed and albumin-adjusted AG.
+Blood BHB and lactate have separate managed capture/release methods. The
+unsupported urine/volume values are removed from the v9 state rather than
+left falsely normal, and urinalysis/ferritin are not offered. Unrelated
+systems retain simplified baseline; no clinical kidney, potassium or
+volume inference is asserted. Explicit version-scoped diabetes and nausea
+questions use the existing history/presenting vocabulary; unrelated/family
+history remains unknown.
+
+V9's visible panel rubric checks exact labels, completeness, duplicate
+measurements, units, finite numeric values and ABG/anion-gap algebra. A
+malformed extremely small PaCO2 previously exposed a division-by-zero in the
+new evidence parser; it now fails closed with no support. The patient with
+ketotic-only drive plus a raised observable lactate contribution (seed 3)
+receives credit for both contributors, without claiming an independent
+lactate etiology. Low measured gap does not exclude modeled acidosis.
+A learner with only the documented ABG can submit unspecified acidosis and
+be credited for appropriate uncertainty; wrong diagnosis and correct guesses
+are separate from cited support. Tests include time-bound repeat blood
+ketone acquisition, restored debrief, wrong diagnosis and old-case rejection
+of new labels. No medical or clinical validation claim.
+
+Ten focused case tests passed; client and draft/review suite 22, player
+backend 8 and production build passed. Full durable verifier 007 is running;
+no commitment of the playable version until the complete suite and browser
+flow are verified.
+
+Full verifier 007 passed: Gate A native 300 (two skipped), platform Python
+34 and JS 58, player Python 23 and JS 42, workspace 68, build and the actual
+clinical browser workflow. Playable v9 checkpoint is verified.

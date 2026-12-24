@@ -15,6 +15,8 @@ import metabolic_population
 import multisystem_population
 import respiratory_population
 import respiratory_pathology
+import acid_base_population
+import acid_base_pathology
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
@@ -25,10 +27,11 @@ VARIED_MODEL = "adult-pathology-v5"
 METABOLIC_MODEL = "adult-metabolic-v6"
 MULTISYSTEM_MODEL = "adult-multisystem-v7"
 RESPIRATORY_MODEL = "adult-respiratory-v8"
+ACID_BASE_MODEL = "adult-acid-base-v9"
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
-SIGNAL_MODELS = {*ACUTE_MODELS, *COMPOSED_MODELS, RESPIRATORY_MODEL}
+SIGNAL_MODELS = {*ACUTE_MODELS, *COMPOSED_MODELS, RESPIRATORY_MODEL, ACID_BASE_MODEL}
 SUPPORTED_MODELS = {MODEL, LAB_MODEL, *SIGNAL_MODELS}
 OWNER = "authored-case/1"
 MAX_TIME_MS = 2**31 - 1
@@ -47,6 +50,8 @@ UNITS = {
     "state.mchc": "g/L", "state.platelets": "10*9/L",
     "state.sodium": "mmol/L", "state.potassium": "mmol/L", "state.chloride": "mmol/L",
     "state.serum_total_co2": "mmol/L", "state.albumin": "g/L", "state.total_protein": "g/L",
+    "state.beta_hydroxybutyrate": "mmol/L", "state.lactate": "mmol/L",
+    "state.anion_gap": "mmol/L", "state.corrected_anion_gap": "mmol/L",
     "state.glucose": "mmol/L", "state.creatinine": "umol/L", "state.urea_nitrogen": "mg/dL",
     "state.arterial_ph": "1", "state.arterial_pco2": "mm[Hg]", "state.arterial_po2": "mm[Hg]",
     "state.arterial_bicarbonate": "mmol/L", "state.arterial_saturation": "%",
@@ -87,6 +92,18 @@ def _check_model(model, time_ms):
     if model["version"] in ACUTE_MODELS and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
+    if model["version"] == ACID_BASE_MODEL:
+        expected = acid_base_population.profile(model["seed"])
+        selection = expected["pathologies"]
+        if (model["infection"] or model["iron_deficiency"]
+                or type(model.get("ketotic_acidosis")) is not bool
+                or model["ketotic_acidosis"] != (acid_base_pathology.KETOTIC in selection)
+                or not multisystem_population.pinned_equal(model.get("lactate_component"), expected["lactate_component"])
+                or not multisystem_population.pinned_equal(model.get("phenotype"), expected["phenotype"])
+                or not multisystem_population.pinned_equal(model.get("pathologies"), selection)
+                or any(not multisystem_population.pinned_equal(model.get(key), expected[key])
+                       for key in ("age", "sex", "variation"))):
+            raise ValueError("invalid pinned acid-base phenotype")
     if model["version"] == RESPIRATORY_MODEL:
         expected = respiratory_population.profile(model["seed"])
         selection = expected["pathologies"]
@@ -201,9 +218,25 @@ def _respiratory_values(model, time_ms):
     return values
 
 
+def _acid_base_values(model, time_ms):
+    baseline = {**model, "version": MULTIMODAL_MODEL, "infection": False,
+                "iron_deficiency": False, "volume_depletion": False, "hyperglycemia": False}
+    values = values_at(baseline, 0)
+    # This slice does not model urine ketone chemistry, fluid status or renal
+    # glucose handling. Do not retain false normal categorical observations.
+    values = {key: record for key, record in values.items() if not key.startswith("state.urine_")
+              and key not in ("state.volume_status", "state.renal_glucose_threshold")}
+    for name, value in acid_base_population.trajectory(model, time_ms).items():
+        key = "state." + name
+        values[key] = {"value": value, "unit": UNITS[key], "owner": OWNER, "status": "known"}
+    return values
+
+
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    if model["version"] == ACID_BASE_MODEL:
+        return _acid_base_values(model, time_ms)
     if model["version"] == RESPIRATORY_MODEL:
         return _respiratory_values(model, time_ms)
     if model["version"] == MULTISYSTEM_MODEL:
@@ -302,6 +335,13 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
+    if model["version"] == ACID_BASE_MODEL:
+        baseline = {**model, "version": MULTIMODAL_MODEL, "infection": False,
+                    "iron_deficiency": False, "volume_depletion": False, "hyperglycemia": False}
+        reports = knowledge_for(baseline)
+        for topic, text in acid_base_population.symptom_report(model).items():
+            reports[topic] = {**reports[topic], "text": text}
+        return reports
     if model["version"] == RESPIRATORY_MODEL:
         baseline = {**model, "version": MULTIMODAL_MODEL, "infection": False,
                     "iron_deficiency": False, "volume_depletion": False, "hyperglycemia": False}
@@ -433,6 +473,9 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         body["conditions"]["anemia_of_inflammation"] = model["anemia_of_inflammation"]
     if model["version"] == RESPIRATORY_MODEL:
         body["conditions"]["asthma"] = model["asthma"]
+    if model["version"] == ACID_BASE_MODEL:
+        body["conditions"].update({"ketotic_acidosis": model["ketotic_acidosis"],
+                                   "lactate_associated_acidosis": model["lactate_component"]})
     return {**body, "sha256": canonical_sha256(body)}
 
 

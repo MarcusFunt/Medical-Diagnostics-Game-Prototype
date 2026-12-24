@@ -263,6 +263,40 @@ try {
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   assert.equal(page.url(), respiratoryUrl);
+  await page.getByRole("button", {name:"Generate acid-base assessment", exact:true}).click();
+  await page.waitForURL(url => url.href !== respiratoryUrl);
+  await page.getByText("Tiredness and rapid breathing", {exact:true}).waitFor();
+  const acidUrl = page.url();
+  await page.getByRole("button", {name:"Investigations", exact:true}).click();
+  const acidOrderCard = page.getByRole("heading", {name:"Order investigations"}).locator("..");
+  assert.equal(await acidOrderCard.getByRole("listitem").filter({hasText:"Urinalysis"}).count(),0);
+  for (const label of ["Arterial blood gas", "Chemistry panel", "Blood ketones (beta-hydroxybutyrate)", "Blood lactate"]) {
+    await acidOrderCard.getByRole("listitem").filter({hasText:label}).getByRole("button", {name:"Order"}).click();
+  }
+  await page.getByRole("button", {name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader", {name:"Arterial pH", exact:true}).waitFor();
+  await page.getByRole("rowheader", {name:"Anion gap", exact:true}).waitFor();
+  await page.getByRole("rowheader", {name:"Albumin-adjusted anion gap", exact:true}).waitFor();
+  await page.getByRole("rowheader", {name:"Beta-hydroxybutyrate", exact:true}).waitFor();
+  await page.getByRole("rowheader", {name:"Lactate", exact:true}).waitFor();
+  await page.getByText(/authored-acid-base-chemistry\/1/).waitFor();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("metabolic_acidosis_unspecified");
+  await page.getByRole("checkbox", {name:/Cite Arterial blood gas/}).check();
+  await page.getByText("Draft saved", {exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByText("Draft saved", {exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Leading diagnosis").inputValue(),"metabolic_acidosis_unspecified");
+  await page.getByRole("button", {name:"Review submission"}).click();
+  await page.getByRole("button", {name:"Confirm submission"}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  await page.getByText("diagnostic accuracy",{exact:true}).locator("xpath=following-sibling::dd[1]")
+    .filter({hasText:"appropriate uncertainty"}).waitFor();
+  await page.reload();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),acidUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

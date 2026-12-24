@@ -5,7 +5,8 @@ const dbPattern = /^[a-f0-9]{32}$/;
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 const diagnoses = new Set(["", "DX-A", "DX-B", "pneumonia", "iron_deficiency_anemia",
   "viral_respiratory_infection", "asthma", "heart_failure", "anemia_unspecified",
-  "anemia_of_inflammation", "volume_depletion", "hyperglycemia"]);
+  "anemia_of_inflammation", "volume_depletion", "hyperglycemia",
+  "ketotic_acidosis", "lactate_associated_acidosis", "metabolic_acidosis_unspecified"]);
 const clone = value => structuredClone(value);
 const isRevision = n => Number.isSafeInteger(n) && n >= 0;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

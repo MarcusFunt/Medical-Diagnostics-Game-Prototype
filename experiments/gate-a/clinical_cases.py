@@ -19,6 +19,8 @@ import metabolic_population
 import multisystem_population
 import respiratory_population
 import respiratory_pathology
+import acid_base_population
+import acid_base_pathology
 import clinical_laboratory as laboratory
 import clinical_ecg
 
@@ -29,6 +31,7 @@ COMPOSED_RUBRIC = "adult-anaemia-composition-rubric/2"
 METABOLIC_RUBRIC = "adult-metabolic-rubric/1"
 MULTISYSTEM_RUBRIC = "adult-multisystem-rubric/1"
 RESPIRATORY_RUBRIC = "adult-respiratory-rubric/1"
+ACID_BASE_RUBRIC = "adult-acid-base-rubric/1"
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
@@ -52,6 +55,17 @@ DIAGNOSES = {
     "volume_depletion": "Volume depletion with renal hypoperfusion",
     "hyperglycemia": "Hyperglycaemia",
 }
+ACID_BASE_DIAGNOSES = {
+    "ketotic_acidosis": "Ketotic hyperglycaemic metabolic acidosis (DKA pattern)",
+    "lactate_associated_acidosis": "Lactate-associated acid contribution",
+    "metabolic_acidosis_unspecified": "Metabolic acidosis, contributor unspecified",
+}
+
+
+def diagnosis_catalog_for(model):
+    return {**DIAGNOSES, **ACID_BASE_DIAGNOSES} if model["version"] == patient_state.ACID_BASE_MODEL else DIAGNOSES
+
+
 EXAMS = {
     "general": "General appearance and vital signs",
     "respiratory": "Respiratory examination",
@@ -71,6 +85,8 @@ INVESTIGATIONS = {
     "crp": {"label": "C-reactive protein", "delay_ms": 1800000},
     "ecg": {"label": "12-lead ECG report", "delay_ms": 900000},
     "urinalysis": {"label": "Urinalysis", "delay_ms": 900000},
+    "beta_hydroxybutyrate": {"label": "Blood ketones (beta-hydroxybutyrate)", "delay_ms": 900000},
+    "lactate": {"label": "Blood lactate", "delay_ms": 900000},
 }
 MODALITY_GAPS = (
     {"label": "Ultrasound", "reason": "A case-linked anatomical and acoustic model is not available."},
@@ -214,6 +230,12 @@ def make_case(seed, version=MODEL_VERSION):
     if version == patient_state.MULTIMODAL_MODEL:
         model.update({"volume_depletion": seed % 6 in (3, 5),
                       "hyperglycemia": seed % 6 in (4, 5)})
+    if version == patient_state.ACID_BASE_MODEL:
+        candidate = acid_base_population.profile(seed)
+        selection = candidate["pathologies"]
+        model.update(candidate)
+        model.update({"infection": False, "iron_deficiency": False,
+                      "ketotic_acidosis": acid_base_pathology.KETOTIC in selection})
     if version == patient_state.RESPIRATORY_MODEL:
         respiratory = respiratory_population.profile(seed)
         selection = respiratory["pathologies"]
@@ -256,6 +278,9 @@ def make_case(seed, version=MODEL_VERSION):
     }
 
 def diagnoses(model):
+    if model["version"] == patient_state.ACID_BASE_MODEL:
+        return [key for key, present in (("ketotic_acidosis", model["ketotic_acidosis"]),
+                ("lactate_associated_acidosis", model["lactate_component"])) if present]
     if model["version"] == patient_state.RESPIRATORY_MODEL:
         return [key for key, present in (("pneumonia", model["infection"]), ("asthma", model["asthma"])) if present]
     if model["version"] == patient_state.MULTISYSTEM_MODEL:
@@ -281,6 +306,10 @@ def vitals(state):
             "blood_pressure": state["blood_pressure"]}
 
 def presentation(model):
+    if model["version"] == patient_state.ACID_BASE_MODEL:
+        return {"age": model["age"], "sex": model["sex"], "chief_complaint": "Tiredness and rapid breathing",
+                "setting": "Adult assessment unit", "initial_vitals": vitals(state_at(model, 0)),
+                "model_version": model["version"]}
     if model["version"] == patient_state.RESPIRATORY_MODEL:
         return {"age": model["age"], "sex": model["sex"], "chief_complaint": "Shortness of breath and cough",
                 "setting": "Adult assessment unit", "initial_vitals": vitals(state_at(model, 0)),
@@ -309,6 +338,11 @@ def classify(question, model_version=None):
     # Pain on breathing or coughing is a chest-pain question.
     if re.search(dict(TOPICS)["chest_pain"], question.lower()):
         return "chest_pain"
+    if model_version == patient_state.ACID_BASE_MODEL:
+        if re.search(r"\bdiabet\w*\b", question, re.I):
+            return "history"
+        if re.search(r"nausea|nauseous|sick to (?:your|the) stomach", question, re.I):
+            return "presenting"
     if model_version == patient_state.RESPIRATORY_MODEL and re.search(r"wheez|chest tight", question, re.I):
         return "history" if re.search(r"before|prior|previous|past|spells|episodes", question, re.I) else "breath"
     return next((name for name, pattern in TOPICS if re.search(pattern, question.lower())), "unknown")
@@ -327,6 +361,18 @@ _BROAD_HISTORY = re.compile(
 def history_report(model, question, answers):
     """Return only the history facts actually requested, with uncertainty for other parts."""
     parts = interview_parts(question)
+    if model["version"] == patient_state.ACID_BASE_MODEL:
+        known, unknown = False, False
+        for part in parts:
+            if _FAMILY_HISTORY.search(part):
+                unknown = True
+            elif re.search(r"\bdiabet\w*\b", part, re.I):
+                known = True
+            elif classify(part, model["version"]) in ("history", "unknown"):
+                unknown = True
+        if not known:
+            return answers["unknown"], []
+        return answers["history"] + (" " + answers["unknown"] if unknown else ""), []
     if model["version"] == patient_state.RESPIRATORY_MODEL:
         known, unknown = False, False
         for part in parts:
@@ -380,6 +426,8 @@ def answer(model, question, topic=None, patient=None):
     if topic == "history":
         text, support = history_report(model, question, answers)
         return topic, text, support
+    if model["version"] == patient_state.ACID_BASE_MODEL:
+        return topic, answers.get(topic, answers["unknown"]), []
     if model["version"] == patient_state.RESPIRATORY_MODEL:
         text = answers.get(topic, answers["unknown"])
         if topic in ("cough", "sputum", "fever", "chest_pain", "breath", "presenting") and (
@@ -457,6 +505,10 @@ def exam(model, time_ms, exam_id, patient=None):
         "pallor": ["Conjunctival and palmar pallor present." if iron else "No evident conjunctival or palmar pallor."],
         "abdomen": ["Abdomen soft and non-tender.", "No palpable organ enlargement."],
     }[exam_id]
+    if model["version"] == patient_state.ACID_BASE_MODEL:
+        if exam_id == "general":
+            findings[-1] = "Alert, breathing more rapidly." if s["respiratory_rate"] > 20 else "Alert, no obvious distress at rest."
+        return {"findings": findings, **({"vitals": vitals(s)} if exam_id == "general" else {})}, []
     if model["version"] == patient_state.RESPIRATORY_MODEL:
         wheeze = values["state.airway_wheeze"]["value"] == "present"
         if exam_id == "respiratory":
@@ -499,10 +551,10 @@ def exam(model, time_ms, exam_id, patient=None):
     return body, support
 
 def investigations_for(model):
-    managed_only = set(laboratory.PANELS) | {"urinalysis", "iron_studies", "soluble_transferrin_receptor"}
+    managed_only = set(laboratory.PANELS) | set(laboratory.ACID_BASE_PANELS) | {"urinalysis", "iron_studies", "soluble_transferrin_receptor"}
     return {key: value for key, value in INVESTIGATIONS.items()
             if (key not in managed_only or laboratory.managed(key, model["version"]))
-            and not (model["version"] == patient_state.RESPIRATORY_MODEL and key == "ferritin")}
+            and not (model["version"] in (patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL) and key == "ferritin")}
 
 
 def report(model, time_ms, test_id, patient=None):
@@ -538,6 +590,14 @@ def report(model, time_ms, test_id, patient=None):
     else:
         raise ValueError("unavailable investigation")
     support = []
+    if model["version"] == patient_state.ACID_BASE_MODEL:
+        roles = acid_base_evidence_roles({"kind": "investigation", "label": INVESTIGATIONS[test_id]["label"], "body": body})
+        for role, diagnosis in (("metabolic_acidosis", "metabolic_acidosis_unspecified"),
+                                ("ketone_marker", "ketotic_acidosis"), ("lactate_marker", "lactate_associated_acidosis"),
+                                ("high_glucose", "hyperglycemia")):
+            if role in roles:
+                support.append(diagnosis)
+        return body, support
     if model["version"] == patient_state.RESPIRATORY_MODEL:
         if test_id == "chest_xray" and infection:
             support.append("pneumonia")
@@ -607,11 +667,14 @@ def projection(play):
         "presentation": presentation(model), "current_vitals": vitals(state_at(model, play["elapsed_ms"], play.get("shared_patient"))),
         "exams": [{"id": k, "label": v} for k, v in EXAMS.items()],
         "investigations": [{"id": k, "label": v["label"]} for k, v in investigations_for(model).items()],
-        "diagnosis_catalog": [{"id": k, "label": v} for k, v in DIAGNOSES.items()],
+        "diagnosis_catalog": [{"id": k, "label": v} for k, v in diagnosis_catalog_for(model).items()],
         "orders": orders, "evidence": [public_evidence(e) for e in clinical["evidence"]],
     }
     if model["version"] in patient_state.SIGNAL_MODELS:
         result["unavailable_modalities"] = list(MODALITY_GAPS)
+    if model["version"] == patient_state.ACID_BASE_MODEL:
+        result["unavailable_modalities"].append({"label": "Urinalysis",
+            "reason": "Urine ketone and renal handling are not modeled for this case. Blood beta-hydroxybutyrate is available."})
     return result
 
 def public_case(case):
@@ -620,6 +683,8 @@ def public_case(case):
         label = "Adult assessment · fatigue"
     if case["clinical_model"]["version"] == patient_state.VARIED_MODEL:
         label += " (varied)"
+    if case["clinical_model"]["version"] == patient_state.ACID_BASE_MODEL:
+        label = "Adult acid-base assessment"
     if case["clinical_model"]["version"] == patient_state.RESPIRATORY_MODEL:
         label = "Adult respiratory assessment"
     if case["clinical_model"]["version"] == patient_state.MULTISYSTEM_MODEL:
@@ -632,17 +697,18 @@ def public_case(case):
             "complaint": presentation(case["clinical_model"])["chief_complaint"]}
 
 def validate_submission(play, payload):
+    catalog = diagnosis_catalog_for(play["_private_case"]["clinical_model"])
     leading = payload.get("leading_diagnosis")
     differential = payload.get("differential")
     concurrent = payload.get("concurrent_diagnoses", [])
     cited = payload.get("evidence_ids", [])
     reasoning = payload.get("reasoning")
-    if (not isinstance(leading, str) or leading not in DIAGNOSES or
+    if (not isinstance(leading, str) or leading not in catalog or
         not isinstance(differential, list) or not differential or differential[0] != leading or
-        not all(isinstance(d, str) and d in DIAGNOSES for d in differential) or
+        not all(isinstance(d, str) and d in catalog for d in differential) or
         len(differential) != len(set(differential)) or
         not isinstance(concurrent, list) or len(concurrent) > 2 or
-        not all(isinstance(d, str) and d in DIAGNOSES for d in concurrent) or
+        not all(isinstance(d, str) and d in catalog for d in concurrent) or
         len(set(differential + concurrent)) != len(differential) + len(concurrent) or
         not isinstance(cited, list) or len(cited) > 64 or
         not all(isinstance(i, str) for i in cited) or len(cited) != len(set(cited)) or
@@ -655,7 +721,9 @@ def validate_submission(play, payload):
         "cited_evidence_ids": list(cited),
         "evidence_snapshot": [public_evidence(e) for e in play["clinical"]["evidence"]],
         "submitted_at_ms": play["elapsed_ms"], "evidence_cutoff_ms": play["elapsed_ms"],
-        **({"rubric_version": RESPIRATORY_RUBRIC}
+        **({"rubric_version": ACID_BASE_RUBRIC}
+           if play["_private_case"]["clinical_model"]["version"] == patient_state.ACID_BASE_MODEL else
+           {"rubric_version": RESPIRATORY_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.RESPIRATORY_MODEL else
            {"rubric_version": MULTISYSTEM_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.MULTISYSTEM_MODEL else
@@ -736,12 +804,16 @@ def grade(play, submission):
                        patient_state.VARIED_MODEL: COMPOSED_RUBRIC,
                        patient_state.METABOLIC_MODEL: METABOLIC_RUBRIC,
                        patient_state.MULTISYSTEM_MODEL: MULTISYSTEM_RUBRIC,
-                       patient_state.RESPIRATORY_MODEL: RESPIRATORY_RUBRIC}.get(model["version"])
+                       patient_state.RESPIRATORY_MODEL: RESPIRATORY_RUBRIC,
+                       patient_state.ACID_BASE_MODEL: ACID_BASE_RUBRIC}.get(model["version"])
     if (rubric is not None and rubric != expected_rubric
             or model["version"] == patient_state.METABOLIC_MODEL and rubric != METABOLIC_RUBRIC
             or model["version"] == patient_state.MULTISYSTEM_MODEL and rubric != MULTISYSTEM_RUBRIC
-            or model["version"] == patient_state.RESPIRATORY_MODEL and rubric != RESPIRATORY_RUBRIC):
+            or model["version"] == patient_state.RESPIRATORY_MODEL and rubric != RESPIRATORY_RUBRIC
+            or model["version"] == patient_state.ACID_BASE_MODEL and rubric != ACID_BASE_RUBRIC):
         raise ValueError("unsupported clinical rubric")
+    if model["version"] == patient_state.ACID_BASE_MODEL:
+        return grade_acid_base(play, submission)
     if model["version"] == patient_state.RESPIRATORY_MODEL:
         return grade_respiratory(play, submission)
     if model["version"] == patient_state.MULTISYSTEM_MODEL:
@@ -1226,6 +1298,150 @@ def grade_respiratory(play, submission):
         "sources": [{"title": "Mechanisms of abnormal gas exchange in pneumonia", "url": "https://pubmed.ncbi.nlm.nih.gov/1952203/"},
                     {"title": "Airway obstruction and V/Q relationships in asthma", "url": "https://pubmed.ncbi.nlm.nih.gov/8442590/"},
                     {"title": "Severinghaus, reference oxygen dissociation equation", "url": "https://pubmed.ncbi.nlm.nih.gov/35496/"}],
+    }
+
+
+def acid_base_evidence_roles(item):
+    """Validate visible v9 panel identity, units and algebra; no hidden causes."""
+    if item.get("kind") != "investigation":
+        return set()
+    body = item.get("body")
+    if not isinstance(body, dict):
+        return set()
+    panel = next((name for name in ("abg", "chemistry", "beta_hydroxybutyrate", "lactate")
+                  if item.get("label") == INVESTIGATIONS[name]["label"]), None)
+    if panel is None:
+        return set()
+    specs = laboratory.specifications(panel, patient_state.ACID_BASE_MODEL)
+    expected = {name: (key, unit) for key, name, unit, _ in specs}
+    measurements = body.get("measurements")
+    if not isinstance(measurements, list) or len(measurements) != len(expected):
+        return set()
+    values = {}
+    seen = set()
+    for measurement in measurements:
+        if not isinstance(measurement, dict):
+            return set()
+        name, value = measurement.get("name"), measurement.get("value")
+        if not isinstance(name, str) or name in seen or name not in expected:
+            return set()
+        key, unit = expected[name]
+        if measurement.get("unit") != unit or type(value) not in (int, float):
+            return set()
+        try:
+            if not math.isfinite(value) or value < 0:
+                return set()
+        except OverflowError:
+            return set()
+        seen.add(name)
+        values[key] = value
+    roles = set()
+    if panel == "abg":
+        ph, bicarbonate, pco2 = (values[key] for key in ("arterial_ph", "arterial_bicarbonate", "arterial_pco2"))
+        if pco2 <= 0 or bicarbonate <= 0:
+            return set()
+        try:
+            calculated_ph = 6.1 + math.log10(bicarbonate / (.03 * pco2))
+        except (ValueError, OverflowError, ZeroDivisionError):
+            return set()
+        if not math.isfinite(calculated_ph) or abs(ph - calculated_ph) > .001:
+            return set()
+        if ph < 7.35 and bicarbonate <= 20:
+            roles.add("metabolic_acidosis")
+            if abs(pco2 - (1.5 * bicarbonate + 8)) <= 2:
+                roles.add("reference_compensation")
+    elif panel == "chemistry":
+        ag = values["sodium"] - values["chloride"] - values["serum_total_co2"]
+        if (abs(ag - values["anion_gap"]) > .051 or
+                abs(values["corrected_anion_gap"] - (values["anion_gap"] + .25 * (40 - values["albumin"]))) > .051):
+            return set()
+        if values["glucose"] >= 11:
+            roles.add("high_glucose")
+        if values["anion_gap"] > 12:
+            roles.add("observed_gap_elevated")
+        if values["corrected_anion_gap"] > 12:
+            roles.add("adjusted_gap_elevated")
+    elif panel == "beta_hydroxybutyrate" and values["beta_hydroxybutyrate"] >= 3:
+        roles.add("ketone_marker")
+    elif panel == "lactate" and values["lactate"] >= acid_base_population.LACTATE_CONTRIBUTION_MARKER:
+        roles.add("lactate_marker")
+    return roles
+
+
+def grade_acid_base(play, submission):
+    model = play["_private_case"]["clinical_model"]
+    catalog = diagnosis_catalog_for(model)
+    truth = set(diagnoses(model))
+    selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
+    cited = set(submission["cited_evidence_ids"])
+    evidence = play["clinical"]["evidence"]
+    roles = {role for item in evidence if item["id"] in cited for role in acid_base_evidence_roles(item)}
+    pathways = {
+        "metabolic_acidosis_unspecified": [
+            ("low pH and bicarbonate in the captured arterial blood gas", {"metabolic_acidosis"})],
+        "ketotic_acidosis": [
+            ("low pH and bicarbonate in the captured arterial blood gas", {"metabolic_acidosis"}),
+            ("raised glucose in the modeled chemistry panel", {"high_glucose"}),
+            ("raised blood beta-hydroxybutyrate", {"ketone_marker"})],
+        "lactate_associated_acidosis": [
+            ("low pH and bicarbonate in the captured arterial blood gas", {"metabolic_acidosis"}),
+            ("blood lactate above the model's contribution marker", {"lactate_marker"})],
+        "hyperglycemia": [
+            ("raised glucose in the modeled chemistry panel", {"high_glucose"})],
+    }
+    supported = {diagnosis for diagnosis, checks in pathways.items()
+                 if all(roles & alternatives for _, alternatives in checks)}
+    cited_findings, missing_findings = [], []
+    for diagnosis in sorted(selected):
+        if diagnosis not in pathways:
+            missing_findings.append(f"{catalog[diagnosis]}: no modeled evidence pathway in this case family.")
+            continue
+        for description, alternatives in pathways[diagnosis]:
+            target = cited_findings if roles & alternatives else missing_findings
+            target.append(f"{catalog[diagnosis]}: {description}.")
+    ordered = {o["test_id"] for o in play["clinical"]["orders"].values()}
+    released = {o["test_id"] for o in play["clinical"]["orders"].values() if o["status"] == "released"}
+    required = {"abg", "chemistry", "beta_hydroxybutyrate", "lactate"}
+    status = "correct" if selected == truth else "partial" if selected & truth else "incorrect"
+    if ("metabolic_acidosis_unspecified" in selected and selected <= supported
+            and selected <= truth | {"metabolic_acidosis_unspecified", "hyperglycemia"}
+            and not truth <= supported):
+        status = "appropriate_uncertainty"
+    explanations = []
+    if model["ketotic_acidosis"]:
+        explanations.append("The modeled ketotic hyperglycaemic pathway contributes to lower bicarbonate and metabolic acidemia.")
+    if model["lactate_component"]:
+        explanations.append("The modeled blood lactate contribution is also observable; it may be secondary to ketosis. These results do not prove an independent lactate-producing disease.")
+    explanations.append("The same bicarbonate and PaCO2 determine pH; observed anion gap depends on chloride, total CO2 and background albumin. A low observed gap does not exclude the modeled acid burden.")
+    return {
+        "rubric_version": ACID_BASE_RUBRIC, "submitted_at_ms": submission["submitted_at_ms"],
+        "reference_diagnoses": [d for d in catalog if d in truth], "reference_explanation": explanations,
+        "dimensions": {
+            "diagnostic_accuracy": {"status": status, "missed": sorted(truth - selected),
+                                    "outside_reference": sorted(selected - truth)},
+            "differential_quality": {"status": "covers_reference" if truth <=
+                (set(submission["differential"]) | set(submission["concurrent_diagnoses"])) else "partial",
+                "ranked": submission["differential"]},
+            "test_selection": {"status": "core_released" if required <= released else "incomplete",
+                               "required": sorted(required), "ordered": sorted(ordered), "released": sorted(released),
+                               "missing_released": sorted(required - released)},
+            "evidence_binding": {"status": "none_cited" if not cited else "supported" if selected <= supported
+                                 else "partial" if selected & supported else "insufficient",
+                                 "cited_count": len(cited), "supported_diagnoses": sorted(supported),
+                                 "missing_diagnoses": sorted(selected - supported),
+                                 "cited_findings": cited_findings, "missing_findings": missing_findings,
+                                 "interpretation": "These are model-specific marker pathways, not validated diagnostic criteria. Anion gap and compensation are not proof of cause."},
+            "reasoning": {"status": "recorded_unassessed" if submission.get("reasoning") else "not_recorded"},
+        },
+        "key_evidence": [{"item_id": e["id"], "observation": e["label"],
+                          "cited": e["id"] in cited, "supports": e["supports"]} for e in evidence],
+        "uncertainty": {"scope": "Fictional, bounded teaching model. Free-text reasoning is not automatically assessed.",
+                        "cause": "The underlying etiology, diabetes type, lactate source and actual volume/potassium status are not established. No treatment or clinical management is simulated.",
+                        "interpretation": "Blood BHB and lactate are modeled contributors. The reference label does not distinguish an independent lactate disease from a secondary contribution."},
+        "sources": [{"title": "BHB and DKA severity, prospective comparison", "url": "https://pubmed.ncbi.nlm.nih.gov/21955959/"},
+                    {"title": "Lactate elevation in DKA", "url": "https://pubmed.ncbi.nlm.nih.gov/22033060/"},
+                    {"title": "Anion gap and hypoalbuminemia", "url": "https://pubmed.ncbi.nlm.nih.gov/9824071/"},
+                    {"title": "Anion gap and blood lactate, prospective study", "url": "https://pubmed.ncbi.nlm.nih.gov/9142581/"}],
     }
 
 

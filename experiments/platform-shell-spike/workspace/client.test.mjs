@@ -260,3 +260,10 @@ test("respiratory assessments have a separate recoverable start route", async ()
   assert.equal(server.requests[0].path, "/api/start");
   assert.equal(server.requests[0].body.case_id, "new-respiratory");
 });
+
+test("acid-base assessments have a separate recoverable start route", async () => {
+  const server = fixture(), client = make(server, storage());
+  await client.initialize();
+  assert.equal(await client.start("new-acid-base"),true);
+  assert.equal(server.requests[0].body.case_id,"new-acid-base");
+});
