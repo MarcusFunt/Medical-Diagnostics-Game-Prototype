@@ -38,6 +38,9 @@ import cardiorenal_population
 import water_balance_population
 import water_balance_pathology
 import water_balance_clinical
+import adrenal_population
+import adrenal_pathology
+import adrenal_clinical
 from contracts.clinical_dialogue_topics import topic_vocabulary
 
 MODEL_VERSION = patient_state.MULTIMODAL_MODEL
@@ -54,6 +57,7 @@ CARDIAC_RUBRIC = cardiac_clinical.RUBRIC
 HEPATIC_RUBRIC = hepatic_clinical.RUBRIC
 CARDIORENAL_RUBRIC = cardiorenal_clinical.RUBRIC
 WATER_BALANCE_RUBRIC = water_balance_clinical.RUBRIC
+ADRENAL_RUBRIC = adrenal_clinical.RUBRIC
 PRACTICE_VERSION = "mixed-practice/1"
 MEASURED_PRACTICE_VERSION = laboratory.MEASURED_PRACTICE_VERSION
 EXPANDED_PRACTICE_VERSION = laboratory.EXPANDED_PRACTICE_VERSION
@@ -112,6 +116,8 @@ def diagnosis_catalog_for(model, practice=False):
                 **hepatic_clinical.DIAGNOSES,**cardiorenal_clinical.DIAGNOSES}
     if practice == EXPANDED_PRACTICE_VERSION:
         return {**DIAGNOSES, **ACID_BASE_DIAGNOSES, **renal_clinical.DIAGNOSES}
+    if model["version"] == patient_state.ADRENAL_MODEL:
+        return {**DIAGNOSES, **adrenal_clinical.DIAGNOSES}
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
         return {**DIAGNOSES, **water_balance_clinical.DIAGNOSES}
     if model["version"] == patient_state.CARDIORENAL_MODEL:
@@ -139,6 +145,8 @@ def diagnosis_label(diagnosis):
         return hepatic_clinical.DIAGNOSES[diagnosis]
     if diagnosis in cardiorenal_clinical.DIAGNOSES:
         return cardiorenal_clinical.DIAGNOSES[diagnosis]
+    if diagnosis in adrenal_clinical.DIAGNOSES:
+        return adrenal_clinical.DIAGNOSES[diagnosis]
     return water_balance_clinical.DIAGNOSES[diagnosis]
 
 
@@ -169,6 +177,7 @@ INVESTIGATIONS = {
     **hepatic_clinical.PANELS,
     "renal_function":{"label":cardiorenal_clinical.RENAL_LABEL,"delay_ms":1800000},
     **water_balance_clinical.PANELS,
+    "basal_adrenal_markers":adrenal_clinical.PANELS["basal_adrenal_markers"],
 }
 # Pinned /7 adult-assessment menu: availability is not an advance clue to
 # the latent family. These identifiers do not expand model capabilities.
@@ -220,7 +229,19 @@ WATER_BALANCE_TOPICS = [
 ]
 
 
+ADRENAL_TOPICS = [
+    ("nausea",r"nausea|nauseous|sick to (?:your|the )?stomach"),
+    ("confusion",r"confus|concentrat|thinking clearly|disorient"),
+    ("fluid_loss",r"vomit|diarrh|loose stool|upset stomach|fluid loss"),
+    ("weight_change",r"weight|losing pounds|clothes.*loos"),
+    ("skin_change",r"skin.*(?:dark|colou?r|pigment)|dark.*skin|hyperpigment"),
+    ("salt_craving",r"salt.*crav|crav.*salt|salty food"),
+]
+
+
 def family_topic_patterns(model_version):
+    if model_version==patient_state.ADRENAL_MODEL:
+        return ADRENAL_TOPICS
     if model_version==patient_state.HEPATIC_MODEL:
         return HEPATIC_TOPICS
     if model_version==patient_state.WATER_BALANCE_MODEL:
@@ -234,6 +255,8 @@ if [name for name,_ in TOPICS+HEPATIC_TOPICS]+["unknown"]!=topic_vocabulary(pati
     raise ValueError("hepatic interview vocabulary mismatch")
 if [name for name,_ in TOPICS+WATER_BALANCE_TOPICS]+["unknown"]!=topic_vocabulary(patient_state.WATER_BALANCE_MODEL):
     raise ValueError("water-balance interview vocabulary mismatch")
+if [name for name,_ in TOPICS+ADRENAL_TOPICS]+["unknown"]!=topic_vocabulary(patient_state.ADRENAL_MODEL):
+    raise ValueError("adrenal interview vocabulary mismatch")
 
 MAX_INTERVIEW_CHARS = 2000
 MAX_INTERVIEW_PARTS = 24
@@ -358,6 +381,11 @@ def make_case(seed, version=MODEL_VERSION):
     if version == patient_state.MULTIMODAL_MODEL:
         model.update({"volume_depletion": seed % 6 in (3, 5),
                       "hyperglycemia": seed % 6 in (4, 5)})
+    if version == patient_state.ADRENAL_MODEL:
+        candidate=adrenal_population.profile(seed);selection=candidate["pathologies"]
+        model.update(candidate)
+        model.update({"infection":False,"iron_deficiency":False,
+                      **{k:k in selection for k in (adrenal_pathology.PRIMARY,adrenal_pathology.CENTRAL,adrenal_pathology.SOLUTE_LOSS)}})
     if version == patient_state.WATER_BALANCE_MODEL:
         candidate=water_balance_population.profile(seed)
         selection=candidate["pathologies"]
@@ -464,6 +492,8 @@ def make_practice_case(seed, version=PRACTICE_VERSION):
 
 
 def diagnoses(model):
+    if model["version"] == patient_state.ADRENAL_MODEL:
+        return adrenal_clinical.diagnoses(model)
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
         return water_balance_clinical.diagnoses(model)
     if model["version"] == patient_state.CARDIORENAL_MODEL:
@@ -495,6 +525,8 @@ def diagnoses(model):
 def state_at(model, time_ms, patient=None):
     """Project the shared patient into the existing clinical field names."""
     values=patient_state.values_for(model,time_ms,patient)
+    if model["version"] == patient_state.ADRENAL_MODEL:
+        return adrenal_clinical.vitals(values)
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
         return water_balance_clinical.vitals(values)
     if model["version"] == patient_state.CARDIORENAL_MODEL:
@@ -513,6 +545,9 @@ def vitals(state):
             "blood_pressure": state["blood_pressure"]}
 
 def presentation(model):
+    if model["version"] == patient_state.ADRENAL_MODEL:
+        return {"age":model["age"],"sex":model["sex"],"chief_complaint":"Fatigue and feeling generally unwell",
+                "setting":"Adult assessment unit","initial_vitals":vitals(state_at(model,0)),"model_version":model["version"]}
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
         return {"age":model["age"],"sex":model["sex"],"chief_complaint":"Fatigue and feeling generally unwell",
                 "setting":"Adult assessment unit","initial_vitals":vitals(state_at(model,0)),
@@ -599,7 +634,7 @@ _BROAD_HISTORY = re.compile(
 def history_report(model, question, answers):
     """Return only the history facts actually requested, with uncertainty for other parts."""
     parts = interview_parts(question)
-    if model["version"] in (patient_state.RENAL_MODEL,patient_state.CARDIAC_MODEL,patient_state.HEPATIC_MODEL,patient_state.CARDIORENAL_MODEL,patient_state.WATER_BALANCE_MODEL):
+    if model["version"] in (patient_state.RENAL_MODEL,patient_state.CARDIAC_MODEL,patient_state.HEPATIC_MODEL,patient_state.CARDIORENAL_MODEL,patient_state.WATER_BALANCE_MODEL,patient_state.ADRENAL_MODEL):
         return answers["unknown"],[]
     if model["version"] == patient_state.ACID_BASE_MODEL:
         known, unknown = False, False
@@ -666,6 +701,10 @@ def answer(model, question, topic=None, patient=None):
     if topic == "history":
         text, support = history_report(model, question, answers)
         return topic, text, support
+    if model["version"] == patient_state.ADRENAL_MODEL:
+        text=answers.get(topic,answers["unknown"])
+        roles=adrenal_clinical.evidence_roles([{"kind":"interview","body":{"answer":text}}])
+        return topic,text,[adrenal_pathology.SOLUTE_LOSS] if "loss_history" in roles else []
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
         text=answers.get(topic,answers["unknown"])
         roles=water_balance_clinical.evidence_roles([{"kind":"interview","body":{"answer":text}}])
@@ -750,6 +789,8 @@ def exam(model, time_ms, exam_id, patient=None):
     if exam_id not in examinations_for(model):
         raise ValueError("unknown examination")
     values = patient_state.values_for(model, time_ms, patient)
+    if model["version"] == patient_state.ADRENAL_MODEL:
+        return adrenal_clinical.examine(values,exam_id)
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
         return water_balance_clinical.examine(values,exam_id)
     if model["version"] == patient_state.CARDIORENAL_MODEL:
@@ -839,6 +880,8 @@ def report(model, time_ms, test_id, patient=None, *, measured_body=None):
             or test_id not in measurement_noise.PANELS or model["version"] not in measurement_noise.MODELS):
         raise ValueError("unsupported measured report")
     values = patient_state.values_for(model, time_ms, patient)
+    if model["version"] == patient_state.ADRENAL_MODEL:
+        return adrenal_clinical.report(model,values,test_id,patient is not None,measured_body=measured_body)
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
         return water_balance_clinical.report(model,values,test_id,patient is not None,measured_body=measured_body)
     if model["version"] == patient_state.CARDIORENAL_MODEL:
@@ -976,6 +1019,10 @@ def projection(play):
         return result
     if patient_state.case_capabilities(model["version"]).modality_gaps:
         result["unavailable_modalities"] = list(MODALITY_GAPS)
+    if model["version"] == patient_state.ADRENAL_MODEL:
+        result["unavailable_modalities"].extend([
+            {"label":"ACTH stimulation / thyroid / renin and aldosterone","reason":"Dynamic testing, additional endocrine axes and clinical etiology are not modeled; available basal markers are fictional."},
+            {"label":"Full chemistry / CBC / arterial blood gas / ECG","reason":"Only scoped serum, spot urine and basal hormone markers are available."}])
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
         result["unavailable_modalities"].extend([
             {"label":"TSH / cortisol / adrenal and thyroid workup","reason":"Endocrine etiologies and excluded-cause testing are not modeled; no diagnosis of SIADH is established."},
@@ -1023,6 +1070,8 @@ def public_case(case):
         label = "Adult assessment · fatigue"
     if case["clinical_model"]["version"] == patient_state.VARIED_MODEL:
         label += " (varied)"
+    if case["clinical_model"]["version"] == patient_state.ADRENAL_MODEL:
+        label = "Adult adrenal-axis assessment"
     if case["clinical_model"]["version"] == patient_state.WATER_BALANCE_MODEL:
         label = "Adult sodium/water balance assessment"
     if case["clinical_model"]["version"] == patient_state.CARDIORENAL_MODEL:
@@ -1075,7 +1124,9 @@ def validate_submission(play, payload):
         "cited_evidence_ids": list(cited),
         "evidence_snapshot": [public_evidence(e) for e in play["clinical"]["evidence"]],
         "submitted_at_ms": play["elapsed_ms"], "evidence_cutoff_ms": play["elapsed_ms"],
-        **({"rubric_version": WATER_BALANCE_RUBRIC}
+        **({"rubric_version": ADRENAL_RUBRIC}
+           if play["_private_case"]["clinical_model"]["version"] == patient_state.ADRENAL_MODEL else
+           {"rubric_version": WATER_BALANCE_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.WATER_BALANCE_MODEL else
            {"rubric_version": CARDIORENAL_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.CARDIORENAL_MODEL else
@@ -1226,7 +1277,8 @@ def _grade_reference(play, submission):
                        patient_state.CARDIAC_MODEL: CARDIAC_RUBRIC,
                        patient_state.HEPATIC_MODEL: HEPATIC_RUBRIC,
                        patient_state.CARDIORENAL_MODEL: CARDIORENAL_RUBRIC,
-                       patient_state.WATER_BALANCE_MODEL: WATER_BALANCE_RUBRIC}.get(model["version"])
+                       patient_state.WATER_BALANCE_MODEL: WATER_BALANCE_RUBRIC,
+                       patient_state.ADRENAL_MODEL: ADRENAL_RUBRIC}.get(model["version"])
     if (rubric is not None and rubric != expected_rubric
             or model["version"] == patient_state.METABOLIC_MODEL and rubric != METABOLIC_RUBRIC
             or model["version"] == patient_state.MULTISYSTEM_MODEL and rubric != MULTISYSTEM_RUBRIC
@@ -1236,8 +1288,11 @@ def _grade_reference(play, submission):
             or model["version"] == patient_state.CARDIAC_MODEL and rubric != CARDIAC_RUBRIC
             or model["version"] == patient_state.HEPATIC_MODEL and rubric != HEPATIC_RUBRIC
             or model["version"] == patient_state.CARDIORENAL_MODEL and rubric != CARDIORENAL_RUBRIC
-            or model["version"] == patient_state.WATER_BALANCE_MODEL and rubric != WATER_BALANCE_RUBRIC):
+            or model["version"] == patient_state.WATER_BALANCE_MODEL and rubric != WATER_BALANCE_RUBRIC
+            or model["version"] == patient_state.ADRENAL_MODEL and rubric != ADRENAL_RUBRIC):
         raise ValueError("unsupported clinical rubric")
+    if model["version"] == patient_state.ADRENAL_MODEL:
+        return adrenal_clinical.grade(play,submission,diagnosis_catalog_for(model,play["_private_case"].get("practice_version") or False))
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
         return water_balance_clinical.grade(play,submission,diagnosis_catalog_for(model,play["_private_case"].get("practice_version") or False))
     if model["version"] == patient_state.CARDIORENAL_MODEL:

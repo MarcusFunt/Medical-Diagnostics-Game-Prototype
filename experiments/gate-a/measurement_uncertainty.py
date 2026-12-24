@@ -18,10 +18,10 @@ PROTOCOL = "fictional-lab-variation/1"
 MODELS = frozenset((patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
                    patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL,
                    patient_state.ACID_BASE_MODEL, patient_state.RENAL_MODEL,
-                   patient_state.CARDIAC_MODEL,patient_state.HEPATIC_MODEL,patient_state.CARDIORENAL_MODEL,patient_state.WATER_BALANCE_MODEL))
+                   patient_state.CARDIAC_MODEL,patient_state.HEPATIC_MODEL,patient_state.CARDIORENAL_MODEL,patient_state.WATER_BALANCE_MODEL,patient_state.ADRENAL_MODEL))
 PANELS = frozenset(("cbc", "chemistry", "abg", "ferritin", "iron_studies", "crp",
                    "soluble_transferrin_receptor", "lactate", "beta_hydroxybutyrate",
-                   "bnp","liver_enzymes","bilirubin_fractionation","renal_function","sodium_osmolality","urine_osmolality_sodium"))
+                   "bnp","liver_enzymes","bilirubin_fractionation","renal_function","sodium_osmolality","urine_osmolality_sodium","basal_adrenal_markers"))
 
 # (bias relative, repeat relative, bias absolute, repeat absolute, decimals).
 # Deliberately modest illustrative choices, not manufacturer specifications.
@@ -62,6 +62,7 @@ RULES = {
     "serum_osmolality":(0,0,.6,.9,1),
     "urine_sodium":(.02,.05,.2,.5,1),
     "urine_osmolality":(.012,.03,1,2,0),
+    "cortisol":(.02,.04,.5,1.0,1),"acth":(.02,.05,.1,.3,1),
 }
 DERIVED = frozenset(("haematocrit", "mch", "mchc", "arterial_bicarbonate",
                      "arterial_saturation", "anion_gap", "corrected_anion_gap",

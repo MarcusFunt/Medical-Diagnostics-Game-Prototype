@@ -23,6 +23,7 @@ class GenerationRouteTests(unittest.TestCase):
             "new-hepatic":{"seed":123,"model_version":"adult-hepatic-v12"},
             "new-cardiorenal":{"seed":123,"model_version":"adult-cardiorenal-v13"},
             "new-water-balance":{"seed":123,"model_version":"adult-water-balance-v14"},
+            "new-adrenal":{"seed":123,"model_version":"adult-adrenal-v15"},
             "new-practice":{"seed":123,"practice_version":"mixed-practice/1"},
             "new-practice-measured":{"seed":123,"practice_version":"mixed-practice/2"},
             "new-practice-expanded":{"seed":123,"practice_version":"mixed-practice/3"},

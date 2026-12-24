@@ -45,6 +45,7 @@ GOLDEN = {
     "adult-hepatic-v12":"a2f427ed0b131da457bb02eb9035ad82a9a5bd30b26a2813c3aa2fe18e6b5b73",
     "adult-cardiorenal-v13":"5ba36d17dd9f07055f43c6bf19ed33028d741c2d65eaba81abb78c5fd0fcae74",
     "adult-water-balance-v14":"606c39685b1cb33cd8a023bc4011148a4ce2e40e292166f7e5cdef50078c17ee",
+    "adult-adrenal-v15":"50c25d39228ad721ec659cfe369a07a644ca86b1addc76f81ad2092b70e9972a",
     "mixed-practice/1":"89e98ff18764295429d18baae61ec7f468180a2604e5edf1c2e78850236ac30f",
     "mixed-practice/2":"06cc009e06c39078b3aff07ab9dc922252bc2783a3b4b94df72ceb9601eed16a",
     "mixed-practice/3":"c290accf3e079c6fbdecaf353aad3d31bac14ef4afa5d4a416c0b2c69ab8a8aa",
@@ -80,7 +81,7 @@ class CaseCapabilitiesTest(unittest.TestCase):
                 seeds=TEN_FAMILY_SEEDS if version in ("mixed-practice/5","mixed-practice/6","mixed-practice/7") else COMPREHENSIVE_SEEDS if version=="mixed-practice/4" else EXPANDED_SEEDS if version=="mixed-practice/3" else PRACTICE_SEEDS
                 cases=([clinical.make_practice_case(seed,version) for seed in seeds]
                        if version.startswith('mixed-practice/') else
-                       [clinical.make_case(seed,version) for seed in (range(6) if version==patient.CARDIORENAL_MODEL else (0,1,2))])
+                       [clinical.make_case(seed,version) for seed in (range(6) if version==patient.CARDIORENAL_MODEL else range(5) if version==patient.ADRENAL_MODEL else (0,1,2))])
                 self.assertEqual(fingerprint(cases),expected)
 
     def test_old_labels_order_delays_and_diagnosis_catalogs_are_pinned(self):

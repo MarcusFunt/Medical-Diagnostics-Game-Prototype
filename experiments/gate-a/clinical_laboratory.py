@@ -7,6 +7,7 @@ import patient_state
 import measurement_uncertainty as noise
 import hepatic_evidence
 import water_balance_evidence
+import adrenal_evidence
 
 CBC_METHOD = "authored-cbc/1"
 CBC_SCHEMA = "clinical-cbc-acquisition/1"
@@ -27,6 +28,7 @@ CARDIAC_METHODS = {"bnp":"authored-bnp/1"}
 CARDIORENAL_METHODS={**CARDIAC_METHODS,"renal_function":"authored-renal-function/1"}
 WATER_BALANCE_METHODS={"sodium_osmolality":"authored-sodium-osmolality/1",
                        "urine_osmolality_sodium":"authored-spot-urine-osmolality-sodium/1"}
+ADRENAL_METHODS={**WATER_BALANCE_METHODS,"basal_adrenal_markers":"authored-basal-adrenal-markers/1"}
 HEPATIC_METHODS = {"liver_enzymes":"authored-liver-enzymes/1",
                    "bilirubin_fractionation":"authored-bilirubin-fractionation/1"}
 COMPOSED_METHODS = {"iron_studies": "authored-iron-studies/1", "ferritin": "authored-ferritin/1",
@@ -79,6 +81,9 @@ WATER_BALANCE_PANELS={
     "urine_osmolality_sodium":(("urine_sodium","Urine sodium","mmol/L","Context dependent spot sample"),
         ("urine_osmolality","Urine osmolality","mOsm/kg","Context dependent spot sample")),
 }
+ADRENAL_PANELS={**WATER_BALANCE_PANELS,"basal_adrenal_markers":(
+        ("cortisol","Cortisol","nmol/L","Unstimulated fictional marker; time and assay dependent"),
+        ("acth","ACTH","pg/mL","Unstimulated fictional marker; assay dependent"))}
 HEPATIC_PANELS={
     "liver_enzymes":(("alt","ALT","U/L","ULN 40 (illustrative)"),("ast","AST","U/L","ULN 40 (illustrative)"),
                      ("alp","Alkaline phosphatase","U/L","ULN 120 (illustrative)"),("ggt","GGT","U/L","ULN 48 (illustrative)"),
@@ -125,6 +130,8 @@ def managed(panel, model_version):
 
 
 def specifications(panel, model_version):
+    if model_version == patient_state.ADRENAL_MODEL:
+        return ADRENAL_PANELS[panel]
     if model_version == patient_state.WATER_BALANCE_MODEL:
         return WATER_BALANCE_PANELS[panel]
     if model_version == patient_state.CARDIORENAL_MODEL:
@@ -177,6 +184,8 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
             result["notes"] = ["This fictional teaching panel includes haemoglobin, MCV and white cell count only."]
         else:
             result["notes"] = ["Fictional simulated measurements and illustrative adult reference intervals."]
+            if panel == "basal_adrenal_markers":
+                result["notes"].append("Paired authored basal markers; no time-of-day, assay calibration or stimulation response modeled. Not a clinical diagnostic test.")
             if panel == "sodium_osmolality":
                 result["notes"].append("Calculated osmolarity (mOsm/L) includes urea; calculated effective osmolarity excludes it. The separate authored measured-osmolality proxy (mOsm/kg) is not analyzer-calibrated.")
             if panel == "urine_osmolality_sodium":
@@ -198,6 +207,8 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
 
 def evidence_roles(body, sex, panel="cbc"):
     """Derive evidence roles from released values without asserting a diagnosis."""
+    if panel == "basal_adrenal_markers":
+        return sorted(adrenal_evidence.evidence_roles([{"kind":"investigation","source_ms":0,"label":adrenal_evidence.HORMONE_LABEL,"body":body}]))
     if panel in WATER_BALANCE_PANELS:
         return sorted(water_balance_evidence.evidence_roles([{"kind":"investigation","source_ms":0,"label":water_balance_evidence.PANELS[panel]["label"],"body":body}]))
     if panel == "renal_function":
@@ -288,6 +299,7 @@ def capture(patient, order_id, panel="cbc", *, protocol=None):
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
         "method": (CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
                    else ACID_BASE_METHODS[panel] if version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_METHODS
+                   else ADRENAL_METHODS[panel] if version == patient_state.ADRENAL_MODEL and panel in ADRENAL_METHODS
                    else WATER_BALANCE_METHODS[panel] if version == patient_state.WATER_BALANCE_MODEL and panel in WATER_BALANCE_METHODS
                    else CARDIORENAL_METHODS[panel] if version == patient_state.CARDIORENAL_MODEL and panel in CARDIORENAL_METHODS
                    else HEPATIC_METHODS[panel] if version == patient_state.HEPATIC_MODEL and panel in HEPATIC_METHODS
