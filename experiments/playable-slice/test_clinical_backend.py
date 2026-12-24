@@ -182,6 +182,59 @@ class ClinicalBackendTest(unittest.TestCase):
         restored=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":first["playthrough_id"]})
         self.assertEqual(restored["projection"]["data"]["clinical"],clinical)
 
+    def test_workspace_bootstrap_uses_one_batch_and_hides_other_owner(self):
+        from contextlib import closing
+        import sqlite3
+        from port import Actor,Command
+        first=backend.handle({"op":"start","case_id":"new-renal","command_id":str(uuid.uuid4()),
+                              "database_id":self.db_id})
+        second=backend.handle({"op":"start","case_id":"new-cardiac","command_id":str(uuid.uuid4()),
+                               "database_id":self.db_id})
+        self.assertEqual(first["status"],"committed")
+        self.assertEqual(second["status"],"committed")
+        authority=backend.SQLiteAuthority(self.db,player_safe=True)
+        other=Actor("other-learner")
+        case_id=first["projection"]["data"]["case_id"]
+        hidden="other-owner-"+uuid.uuid4().hex
+        r=authority.execute(other,Command(str(uuid.uuid4()),"case:"+case_id,None,"start_playthrough",
+                                         {"playthrough_id":hidden}))
+        self.assertEqual(r.status,"committed")
+        with closing(sqlite3.connect(self.db)) as con,con:
+            con.execute("INSERT INTO local_sessions VALUES (?,?)",(hidden,case_id))
+            con.execute("INSERT INTO local_sessions VALUES (?,?)",("orphan-index",case_id))
+        original=backend.SQLiteAuthority.project_many
+        calls=[]
+        def record(a,actor,targets):
+            calls.append(tuple(targets))
+            return original(a,actor,targets)
+        with patch.object(backend.SQLiteAuthority,"project_many",record):
+            state=backend.handle({"op":"bootstrap","view":"workspace",
+                                  "playthrough_id":first["playthrough_id"]})
+        self.assertEqual(len(calls),1)
+        self.assertEqual(set(calls[0]),{"catalog",first["playthrough_id"],second["playthrough_id"],hidden,"orphan-index"})
+        self.assertEqual({x["playthrough_id"] for x in state["sessions"]},
+                         {first["playthrough_id"],second["playthrough_id"]})
+        self.assertEqual(state["projection"],first["projection"])
+        forbidden=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":hidden})
+        self.assertIsNone(forbidden["projection"])
+        self.assertNotIn(hidden,{x["playthrough_id"] for x in forbidden["sessions"]})
+
+    def test_bootstrap_index_is_not_authoritative_and_database_identity_must_match(self):
+        from contextlib import closing
+        import sqlite3
+        first=backend.handle({"op":"start","case_id":"new-cardiac","command_id":str(uuid.uuid4()),
+                              "database_id":self.db_id})
+        self.assertEqual(first["status"],"committed")
+        play=first["playthrough_id"]
+        with closing(sqlite3.connect(self.db)) as con,con:
+            con.execute("UPDATE local_sessions SET case_id=? WHERE playthrough_id=?",("incorrect-index-case",play))
+        state=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":play})
+        self.assertEqual(state["sessions"][0]["case_id"],first["projection"]["data"]["case_id"])
+        self.assertEqual(state["projection"],first["projection"])
+        with patch.object(backend,"database_identity",side_effect=[self.db_id,"c"*32]):
+            rejected=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":play})
+        self.assertEqual(rejected,{"status":"database_mismatch"})
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

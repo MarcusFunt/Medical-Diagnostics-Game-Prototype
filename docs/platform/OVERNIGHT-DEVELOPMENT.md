@@ -1024,3 +1024,35 @@ values, evidence selection, submission and reload. Older pinned fingerprints
 are unchanged. Original main dirty file hashes reconfirmed at 04:18 CET.
 Next: one coherent, batched authority read for the growing encounter library;
 centralize generation route metadata and payloads; then hepatobiliary family.
+
+### Consistent batched saved-encounter reads verified (04:38 CET)
+
+Before: workspace bootstrap decoded the entire authority state once per
+saved encounter and again for the selected encounter, with each read
+potentially seeing a different revision. After: one SQLite read snapshot
+for catalog and all requested projections; still performs each owner,
+continuation, provider and public DTO check. Selected projection is reused.
+A concurrent commit interleaved after the first result in a disposable WAL
+database cannot change the later batched result. Orphan/forbidden session
+index entries are filtered. A reproduced incorrect session-index case ID
+could mismatch the authoritative projection; valid projections now supply
+the canonical case ID. A changed DB identity across bootstrap fails closed.
+Corrupt unowned entries no longer poison unrelated reads; owned corrupt
+continuations still explicitly block restoration.
+
+Synthetic 21-encounter/22-target benchmark, five repeats, same exact
+public projections: individual 22 state loads, median 359.6ms (331.4–373.5);
+batched one state load, median 166.0ms (140.4–177.7), about 54% reduction
+in measured authority-read latency. Not a whole-browser benchmark and
+not a guarantee at all scales. Every encounter is still validated.
+
+Four focused Gate A and two backend regressions passed, including red tests
+for missing batch API, corrupted local index, and malformed unowned state.
+Full verifier 015: native 361 tests (2 optional skips), Python platform 34,
+JS contract 58, player Python 30 + JS 42, workspace 87, production build,
+294 public-projection checks, and Chromium PASS 04:38:08 CET.
+Original worktree verified unchanged 04:37 CET. While verification ran,
+hepatic and cardiorenal mechanism prototypes were tested separately in
+ignored scratch directories; they are not yet integrated or playable.
+Next: server-owned stable generation catalog, then promote the verified
+hepatobiliary prototype with scoped interview vocabulary and evidence.

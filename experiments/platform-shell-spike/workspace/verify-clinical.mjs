@@ -115,6 +115,7 @@ try {
   await page.getByRole("button", {name:"Investigations", exact:true}).click();
   await page.getByRole("button", {name:"Inspect ECG waveform"}).click();
   await page.getByRole("heading", {name:"Released ECG waveform"}).waitFor();
+  console.log("Browser encounter: Generate new clinical case");
   await page.getByRole("button", {name:"Generate new clinical case"}).click();
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
   assert.notEqual(page.url(), playUrl);
@@ -148,9 +149,11 @@ try {
     .filter({hasText:"correct"}).waitFor();
   await page.getByText("evidence binding", {exact:true}).locator("xpath=following-sibling::dd[1]")
     .filter({hasText:"supported"}).waitFor();
+  console.log("Browser encounter: Generate anaemia assessment");
   await page.getByRole("button", {name:"Generate anaemia assessment"}).click();
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
   const priorAnaemiaUrl = page.url();
+  console.log("Browser encounter: Generate varied anaemia assessment");
   await page.getByRole("button", {name:"Generate varied anaemia assessment", exact:true}).click();
   await page.waitForURL(url => url.href !== priorAnaemiaUrl);
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
@@ -172,6 +175,7 @@ try {
   assert.equal(await page.getByRole("rowheader", {name:"Transferrin saturation", exact:true})
     .locator("..").innerText(), priorSaturation);
   const previousUrl = page.url();
+  console.log("Browser encounter: Generate metabolic assessment");
   await page.getByRole("button", {name:"Generate metabolic assessment", exact:true}).click();
   await page.waitForURL(url => url.href !== previousUrl);
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
@@ -198,6 +202,7 @@ try {
   assert.equal(page.url(), metabolicUrl);
   // Exercise the new mixed case and all three diagnosis slots, including
   // a real IndexedDB draft reload before submission.
+  console.log("Browser encounter: Generate mixed-system assessment");
   await page.getByRole("button", {name:"Generate mixed-system assessment", exact:true}).click();
   await page.waitForURL(url => url.href !== metabolicUrl);
   await page.getByText("Tiredness with recent thirst", {exact:true}).waitFor();
@@ -234,6 +239,7 @@ try {
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   assert.equal(page.url(), mixedUrl);
+  console.log("Browser encounter: Generate respiratory assessment");
   await page.getByRole("button", {name:"Generate respiratory assessment", exact:true}).click();
   await page.waitForURL(url => url.href !== mixedUrl);
   await page.getByText("Shortness of breath and cough", {exact:true}).waitFor();
@@ -263,6 +269,7 @@ try {
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   assert.equal(page.url(), respiratoryUrl);
+  console.log("Browser encounter: Generate acid-base assessment");
   await page.getByRole("button", {name:"Generate acid-base assessment", exact:true}).click();
   await page.waitForURL(url => url.href !== respiratoryUrl);
   await page.getByText("Tiredness and rapid breathing", {exact:true}).waitFor();
@@ -297,6 +304,7 @@ try {
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   assert.equal(page.url(),acidUrl);
+  console.log("Browser encounter: Start mixed-case practice");
   await page.getByRole("button", {name:"Start mixed-case practice", exact:true}).click();
   await page.waitForURL(url => url.href !== acidUrl);
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
@@ -312,6 +320,7 @@ try {
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   assert.equal(page.url(),practiceUrl);
+  console.log("Browser encounter: Start mixed practice with lab variation");
   await page.getByRole("button", {name:"Start mixed practice with lab variation", exact:true}).click();
   await page.waitForURL(url => url.href !== practiceUrl);
   const measuredUrl=page.url();
@@ -337,6 +346,7 @@ try {
   await page.reload();
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
   await page.getByRole("heading",{name:"Compare released measurements"}).waitFor();
+  console.log("Browser encounter: Generate renal assessment");
   await page.getByRole("button",{name:"Generate renal assessment",exact:true}).click();
   await page.waitForURL(url=>url.href!==measuredUrl);
   const renalUrl=page.url();
@@ -371,6 +381,7 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),renalUrl);
+  console.log("Browser encounter: Generate cardiac assessment");
   await page.getByRole("button",{name:"Generate cardiac assessment",exact:true}).click();
   await page.waitForURL(url=>url.href!==renalUrl);
   const cardiacUrl=page.url();
@@ -395,6 +406,7 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),cardiacUrl);
+  console.log("Browser encounter: Start expanded mixed-case practice");
   await page.getByRole("button",{name:"Start expanded mixed-case practice",exact:true}).click();
   await page.waitForURL(url=>url.href!==cardiacUrl);
   const expandedUrl=page.url();

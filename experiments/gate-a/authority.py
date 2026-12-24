@@ -2339,38 +2339,66 @@ class SQLiteAuthority:
         projection = self._project(actor, playthrough_id)
         return public_projection(projection) if self.player_safe and actor.role == "learner" else projection
 
-    def _project(self, actor: Actor, playthrough_id: str) -> Projection:
-        continuation_status = None
-        platform_projection = None
+    def project_many(self, actor: Actor, playthrough_ids: Sequence[str]) -> list[Projection]:
+        """Validate all requested public read models within one SQLite snapshot.
+
+        Each result uses the same ownership, continuation and public-data checks
+        as a single projection. Do not cache across transactions or bypass any
+        corrupt/missing/provider state validation.
+        """
+        targets=list(playthrough_ids)
+        if not targets:
+            return []
         with closing(self._connect()) as connection:
             connection.execute("BEGIN")
-            state = self._load_state(connection)
-            candidate = state["plays"].get(playthrough_id)
-            monitor = None
-            continuation_valid = (candidate is not None and actor.role == "learner"
-                                  and actor.actor_id == candidate.get("owner_id")
-                                  and self._continuation_available(candidate, connection, playthrough_id))
-            if candidate and "platform" in candidate and continuation_valid:
-                try:
-                    if self.provider_dispatch is None:
-                        raise ValueError("provider runtime unavailable")
-                    dispatch = self._platform_dispatch(candidate)
-                    dispatch.restore(candidate["platform"], playthrough_id,
-                                     candidate["revision"], candidate["elapsed_ms"])
-                    platform_projection = dispatch.projection(
-                        candidate["platform"], playthrough_id, candidate["revision"],
-                        candidate["elapsed_ms"], candidate["status"])
-                except (ValueError, KeyError, TypeError):
-                    continuation_valid = False
-            if candidate and "physiology" in candidate and actor.role == "learner" and actor.actor_id == candidate.get("owner_id"):
-                valid = continuation_valid and self._checkpoint(connection,candidate) is not None
-                if candidate["status"] != "active":
-                    continuation_status = "closed"
-                else:
-                    runtime_ok = self.physiology is not None and self.physiology.verify_available()
-                    continuation_status = "available" if valid and runtime_ok else "restore_blocked"
-                monitor = monitor_packet(candidate, valid)
-                monitor["continuation_status"] = continuation_status
+            state=self._load_state(connection)
+            # Duplicate requested targets do not require duplicate validation.
+            results={target:self._project_from_snapshot(actor,target,connection,state)
+                     for target in dict.fromkeys(targets)}
+            return [public_projection(results[target]) if self.player_safe and actor.role=="learner"
+                    else results[target] for target in targets]
+
+    def _project(self, actor: Actor, playthrough_id: str) -> Projection:
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
+            state=self._load_state(connection)
+            return self._project_from_snapshot(actor,playthrough_id,connection,state)
+
+    def _project_from_snapshot(self, actor: Actor, playthrough_id: str, connection, state) -> Projection:
+        continuation_status = None
+        platform_projection = None
+        candidate = state["plays"].get(playthrough_id)
+        if playthrough_id != "catalog":
+            if playthrough_id not in state["plays"]:
+                return Projection(playthrough_id,0,0,"not_found")
+            if (not isinstance(candidate,Mapping) or actor.role!="learner"
+                    or actor.actor_id!=candidate.get("owner_id")):
+                return Projection(playthrough_id,0,0,"forbidden")
+        monitor = None
+        continuation_valid = (candidate is not None and actor.role == "learner"
+                              and actor.actor_id == candidate.get("owner_id")
+                              and self._continuation_available(candidate, connection, playthrough_id))
+        if candidate and "platform" in candidate and continuation_valid:
+            try:
+                if self.provider_dispatch is None:
+                    raise ValueError("provider runtime unavailable")
+                dispatch = self._platform_dispatch(candidate)
+                dispatch.restore(candidate["platform"], playthrough_id,
+                                 candidate["revision"], candidate["elapsed_ms"])
+                platform_projection = dispatch.projection(
+                    candidate["platform"], playthrough_id, candidate["revision"],
+                    candidate["elapsed_ms"], candidate["status"])
+            except (ValueError, KeyError, TypeError):
+                continuation_valid = False
+        if candidate and "physiology" in candidate and actor.role == "learner" and actor.actor_id == candidate.get("owner_id"):
+            valid = continuation_valid and self._checkpoint(connection,candidate) is not None
+            if candidate["status"] != "active":
+                continuation_status = "closed"
+            else:
+                runtime_ok = self.physiology is not None and self.physiology.verify_available()
+                continuation_status = "available" if valid and runtime_ok else "restore_blocked"
+            monitor = monitor_packet(candidate, valid)
+            monitor["continuation_status"] = continuation_status
         if playthrough_id == "catalog":
             if actor.role not in {"learner", "authority"}:
                 return Projection(playthrough_id, 0, 0, "forbidden")

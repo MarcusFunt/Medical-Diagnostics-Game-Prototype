@@ -156,6 +156,7 @@ def handle(request):
     if condition is not None and (not isinstance(condition, str) or configuration is not None):
         return {"status": "invalid_command"}
     sessions_table()
+    initial_database_id=database_identity() if op=="bootstrap" else None
     # A recovered browser command must never mutate a replacement database.
     # Check before creating the fixture or dispatching any user command.
     if op in {"start", "command"} and request.get("database_id") != database_identity():
@@ -174,26 +175,35 @@ def handle(request):
     if op == "bootstrap":
         if request.get("view") == "workspace" and not ensure_clinical_catalog(authority):
             return {"status": "database_mismatch"}
-        cases = authority.project(LEARNER, "catalog")
+        # Catalog, saved encounter metadata and the selected encounter are
+        # derived from a single authority read snapshot. The local session
+        # index is only an index; authorization still belongs to Gate A.
+        index=session_ids()
+        snapshots=authority.project_many(LEARNER,["catalog",*(play_id for play_id,_ in index)])
+        cases=snapshots[0]
         if request.get("view") != "workspace":
             # The legacy player only renders the engineering fixture.
             from dataclasses import replace
             cases = replace(cases, data={**cases.data, "playable_case_ids": ["Fixture-A"], "clinical_cases": []})
-        entries = []
-        for play_id, case_id in session_ids():
-            p = authority.project(LEARNER, play_id)
-            if request.get("view") != "workspace" and ("platform" in p.data or "clinical" in p.data):
+        entries=[]
+        selected=request.get("playthrough_id")
+        selected_projection=None
+        for (play_id,case_id),p in zip(index,snapshots[1:]):
+            if p.status in {"not_found","forbidden"}:
                 continue
-            if p.status != "not_found":
-                entries.append({"playthrough_id": play_id, "case_id": case_id,
-                                "status": p.status, "elapsed_ms": p.elapsed_ms})
-        selected = request.get("playthrough_id")
-        selected_projection = authority.project(LEARNER, selected) if known_session(selected) else None
-        if (selected_projection and request.get("view") != "workspace"
-                and ("platform" in selected_projection.data or "clinical" in selected_projection.data)):
-            selected_projection = None
+            # A restored encounter identity takes precedence over the local index.
+            case_id=p.data.get("case_id",case_id)
+            if request.get("view")!="workspace" and (
+                    case_id!="Fixture-A" or "platform" in p.data or "clinical" in p.data):
+                continue
+            entries.append({"playthrough_id":play_id,"case_id":case_id,
+                            "status":p.status,"elapsed_ms":p.elapsed_ms})
+            if isinstance(selected,str) and selected==play_id:
+                selected_projection=p
         projection = to_dict(selected_projection) if selected_projection else None
-        return {"status": "ok", "database_id": database_identity(), "catalog": to_dict(cases), "sessions": entries,
+        if database_identity()!=initial_database_id:
+            return {"status":"database_mismatch"}
+        return {"status": "ok", "database_id": initial_database_id, "catalog": to_dict(cases), "sessions": entries,
                 **({"platform_catalog": dispatcher.catalog(), "reference_sources": reference_sources.catalog(),
                     "pulse_conditions": pulse_conditions.catalog() if physiology and physiology.verify_available() else []}
                    if request.get("view") == "workspace" else {}),
