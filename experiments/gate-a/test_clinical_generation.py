@@ -25,6 +25,7 @@ class GenerationRouteTests(unittest.TestCase):
             "new-practice":{"seed":123,"practice_version":"mixed-practice/1"},
             "new-practice-measured":{"seed":123,"practice_version":"mixed-practice/2"},
             "new-practice-expanded":{"seed":123,"practice_version":"mixed-practice/3"},
+            "new-practice-comprehensive":{"seed":123,"practice_version":"mixed-practice/4"},
         }
         actual={k:route.payload(123) for k,route in generation.ROUTES.items()}
         for k,v in expected.items():

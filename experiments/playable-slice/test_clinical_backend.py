@@ -294,6 +294,21 @@ class ClinicalBackendTest(unittest.TestCase):
         self.assertEqual(e["acquisition"]["method"],"authored-renal-function/1")
         self.assertEqual(len(e["body"]["measurements"]),4)
 
+    def test_comprehensive_practice_route_is_distinct_and_replayable(self):
+        manifest=self.boot["clinical_generation_routes"]
+        self.assertIn("new-practice-comprehensive",{x["id"] for x in manifest})
+        request={"op":"start","case_id":"new-practice-comprehensive","command_id":str(uuid.uuid4()),"database_id":self.db_id}
+        first,replay=backend.handle(request),backend.handle(request)
+        self.assertEqual(first["status"],"committed")
+        self.assertEqual(first["playthrough_id"],replay["playthrough_id"])
+        clinical=first["projection"]["data"]["clinical"]
+        self.assertEqual(clinical["presentation"]["model_version"],"mixed-practice/4")
+        self.assertTrue({"cardiac_associated_renal_impairment","hepatocellular_injury","systolic_pump_impairment"}<=
+                        {x["id"] for x in clinical["diagnosis_catalog"]})
+        self.assertNotEqual(backend.handle({**request,"case_id":"new-practice-expanded"})["status"],"committed")
+        restored=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":first["playthrough_id"]})
+        self.assertEqual(restored["projection"]["data"]["clinical"],clinical)
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

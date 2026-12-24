@@ -19,8 +19,7 @@ def cases():
         for seed in range(3):
             yield version,seed,{"model_version":version}
     for version in clinical.PRACTICE_VERSIONS:
-        families=(clinical.EXPANDED_PRACTICE_FAMILIES if version==clinical.EXPANDED_PRACTICE_VERSION
-                  else clinical.PRACTICE_FAMILIES)
+        families=clinical.practice_families(version)
         for family in families:
             seed=next(s for s in range(300) if clinical.make_practice_case(s,version)["clinical_model"]["version"]==family)
             yield version,seed,{"practice_version":version}

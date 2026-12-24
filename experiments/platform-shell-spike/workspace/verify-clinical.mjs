@@ -513,6 +513,38 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),expandedUrl);
+  console.log("Browser encounter: Start comprehensive mixed-case practice");
+  await page.getByRole("button",{name:"Start comprehensive mixed-case practice",exact:true}).click();
+  await page.waitForURL(url=>url.href!==expandedUrl);
+  const comprehensiveUrl=page.url();
+  await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:/^Play .*Comprehensive mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  const comprehensiveCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
+  // Select an investigation from the actual public catalog, not hidden family truth.
+  const possible=["Full blood count","BNP","Liver enzymes"];
+  let selectedPanel="";
+  for(const label of possible){
+    const row=comprehensiveCard.getByRole("listitem").filter({hasText:label});
+    if(await row.count()===1){
+      await row.getByRole("button",{name:"Order"}).click();
+      selectedPanel=label;break;
+    }
+  }
+  assert.ok(selectedPanel);
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  await page.getByText(/^Sample lab-[0-9a-f]{24} . fictional-lab-variation\/1:(cbc|bnp|liver_enzymes)$/).waitFor();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("liver_injury_unspecified");
+  await page.getByRole("checkbox",{name:new RegExp("Cite "+selectedPanel)}).check();
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),comprehensiveUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

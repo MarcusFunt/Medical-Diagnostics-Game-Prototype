@@ -12,13 +12,16 @@ from contracts.platform_v1 import canonical_sha256
 import patient_state
 from respiratory_pathology import reference_saturation
 from acid_base_pathology import ALBUMIN_GAP_COEFFICIENT
+from hepatic_pathology import ALT_ULN,ALP_ULN
 
 PROTOCOL = "fictional-lab-variation/1"
 MODELS = frozenset((patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
                    patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL,
-                   patient_state.ACID_BASE_MODEL, patient_state.RENAL_MODEL))
+                   patient_state.ACID_BASE_MODEL, patient_state.RENAL_MODEL,
+                   patient_state.CARDIAC_MODEL,patient_state.HEPATIC_MODEL,patient_state.CARDIORENAL_MODEL))
 PANELS = frozenset(("cbc", "chemistry", "abg", "ferritin", "iron_studies", "crp",
-                   "soluble_transferrin_receptor", "lactate", "beta_hydroxybutyrate"))
+                   "soluble_transferrin_receptor", "lactate", "beta_hydroxybutyrate",
+                   "bnp","liver_enzymes","bilirubin_fractionation","renal_function"))
 
 # (bias relative, repeat relative, bias absolute, repeat absolute, decimals).
 # Deliberately modest illustrative choices, not manufacturer specifications.
@@ -48,10 +51,17 @@ RULES = {
     "soluble_transferrin_receptor": (.015, .035, 0, .01, 2),
     "lactate": (.012, .03, 0, .02, 2),
     "beta_hydroxybutyrate": (.015, .035, 0, .02, 2),
+    "bnp":(.02,.04,.2,.5,1),
+    "alt":(.015,.03,0,.2,0),
+    "ast":(.015,.03,0,.2,0),
+    "alp":(.012,.025,0,.2,0),
+    "ggt":(.015,.035,0,.2,0),
+    "total_bilirubin":(.01,.02,.05,.1,1),
+    "direct_bilirubin":(.015,.03,.03,.05,1),
 }
 DERIVED = frozenset(("haematocrit", "mch", "mchc", "arterial_bicarbonate",
                      "arterial_saturation", "anion_gap", "corrected_anion_gap",
-                     "transferrin_saturation"))
+                     "transferrin_saturation","liver_r_ratio","indirect_bilirubin"))
 
 
 @dataclass(frozen=True)
@@ -148,6 +158,14 @@ def measure(ideal, panel, model_version, key):
             gap = round(values["sodium"] - values["chloride"] - values["serum_total_co2"], 1)
             values.update(anion_gap=gap, corrected_anion_gap=round(
                 gap + ALBUMIN_GAP_COEFFICIENT*(40-values["albumin"]), 1))
+    elif panel == "liver_enzymes":
+        if values["alp"]<=0:
+            raise ValueError("invalid fictional alkaline phosphatase")
+        values["liver_r_ratio"]=round((values["alt"]/ALT_ULN)/(values["alp"]/ALP_ULN),2)
+    elif panel == "bilirubin_fractionation":
+        if values["direct_bilirubin"]>values["total_bilirubin"]:
+            raise ValueError("invalid fictional bilirubin fractions")
+        values["indirect_bilirubin"]=round(values["total_bilirubin"]-values["direct_bilirubin"],1)
     elif panel == "iron_studies":
         if values["transferrin"] <= 0:
             raise ValueError("invalid fictional transferrin")

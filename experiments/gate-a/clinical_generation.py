@@ -39,6 +39,8 @@ class GenerationRoute:
 
 
 _ENTRIES=(
+    GenerationRoute("new-practice-comprehensive","Start comprehensive mixed-case practice","practice",
+                    "Nine possible fictional case families, including cardiac, hepatic and cardiorenal assessment.",practice_version=clinical.COMPREHENSIVE_PRACTICE_VERSION),
     GenerationRoute("new-practice-expanded","Start expanded mixed-case practice","practice",
                     "Six possible case families, with fictional laboratory variation.",practice_version=clinical.EXPANDED_PRACTICE_VERSION),
     GenerationRoute("new-practice-measured","Start mixed practice with lab variation","practice",

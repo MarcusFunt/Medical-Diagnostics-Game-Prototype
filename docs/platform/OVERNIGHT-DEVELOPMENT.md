@@ -1182,3 +1182,27 @@ ambiguous metadata matcher and overly exact accessible label; corrected
 test selectors and full Chromium repeat passed, with actual generation,
 lab orders, release, concurrent diagnosis, submission and reload.
 No external clinical data or live service touched.
+
+### Comprehensive mixed practice /4
+
+A separate immutable protocol chooses among nine fictional families (v5
+through v13) including the cardiac, hepatobiliary and cardiorenal models.
+Older /1–3 family selection and case/acquisition identities are unchanged.
+The new practice route introduces bounded measurement variation for BNP,
+liver enzymes, bilirubin fractions and the scoped renal panel. Calculated
+R ratio and indirect bilirubin are recomputed from actual rounded measured
+primitives. Written reports and prior-chart values are not noisy copies.
+Unrelated choices in the union diagnosis catalog are handled as unsupported
+rather than treated as the hidden reference.
+
+Synthetic checks: 1,800 deterministic seeds, per-family counts
+181/188/201/201/188/225/184/209/223; 3,144 added measured panels across
+three timepoints (1,221 BNP, 669 renal, 627 liver, 627 bilirubin).
+Derivations and bounds pass; prior cases' golden acquisition fingerprints
+remain identical. Four red/green tests, ten snapshot/metadata regressions
+and a real backend generation/start/replay test passed.
+Native Gate A 394 (2 optional skips), Python platform 34, JS contract 58,
+player Python 34 + JS 43, workspace 91, production build, and 384 actual
+public synthetic projections passed. Full Chromium passed including
+creation, released varied lab, cross-family selection, submission and
+reload. No clinical validation, real patient data, or model API calls.

@@ -136,3 +136,9 @@ reference findings. The fictional evidence rubric does not treat concurrent
 abnormalities as proof of clinically measured causal direction; actual
 renal hemodynamics, eGFR, treatment response and other modalities are not
 represented.
+
+Mixed practice /4 adds cardiac, hepatobiliary and coupled cardiorenal
+families, nine in total. The new measurement protocol preserves the
+existing bounded variation and extends it to BNP, liver enzymes, bilirubin
+fractions and the narrow renal panel. Derived results follow the rounded
+observed primitives. Earlier practice formats remain replayable.
