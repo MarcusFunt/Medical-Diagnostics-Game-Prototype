@@ -692,3 +692,44 @@ those suites were rerun for this refactor. Next: renal filtration and
 creatinine kinetics as a standalone synthetic model. Preserve case versions
 and both practice-family selections; add renal case explicitly, never
 append it to the old practice family tuple.
+
+### Renal filtration / creatinine kinetics foundation (03:21 CET)
+
+Research (primary publications, qualitative relationship only):
+- [Waikar and Bonventre, creatinine kinetics, PMID 19244578](https://pubmed.ncbi.nlm.nih.gov/19244578/) modeled delayed creatinine response to clearance loss. [Chen, PMID 23704286](https://pubmed.ncbi.nlm.nih.gov/23704286/) derives kinetic relationships from initial content, distribution volume, production and clearance. [PMID 33710029](https://pubmed.ncbi.nlm.nih.gov/33710029/) compared kinetic GFR equations against iohexol clearance in patients with shock; agreement was imperfect. Thus the fictional effective clearance is private, not reported as measured/eGFR.
+- [PMID 21712492](https://pubmed.ncbi.nlm.nih.gov/21712492/) and [PMID 21716258](https://pubmed.ncbi.nlm.nih.gov/21716258/) observed urine-output and creatinine criteria can identify different groups. [PMID 422344](https://pubmed.ncbi.nlm.nih.gov/422344/) described nonoliguric renal injury. Do not equate urine flow with filtration.
+- [PMID 28545421](https://pubmed.ncbi.nlm.nih.gov/28545421/) evaluated BUN:creatinine ratio for prerenal versus intrinsic AKI; it was not a reliable solitary discriminator. [PMID 17900456](https://pubmed.ncbi.nlm.nih.gov/17900456/) compared fractional excretion markers with and without diuretics, highlighting limited differentiation. No FENa is invented without the requisite matched measurements.
+- [PMID 18784207](https://pubmed.ncbi.nlm.nih.gov/18784207/) studied urinary sediment in hospitalized AKI (casts and renal tubular cells associated with tubular injury, context-dependent). [PMID 36756083](https://pubmed.ncbi.nlm.nih.gov/36756083/) observed electrolyte/acid-base associations in a community-acquired AKI cohort; [PMID 1753922](https://pubmed.ncbi.nlm.nih.gov/1753922/) observed electrolyte differences before and after acute renal failure. Neither gives the simulator universal individual-patient predictions.
+
+Added a unit-checked renal pathway using the existing composition engine.
+Remaining filtration capacity combines independent hypoperfusion and tubular
+impairment multiplicatively. A one-compartment constant-clearance analytic
+solution (dC/dt=(production-clearance*C)/volume) models delayed creatinine
+and distinct urea accumulation, including exact zero-clearance and
+subnormal limits. Urine flow is a separate instantaneous illustrative proxy
+with independent reserve; no clinical eGFR, diagnosis stage, treatment,
+dynamic fluid balance or medication dosing is simulated. Potassium and
+serum total CO2 use modest bounded authored retention proxies, not fitted
+clinical coefficients. The coefficient values and baseline ranges are
+teaching assumptions only.
+
+Test-first missing-module failure observed; fixed a literal newline in
+initial implementation. Seven focused tests pass: analytic solution,
+steady/zero clearance, separate effects, lag/nonoliguric behavior, overlapping
+urea/creatinine, invalid inputs, exact corners, 1,200 profiles x five
+times. Additional 12,000 synthetic profiles: 4,000 per pathway pattern,
+no model-envelope violations; observed creatinine ranges overlap
+(55.3-218.3, 58.0-251.3, 55.8-443.0 in modeled units respectively).
+Illustrative urine-flow proxy below 0.5 in 924/4000 hypoperfusion,
+130/4000 tubular, 2510/4000 combined. These are simulation choices,
+not clinical prevalences or validated cutoffs. Full non-native Gate A
+328 tests run, 26 optional skips, zero failures, 104.4 s.
+
+Next: pin varied renal profiles with overlapping subjective intake/urine
+reports and sediment findings; include retrieved prior creatinine as a
+separate historical record or explicitly unavailable; keep latent clearance
+and instantaneous urine proxy private. Then create a new scoped v10
+playable case with explicit CBC/chemistry and written sediment/prior-record
+reports; do not inherit unmodeled ABG/ECG/urine chemistry or other normal
+results just because they exist globally. Do not change old practice
+selection or prior case contracts.
