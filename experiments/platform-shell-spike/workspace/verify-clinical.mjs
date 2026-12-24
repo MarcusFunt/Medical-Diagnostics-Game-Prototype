@@ -834,6 +834,14 @@ try {
   await page.getByLabel("Question for the patient").fill("Have you had nausea, confusion, weight loss, skin darkening and salt cravings?");
   await page.getByRole("button",{name:"Ask patient"}).click();
   await page.getByText(/I've felt nauseated at times|I haven't noticed much nausea/).waitFor();
+  const scopedHistory=page.getByRole("region",{name:"Interview history",exact:true});
+  await page.getByLabel("Question for the patient").fill("Has your mother had nausea and confusion?");
+  await page.getByRole("button",{name:"Ask patient"}).click();
+  await scopedHistory.getByRole("listitem").last().getByText("I'm not sure about that.",{exact:true}).waitFor();
+  await page.getByLabel("Question for the patient").fill("Has your mother had confusion and have you yourself had nausea?");
+  await page.getByRole("button",{name:"Ask patient"}).click();
+  await scopedHistory.getByRole("listitem").last().getByText(/(?:I've felt nauseated at times|I haven't noticed much nausea).*I'm not sure about that\./s).waitFor();
+  await scopedHistory.getByRole("listitem").last().getByText(/Has your mother had confusion and have you yourself had nausea/).waitFor();
   await page.getByRole("button",{name:"Examinations",exact:true}).click();
   const adrenalExamCard=page.getByRole("heading",{name:"Physical examination"}).locator("..");
   assert.equal(await adrenalExamCard.getByRole("button",{name:"Examine",exact:true}).count(),2);

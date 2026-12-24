@@ -10,6 +10,7 @@ import json
 import math
 import re
 import textwrap
+import interview_scope
 
 import patient_state
 import anaemia_pathology as anaemia
@@ -308,9 +309,17 @@ def unmodeled_interview_part(part):
 
 
 def interview_plan(question):
-    parts = interview_parts(question)
-    return [p for p in parts if not unmodeled_interview_part(p)], any(
+    parts, other = interview_scope.partition(interview_parts(question))
+    return [p for p in parts if not unmodeled_interview_part(p)], bool(other) or any(
         unmodeled_interview_part(p) for p in parts)
+
+
+def _other_subject_topics(question, model_version):
+    own, other = interview_scope.partition(interview_parts(question))
+    patterns = TOPICS + family_topic_patterns(model_version)
+    def matched(parts):
+        return {name for name,pattern in patterns if any(re.search(pattern,p,re.I) for p in parts)}
+    return own,other,matched(other)-matched(own)
 
 
 def ordered_topics(question, topics, model_version=None):
@@ -343,7 +352,8 @@ def model_topics(question, results, include_unknown=False, model_version=None):
             topics.extend(ordered_topics(question, values, model_version))
         except ValueError:
             return {"status": "invalid_model_output"}
-    if not topics:
+    own,other,blocked = _other_subject_topics(question,model_version)
+    if not topics or blocked.intersection(topics) or (other and not own and set(topics)!={"unknown"}):
         return {"status": "invalid_model_output"}
     return {"status": "success", "topic_ids": ordered_topics(question, list(set(topics)), model_version)}
 
@@ -766,6 +776,9 @@ def answer(model, question, topic=None, patient=None):
 def answer_many(model, question, topics, patient=None):
     """Render only authored patient reports for all requested topics."""
     topics = ordered_topics(question, topics, model["version"])
+    own,other,blocked = _other_subject_topics(question,model["version"])
+    if other:
+        topics = ordered_topics(question, list({"unknown",*(t for t in topics if own and t not in blocked)}),model["version"])
     knowledge = patient["knowledge"] if patient is not None else patient_state.knowledge_for(model)
     if any(topic not in knowledge for topic in topics):
         topics = ordered_topics(question, list({topic if topic in knowledge else "unknown" for topic in topics}),model["version"])
