@@ -57,3 +57,4 @@ The capability matrix is generated from code: run `python experiments/gate-a/cli
 - [Targeted seven-family overlap practice](OVERLAP-PRACTICE.md)
 - [Shared-menu request availability and blind learning limits](AVAILABILITY-AUDIT.md)
 - [Shared fictional state-field inventory and mechanism priorities](SHARED-FIELD-AUDIT.md)
+- [Final Christmas evening development handover](EVENING-HANDOVER-20261224.md)
