@@ -987,3 +987,16 @@ recorded in the preceding cardiac planning notes. Six focused tests and
 51/217/1 profiles per 4,000 respectively fell below the illustrative 100
 threshold. No actual echo images, catheterization, ECG mechanism or
 treatment. Full nonnative Gate A: 349 tests, 26 optional skips, PASS.
+
+### Version-pinned cardiac population verified (04:14 CET)
+
+Three independent fictional contributor patterns (400 cases each), with
+separate demographics, symptoms, written imaging clues and BNP variation.
+All 1,200 profiles and 30,000 state-time points passed finite/progression
+checks. BNP intervals at entry: 97.9–473.1 (systolic), 62.3–373.8 (filling),
+93.2–586.3 (both). Crackles 131/148/205; radiographic congestion
+103/133/190; orthopnoea reports 151/182/208. No binary observation is a
+perfect underlying contributor label. These are authored probabilities,
+not measured clinical characteristics. Full nonnative Gate A 352 tests,
+26 optional skips, PASS. Next: authority, released written reports and
+player UI integration; older game versions remain pinned.
