@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import textwrap
 
@@ -18,6 +19,7 @@ import clinical_ecg
 MODEL_VERSION = patient_state.MULTIMODAL_MODEL
 RUBRIC_VERSION = "adult-dyspnoea-rubric-v1"
 ACUTE_RUBRIC = "adult-acute-rubric-v3"
+COMPOSED_RUBRIC = "adult-anaemia-composition-rubric/2"
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
@@ -503,7 +505,9 @@ def validate_submission(play, payload):
         "evidence_snapshot": [public_evidence(e) for e in play["clinical"]["evidence"]],
         "submitted_at_ms": play["elapsed_ms"], "evidence_cutoff_ms": play["elapsed_ms"],
         **({"rubric_version": ACUTE_RUBRIC}
-           if play["_private_case"]["clinical_model"]["version"] == patient_state.MULTIMODAL_MODEL else {}),
+           if play["_private_case"]["clinical_model"]["version"] == patient_state.MULTIMODAL_MODEL else
+           {"rubric_version": COMPOSED_RUBRIC}
+           if play["_private_case"]["clinical_model"]["version"] == patient_state.COMPOSED_MODEL else {}),
     }
 
 
@@ -545,7 +549,9 @@ def acute_evidence_roles(item, sex):
 def grade(play, submission):
     model = play["_private_case"]["clinical_model"]
     rubric = submission.get("rubric_version")
-    if rubric is not None and (rubric != ACUTE_RUBRIC or model["version"] != patient_state.MULTIMODAL_MODEL):
+    expected_rubric = {patient_state.MULTIMODAL_MODEL: ACUTE_RUBRIC,
+                       patient_state.COMPOSED_MODEL: COMPOSED_RUBRIC}.get(model["version"])
+    if rubric is not None and rubric != expected_rubric:
         raise ValueError("unsupported clinical rubric")
     if model["version"] == patient_state.COMPOSED_MODEL:
         return grade_composed(play, submission)
@@ -626,14 +632,76 @@ def grade(play, submission):
         "sources": SOURCES if model["version"] == patient_state.MULTIMODAL_MODEL else SOURCES[:2],
     }
 
+def composed_evidence_roles(item, sex):
+    """Interpret only the visible, bounded teaching observations for the new rubric."""
+    body = item.get("body")
+    if not isinstance(body, dict):
+        return set()
+    if item.get("kind") == "interview":
+        answer = body.get("answer", "")
+        # Recognize the positive authored statement, not an arbitrary history
+        # label or the patient's hidden diagnosis. Compound answers can contain it.
+        return ({"chronic_inflammatory_history"}
+                if isinstance(answer, str) and
+                "I've had painful, stiff joints for several months, especially in the mornings." in answer
+                else set())
+    if item.get("kind") != "investigation":
+        return set()
+    panels = ("cbc", "ferritin", "iron_studies", "crp", "soluble_transferrin_receptor")
+    panel = next((name for name in panels if item.get("label") == INVESTIGATIONS[name]["label"]), None)
+    if panel is None:
+        return set()
+    measurements = body.get("measurements")
+    if not isinstance(measurements, list):
+        return set()
+    seen = set()
+    for measurement in measurements:
+        if not isinstance(measurement, dict):
+            return set()
+        name, value = measurement.get("name"), measurement.get("value")
+        if (not isinstance(name, str) or name in seen or type(value) not in (int, float)):
+            return set()
+        try:
+            if not math.isfinite(value):
+                return set()
+        except OverflowError:
+            return set()
+        seen.add(name)
+    try:
+        return set(laboratory.evidence_roles(body, sex, panel))
+    except (KeyError, StopIteration, TypeError, ValueError):
+        return set()
+
+
+def composed_workup(truth, released, observed):
+    """Minimal model-specific cause workup, distinct from citations and diagnosis."""
+    required = {"cbc"}
+    if "anemia_of_inflammation" in truth:
+        required.update(("iron_studies", "crp"))
+    if "iron_deficiency_anemia" in truth:
+        if "low_ferritin" in observed:
+            required.add("iron_studies" if "iron_studies" in released else "ferritin")
+        else:
+            required.add("iron_studies")
+            if "iron_studies" in released:
+                required.add("soluble_transferrin_receptor")
+    return required
+
+
 def grade_composed(play, submission):
-    """Assess observable evidence separately from hidden case truth."""
+    """Assess observable evidence separately from hidden case truth.
+
+    Unmarked submissions are the original rubric and must replay byte-for-byte.
+    """
     model = play["_private_case"]["clinical_model"]
     truth = set(diagnoses(model))
     selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
     cited = set(submission["cited_evidence_ids"])
     evidence = play["clinical"]["evidence"]
-    roles = {role for item in evidence if item["id"] in cited for role in item["roles"]}
+    revised = submission.get("rubric_version") == COMPOSED_RUBRIC
+    roles = ({role for item in evidence if item["id"] in cited
+              for role in composed_evidence_roles(item, model["sex"])} if revised else
+             {role for item in evidence if item["id"] in cited for role in item["roles"]})
     supported = set()
     if "low_haemoglobin" in roles:
         supported.add("anemia_unspecified")
@@ -644,6 +712,9 @@ def grade_composed(play, submission):
             supported.add("anemia_of_inflammation")
     released = {o["test_id"] for o in play["clinical"]["orders"].values() if o["status"] == "released"}
     ordered = {o["test_id"] for o in play["clinical"]["orders"].values()}
+    observed = ({role for item in evidence for role in composed_evidence_roles(item, model["sex"])}
+                if revised else set())
+    required = composed_workup(truth, released, observed) if revised else {"cbc"}
     status = "correct" if selected == truth else "partial" if selected & truth else "incorrect"
     if selected == {"anemia_unspecified"} and "low_haemoglobin" in roles and not truth <= supported:
         status = "appropriate_uncertainty"
@@ -653,7 +724,8 @@ def grade_composed(play, submission):
     if "anemia_of_inflammation" in truth:
         explanations.append("Sustained inflammation restricts iron availability and reduces red-cell production in this model.")
     return {
-        "rubric_version": "adult-anaemia-composition-rubric/1", "submitted_at_ms": submission["submitted_at_ms"],
+        "rubric_version": COMPOSED_RUBRIC if revised else "adult-anaemia-composition-rubric/1",
+        "submitted_at_ms": submission["submitted_at_ms"],
         "reference_diagnoses": [d for d in DIAGNOSES if d in truth], "reference_explanation": explanations,
         "dimensions": {
             "diagnostic_accuracy": {"status": status, "missed": sorted(truth - selected),
@@ -661,13 +733,13 @@ def grade_composed(play, submission):
             "differential_quality": {"status": "covers_reference" if truth <=
                 (set(submission["differential"]) | set(submission["concurrent_diagnoses"])) else "partial",
                 "ranked": submission["differential"]},
-            "test_selection": {"status": "core_released" if "cbc" in released else "incomplete",
-                               "required": ["cbc"], "ordered": sorted(ordered), "released": sorted(released),
-                               "missing_released": [] if "cbc" in released else ["cbc"]},
+            "test_selection": {"status": "core_released" if required <= released else "incomplete",
+                               "required": sorted(required), "ordered": sorted(ordered), "released": sorted(released),
+                               "missing_released": sorted(required - released)},
             "evidence_binding": {"status": "none_cited" if not cited else "supported" if selected <= supported
                                  else "partial" if selected & supported else "insufficient",
                                  "cited_count": len(cited), "supported_diagnoses": sorted(supported),
-                                 "missing_diagnoses": sorted(truth - supported)},
+                                 "missing_diagnoses": sorted((selected if revised else truth) - supported)},
             "reasoning": {"status": "recorded_unassessed" if submission.get("reasoning") else "not_recorded"},
         },
         "key_evidence": [{"item_id": e["id"], "observation": e["label"],

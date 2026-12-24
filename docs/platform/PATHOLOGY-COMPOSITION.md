@@ -72,3 +72,13 @@ Run from the repository root
 python -m unittest discover -s experiments/gate-a -p test_pathology_composition.py -v
 python -m unittest discover -s experiments/gate-a -p "test_*.py"
 ~~~
+
+## Overnight rubric refinement
+
+New v4 submissions record adult-anaemia-composition-rubric/2. The debrief
+recomputes evidence roles from released observations rather than accepting
+stored role labels, and missing evidence is relative to the selected claims.
+The teaching workup includes cause-relevant tests, not only the CBC. Completing
+the workup does not automatically support a claim: the learner must cite
+relevant observations. Unmarked historical submissions retain /1 semantics
+and their existing debrief. None of the rules is a clinical recommendation.
