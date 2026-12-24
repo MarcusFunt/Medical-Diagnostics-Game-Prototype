@@ -1,8 +1,9 @@
 name: Platform contracts and shell spike
 on:
   push:
-    branches: [main, 'feat/general-medical-simulation-platform']
+    branches: [main, 'feat/general-medical-simulation-platform', 'pip/overnight-20261224']
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

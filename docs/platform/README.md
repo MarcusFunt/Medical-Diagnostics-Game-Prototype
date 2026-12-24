@@ -39,5 +39,7 @@ remains the production entry point. The shell spike is an isolated preview.
 - [Adrenal assessment](ADRENAL-ASSESSMENT.md), [thyroid assessment](THYROID-ASSESSMENT.md), [nutritional assessment](NUTRITION-ASSESSMENT.md)
 - [Focused evidence-bound judgment](FOCUSED-JUDGMENT.md)
 - [Fictional workspace performance audit](WORKSPACE-PERFORMANCE.md)
+- [Overnight branch CI coverage](OVERNIGHT-CI.md)
+- [Manual preview review and remaining release gates](MANUAL-PREVIEW-REVIEW.md)
 
 The capability matrix is generated from code: run `python experiments/gate-a/clinical_capability_matrix.py --check` from the repository root. Historical overnight counts remain historical; the Christmas log records subsequent exact verification.

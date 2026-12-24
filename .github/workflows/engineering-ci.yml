@@ -1,8 +1,9 @@
 name: Engineering regression
 on:
   push:
-    branches: [main, 'integration/**']
+    branches: [main, 'integration/**', 'pip/overnight-20261224']
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
