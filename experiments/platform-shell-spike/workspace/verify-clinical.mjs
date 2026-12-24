@@ -196,6 +196,44 @@ try {
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   assert.equal(page.url(), metabolicUrl);
+  // Exercise the new mixed case and all three diagnosis slots, including
+  // a real IndexedDB draft reload before submission.
+  await page.getByRole("button", {name:"Generate mixed-system assessment", exact:true}).click();
+  await page.waitForURL(url => url.href !== metabolicUrl);
+  await page.getByText("Tiredness with recent thirst", {exact:true}).waitFor();
+  const mixedUrl = page.url();
+  await page.getByRole("button", {name:"Investigations", exact:true}).click();
+  for (const label of ["Full blood count", "Iron studies", "Chemistry panel"]) {
+    await page.getByRole("heading", {name:"Order investigations"}).locator("..")
+      .getByRole("listitem").filter({hasText:label}).getByRole("button", {name:"Order"}).click();
+  }
+  await page.getByRole("button", {name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader", {name:"Haemoglobin", exact:true}).waitFor();
+  await page.getByRole("rowheader", {name:"Transferrin saturation", exact:true}).waitFor();
+  await page.getByRole("rowheader", {name:"Creatinine", exact:true}).waitFor();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("iron_deficiency_anemia");
+  await page.getByLabel("Concurrent diagnosis").selectOption("anemia_of_inflammation");
+  await page.getByLabel("Additional condition").selectOption("hyperglycemia");
+  await page.getByRole("checkbox", {name:/Cite Full blood count/}).check();
+  await page.getByText("Draft saved", {exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByText("Draft saved", {exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Leading diagnosis").inputValue(), "iron_deficiency_anemia");
+  assert.equal(await page.getByLabel("Concurrent diagnosis").inputValue(), "anemia_of_inflammation");
+  assert.equal(await page.getByLabel("Additional condition").inputValue(), "hyperglycemia");
+  await page.getByRole("button", {name:"Review submission"}).click();
+  await page.getByRole("heading", {name:"Review submission"}).waitFor();
+  assert.equal(await page.locator("dt").filter({hasText:/^Additional condition$/}).locator("xpath=following-sibling::dd[1]").innerText(), "Hyperglycaemia");
+  await page.getByRole("button", {name:"Confirm submission"}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  await page.getByText("evidence binding details", {exact:true}).click();
+  await page.getByText(/Hyperglycaemia: elevated blood glucose/).waitFor();
+  await page.reload();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  assert.equal(page.url(), mixedUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

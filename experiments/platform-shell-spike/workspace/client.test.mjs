@@ -244,3 +244,11 @@ test("metabolic assessments have their own recoverable start route", async () =>
   assert.equal(server.requests[0].path, "/api/start");
   assert.equal(server.requests[0].body.case_id, "new-metabolic");
 });
+
+test("mixed-system assessments use their own recoverable start route", async () => {
+  const server = fixture(), client = make(server, storage());
+  await client.initialize();
+  assert.equal(await client.start("new-multisystem"), true);
+  assert.equal(server.requests[0].path, "/api/start");
+  assert.equal(server.requests[0].body.case_id, "new-multisystem");
+});

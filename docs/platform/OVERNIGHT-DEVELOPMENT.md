@@ -165,3 +165,88 @@ The corrected clinical browser workflow passed (including reopening Reasoning
 after reload, observing the saved debrief). All other 004 suites passed on
 the identical production source. No failed test is being treated as a pass;
 004's failed browser check is retained separately from the successful rerun.
+
+
+## Next respiratory physiology milestone (research, not yet implemented)
+
+Explore a new versioned respiratory family rather than extending v3's fixed
+pneumonia switch. Separate infectious V/Q impairment, airway obstruction,
+ventilatory reserve and respiratory drive. Later expose pneumonia, an asthma
+pattern and coexistence; use a room-air, non-ventilated, bounded fictional
+assessment. Avoid simulating clinical management or severe unsupported
+respiratory failure. Derive PaCO2 from an explicitly bounded effective
+ventilation proxy; derive PaO2 from inspired oxygen and a separate A-a
+mismatch proxy; compute saturation from the published reference dissociation
+curve and pH/total CO2 from consistent bicarbonate and PaCO2. Do not equate
+wheeze, obstruction, oxygenation and dyspnoea; allow independent response
+variation and overlapping values. Add respiratory rate and pulse responses
+and later ensure ABG, displayed SpO2 and ECG share the same state and capture
+time. Existing v1-v7 must remain unchanged, and no new values may be claimed
+as clinically calibrated. Explicitly document neglected pH/temperature
+shifts of the saturation curve and artificial coefficient bounds.
+
+Qualitative primary evidence:
+- [PMID 1952203](https://pubmed.ncbi.nlm.nih.gov/1952203/) examined 23
+  pneumonia inpatients, finding shunt and V/Q mismatch with different
+  contributions in spontaneous and ventilated groups; supports separation,
+  not transfer of intervention effect sizes.
+- [PMID 9523367](https://pubmed.ncbi.nlm.nih.gov/9523367/) measured mild asthma
+  and controls; ventilation heterogeneity did not map simply to spirometry.
+- [PMID 8442590](https://pubmed.ncbi.nlm.nih.gov/8442590/) followed V/Q mismatch
+  and airway obstruction in 18 acute severe asthma patients. Distinct axes
+  are useful; severe treated patients are not the planned population.
+- [PMID 8129218](https://pubmed.ncbi.nlm.nih.gov/8129218/) prospective 83 acute
+  asthma episodes; dyspnoea can reflect different abnormalities in the same
+  patient. Do not use one symptom-to-gas equation as clinical truth.
+- [PMID 22677348](https://pubmed.ncbi.nlm.nih.gov/22677348/) retrospective CAP
+  cohort had both low and high PaCO2. No outcome predictions should be ported.
+- [PMID 35496](https://pubmed.ncbi.nlm.nih.gov/35496/) Severinghaus published
+  a reference blood oxygen dissociation expression. Use at reference
+  conditions, not as a patient-specific pulse-ox model.
+
+### Local public MIMIC-IV Demo v2.2 coverage check, 02:01 CET
+
+Read-only aggregate query of the existing imported SQLite database on
+Marcus-Computer, no records copied into the overnight branch. ICD-9 486*
+/ ICD-10 J18* gave 15 distinct pneumonia-coded admissions; ICD-9 493*
+/ ICD-10 J45* gave 24 asthma-coded admissions (possibly overlapping).
+Selected the first specimen per admission within 24 hours after admission
+having matching specimen ID, explicitly arterial `Specimen Type=ART.`
+(item 52033), numeric pH (50820), pCO2 (50818 mm Hg) and pO2 (50821 mm Hg).
+Only 5 and 7 admissions respectively had that complete arterial triple.
+
+| Coded cohort | Complete | pH min/median/max | CO2 (mmHg) | O2 (mmHg) | Oxygen % field present | >21% | O2 flow field | Intubated field |
+|---|---:|---|---|---|---:|---:|---:|---:|
+| Pneumonia | 5/15 | 7.17/7.42/7.46 | 27/39/40 | 73/84/122 | 3 | 3 | 1 | 2 |
+| Asthma | 7/24 | 7.19/7.43/7.53 | 20/32/42 | 72/168/498 | 0 | 0 | 1 | 3 |
+
+Calculated whole-blood bicarbonate item 50803 was missing in every selected
+specimen. Chart event 223835 (Inspired O2 Fraction) has 1,746 entries in the
+full demo with unit missing and range 0–100; requires provenance/normalization
+and nearest-time pairing before use. Presence of an intubation field is not
+proof of intubation; no absence of treatment may be inferred from missing
+fields. This is hospital-coded, not necessarily causal or active pathology;
+first specimen may follow treatment, and almost no explicitly room-air
+context is present. The small public demo therefore cannot fit the room-air
+case models or train a diagnostic classifier. It is useful for data-pipeline
+validation and demonstrating the importance of correct specimen identity,
+units, context, missingness and non-independent admissions. A reproducible
+aggregate script may be worth adding later. Dataset: PhysioNet MIMIC-IV Demo
+2.2 (DOI 10.13026/dp1f-ex47; ODbL), no raw patient rows retained or distributed.
+
+## 02:05 CET checkpoint: mixed v7 family
+
+[Mixed-system case documentation](MULTISYSTEM-CASES.md) records 2,400 profiles,
+six patterns, shared blood quantity/concentration, iron panel identities,
+acute circulation and ECG, and uncertainty if the model masks low Hb.
+The frontend previously could submit only one concurrent condition despite
+the backend supporting two; both now survive draft storage, revision-bound
+review, submission, and reload. Eight native-independent focused tests passed.
+Full durable verifier 005: PASS at 02:05:01 CET. Gate A native 264 run
+(two optional skips), platform Python 26 and contract JS 58, player Python
+21 and JS 42, production build and workspace JS 65, plus actual browser
+workflow passed. The browser exercised the new mixed case, three diagnosis
+slots, persisted draft, review, feedback and reload. No real patient or live
+SIWC testing. The original main and normal database were not changed.
+
+Next: implement the respiratory gas exchange foundation described above.

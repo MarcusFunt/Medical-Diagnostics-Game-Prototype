@@ -16,6 +16,7 @@ import anaemia_pathology as anaemia
 import anaemia_population
 import acute_pathology
 import metabolic_population
+import multisystem_population
 import clinical_laboratory as laboratory
 import clinical_ecg
 
@@ -24,6 +25,7 @@ RUBRIC_VERSION = "adult-dyspnoea-rubric-v1"
 ACUTE_RUBRIC = "adult-acute-rubric-v3"
 COMPOSED_RUBRIC = "adult-anaemia-composition-rubric/2"
 METABOLIC_RUBRIC = "adult-metabolic-rubric/1"
+MULTISYSTEM_RUBRIC = "adult-multisystem-rubric/1"
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
@@ -209,6 +211,14 @@ def make_case(seed, version=MODEL_VERSION):
     if version == patient_state.MULTIMODAL_MODEL:
         model.update({"volume_depletion": seed % 6 in (3, 5),
                       "hyperglycemia": seed % 6 in (4, 5)})
+    if version == patient_state.MULTISYSTEM_MODEL:
+        mixed = multisystem_population.profile(seed)
+        selection = mixed["pathologies"]
+        model.update(mixed)
+        model.update({"infection": False, "iron_deficiency": anaemia.IRON in selection,
+                      "anemia_of_inflammation": anaemia.INFLAMMATION in selection,
+                      "volume_depletion": acute_pathology.VOLUME in selection,
+                      "hyperglycemia": acute_pathology.GLUCOSE in selection})
     if version == patient_state.METABOLIC_MODEL:
         metabolic = metabolic_population.profile(seed)
         selection = metabolic["pathologies"]
@@ -236,6 +246,11 @@ def make_case(seed, version=MODEL_VERSION):
     }
 
 def diagnoses(model):
+    if model["version"] == patient_state.MULTISYSTEM_MODEL:
+        return [key for key, present in (("iron_deficiency_anemia", model["iron_deficiency"]),
+                ("anemia_of_inflammation", model["anemia_of_inflammation"]),
+                ("volume_depletion", model["volume_depletion"]),
+                ("hyperglycemia", model["hyperglycemia"])) if present]
     if model["version"] in patient_state.COMPOSED_MODELS:
         return [key for key, present in (("iron_deficiency_anemia", model["iron_deficiency"]),
                 ("anemia_of_inflammation", model["anemia_of_inflammation"])) if present]
@@ -254,6 +269,11 @@ def vitals(state):
             "blood_pressure": state["blood_pressure"]}
 
 def presentation(model):
+    if model["version"] == patient_state.MULTISYSTEM_MODEL:
+        return {"age": model["age"], "sex": model["sex"],
+                "chief_complaint": "Tiredness with recent thirst",
+                "setting": "Adult assessment unit", "initial_vitals": vitals(state_at(model, 0)),
+                "model_version": model["version"]}
     if model["version"] in patient_state.COMPOSED_MODELS:
         return {"age": model["age"], "sex": model["sex"], "chief_complaint": "Tiredness and reduced exercise tolerance",
                 "setting": "Adult assessment unit", "initial_vitals": vitals(state_at(model, 0)),
@@ -289,7 +309,7 @@ _BROAD_HISTORY = re.compile(
 def history_report(model, question, answers):
     """Return only the history facts actually requested, with uncertainty for other parts."""
     parts = interview_parts(question)
-    composed = model["version"] in patient_state.COMPOSED_MODELS
+    composed = model["version"] in patient_state.ANAEMIA_MODELS
     known, unknown = False, False
     for part in parts:
         if _FAMILY_HISTORY.search(part):
@@ -304,6 +324,8 @@ def history_report(model, question, answers):
         return answers["unknown"], []
     support = (["anemia_of_inflammation"] if composed and model["anemia_of_inflammation"] else [])
     text = answers["history"]
+    if model["version"] == patient_state.MULTISYSTEM_MODEL:
+        support = (["anemia_of_inflammation"] if model["phenotype"]["chronic"]["joint_history"] else [])
     if model["version"] == patient_state.VARIED_MODEL:
         # Positive symptoms are suggestive evidence, not proof of hidden cause.
         support = (["anemia_of_inflammation"] if model["phenotype"]["joint_history"] else [])
@@ -325,6 +347,16 @@ def answer(model, question, topic=None, patient=None):
     support = []
     if topic == "history":
         text, support = history_report(model, question, answers)
+        return topic, text, support
+    if model["version"] == patient_state.MULTISYSTEM_MODEL:
+        text = answers.get(topic, answers["unknown"])
+        lower = text.lower()
+        if topic == "blood_loss" and "periods have been heavier" in lower:
+            support.append("iron_deficiency_anemia")
+        if "trouble keeping up with fluids" in lower or "haven't been drinking enough" in lower:
+            support.append("volume_depletion")
+        if "passing urine much more often" in lower or "passing urine frequently" in lower:
+            support.append("hyperglycemia")
         return topic, text, support
     if model["version"] in patient_state.COMPOSED_MODELS:
         if (iron and model["sex"] == "female" and topic == "blood_loss"
@@ -387,6 +419,12 @@ def exam(model, time_ms, exam_id, patient=None):
     if exam_id == "general" and model.get("volume_depletion"):
         findings[-1] = "Mucous membranes appear dry."
     support = []
+    if model["version"] == patient_state.MULTISYSTEM_MODEL:
+        if iron and exam_id in ("general", "pallor"):
+            support.append("anemia_unspecified")
+        if "Mucous membranes appear dry." in findings:
+            support.append("volume_depletion")
+        return {"findings": findings, **({"vitals": vitals(s)} if exam_id == "general" else {})}, support
     if model["version"] in patient_state.COMPOSED_MODELS:
         if values["state.pallor"]["value"] == "present" and exam_id in ("general", "pallor"):
             support.append("anemia_unspecified")
@@ -439,6 +477,18 @@ def report(model, time_ms, test_id, patient=None):
     else:
         raise ValueError("unavailable investigation")
     support = []
+    if model["version"] == patient_state.MULTISYSTEM_MODEL:
+        if laboratory.managed(test_id, model["version"]):
+            roles = set(laboratory.evidence_roles(body, model["sex"], test_id))
+            if "low_haemoglobin" in roles:
+                support.append("anemia_unspecified")
+            if roles & {"low_ferritin", "raised_soluble_transferrin_receptor"}:
+                support.append("iron_deficiency_anemia")
+            if roles & {"raised_creatinine", "raised_urea_nitrogen"}:
+                support.append("volume_depletion")
+            if roles & {"high_glucose", "glycosuria"}:
+                support.append("hyperglycemia")
+        return body, support
     if model["version"] in patient_state.COMPOSED_MODELS:
         if laboratory.managed(test_id, model["version"]):
             roles = laboratory.evidence_roles(body, model["sex"], test_id)
@@ -505,6 +555,8 @@ def public_case(case):
         label = "Adult assessment · fatigue"
     if case["clinical_model"]["version"] == patient_state.VARIED_MODEL:
         label += " (varied)"
+    if case["clinical_model"]["version"] == patient_state.MULTISYSTEM_MODEL:
+        label = "Adult mixed-system assessment"
     if case["clinical_model"]["version"] == patient_state.METABOLIC_MODEL:
         label = "Adult metabolic assessment"
     if case["clinical_model"]["version"] == patient_state.MODEL:
@@ -536,7 +588,9 @@ def validate_submission(play, payload):
         "cited_evidence_ids": list(cited),
         "evidence_snapshot": [public_evidence(e) for e in play["clinical"]["evidence"]],
         "submitted_at_ms": play["elapsed_ms"], "evidence_cutoff_ms": play["elapsed_ms"],
-        **({"rubric_version": METABOLIC_RUBRIC}
+        **({"rubric_version": MULTISYSTEM_RUBRIC}
+           if play["_private_case"]["clinical_model"]["version"] == patient_state.MULTISYSTEM_MODEL else
+           {"rubric_version": METABOLIC_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.METABOLIC_MODEL else
            {"rubric_version": ACUTE_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.MULTIMODAL_MODEL else
@@ -611,10 +665,14 @@ def grade(play, submission):
     expected_rubric = {patient_state.MULTIMODAL_MODEL: ACUTE_RUBRIC,
                        patient_state.COMPOSED_MODEL: COMPOSED_RUBRIC,
                        patient_state.VARIED_MODEL: COMPOSED_RUBRIC,
-                       patient_state.METABOLIC_MODEL: METABOLIC_RUBRIC}.get(model["version"])
+                       patient_state.METABOLIC_MODEL: METABOLIC_RUBRIC,
+                       patient_state.MULTISYSTEM_MODEL: MULTISYSTEM_RUBRIC}.get(model["version"])
     if (rubric is not None and rubric != expected_rubric
-            or model["version"] == patient_state.METABOLIC_MODEL and rubric != METABOLIC_RUBRIC):
+            or model["version"] == patient_state.METABOLIC_MODEL and rubric != METABOLIC_RUBRIC
+            or model["version"] == patient_state.MULTISYSTEM_MODEL and rubric != MULTISYSTEM_RUBRIC):
         raise ValueError("unsupported clinical rubric")
+    if model["version"] == patient_state.MULTISYSTEM_MODEL:
+        return grade_multisystem(play, submission)
     if model["version"] in patient_state.COMPOSED_MODELS:
         return grade_composed(play, submission)
     truth = set(diagnoses(model))
@@ -832,6 +890,177 @@ def grade_composed(play, submission):
                         "interpretation": "Ferritin and iron saturation can overlap across conditions. Interpret them with the history and other tests."},
         "sources": [SOURCES[1], {"title": "Weiss, Ganz and Goodnough, Anemia of inflammation",
                                  "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6536698/"}],
+    }
+
+
+def multisystem_evidence_roles(item, sex):
+    """Fail closed on incompatible visible panel data; no hidden support flags."""
+    body = item.get("body")
+    if not isinstance(body, dict):
+        return set()
+    if item.get("kind") == "interview":
+        roles = composed_evidence_roles(item, sex)
+        answer = body.get("answer", "")
+        if isinstance(answer, str) and ("trouble keeping up with fluids" in answer.lower()
+                                     or "haven't been drinking enough" in answer.lower()):
+            roles.add("volume_history")
+        return roles
+    if item.get("kind") == "examination":
+        findings = body.get("findings")
+        return {"dry_mucosa"} if isinstance(findings, list) and "Mucous membranes appear dry." in findings else set()
+    if item.get("kind") != "investigation":
+        return set()
+    panel = next((name for name in ("cbc", "chemistry", "urinalysis", *laboratory.COMPOSED_PANELS)
+                  if item.get("label") == INVESTIGATIONS[name]["label"]), None)
+    if panel is None:
+        return set()
+    specs = laboratory.URINALYSIS if panel == "urinalysis" else (
+        laboratory.COMPOSED_PANELS[panel] if panel in laboratory.COMPOSED_PANELS else laboratory.PANELS[panel])
+    expected = {name: unit for _, name, unit, _ in specs}
+    measurements = body.get("measurements")
+    if not isinstance(measurements, list) or len(measurements) != len(expected):
+        return set()
+    seen = set()
+    for measurement in measurements:
+        if not isinstance(measurement, dict):
+            return set()
+        name, value = measurement.get("name"), measurement.get("value")
+        if (not isinstance(name, str) or name in seen or name not in expected
+                or measurement.get("unit") != expected[name] or type(value) not in (int, float)):
+            return set()
+        try:
+            if not math.isfinite(value) or value < 0:
+                return set()
+        except OverflowError:
+            return set()
+        seen.add(name)
+    if panel == "urinalysis":
+        expected_qualitative = {name: patient_state.CATEGORIES["state." + key]
+                                for key, name in laboratory.URINE_QUALITATIVE}
+        qualitative = body.get("qualitative")
+        if not isinstance(qualitative, list) or len(qualitative) != len(expected_qualitative):
+            return set()
+        seen = set()
+        for result in qualitative:
+            if not isinstance(result, dict):
+                return set()
+            name, value = result.get("name"), result.get("value")
+            if (not isinstance(name, str) or name not in expected_qualitative or name in seen
+                    or not isinstance(value, str) or value not in expected_qualitative[name]):
+                return set()
+            seen.add(name)
+    try:
+        roles = set(laboratory.evidence_roles(body, sex, panel))
+        if panel == "cbc":
+            roles.add("cbc_captured")
+        return roles
+    except (KeyError, StopIteration, TypeError, ValueError):
+        return set()
+
+
+def multisystem_evidence_feedback(selected, roles):
+    """Return conjunctions of visible findings, not a clinical diagnostic rule."""
+    requirements = {
+        "anemia_unspecified": [
+            ("low haemoglobin in the captured blood count", ({"low_haemoglobin"},)),
+        ],
+        "iron_deficiency_anemia": [
+            ("low haemoglobin in the captured blood count", ({"low_haemoglobin"},)),
+            ("low ferritin, or raised soluble transferrin receptor together with low transferrin saturation",
+             ({"low_ferritin"}, {"raised_soluble_transferrin_receptor", "low_transferrin_saturation"})),
+        ],
+        "anemia_of_inflammation": [
+            ("low haemoglobin in the captured blood count", ({"low_haemoglobin"},)),
+            ("raised CRP and low transferrin saturation", ({"raised_crp", "low_transferrin_saturation"},)),
+            ("reported chronic inflammatory symptoms", ({"chronic_inflammatory_history"},)),
+        ],
+        "volume_depletion": [
+            ("raised creatinine or urea nitrogen in the modeled chemistry panel",
+             ({"raised_creatinine"}, {"raised_urea_nitrogen"})),
+            ("reported fluid deficit or dry mucosa in the examination", ({"volume_history"}, {"dry_mucosa"})),
+        ],
+        "hyperglycemia": [
+            ("elevated blood glucose in the modeled chemistry panel", ({"high_glucose"},)),
+            ("positive urine glucose in the modeled urine panel", ({"glycosuria"},)),
+        ],
+    }
+    supported = {diagnosis for diagnosis, checks in requirements.items()
+                 if all(any(path <= roles for path in alternatives) for _, alternatives in checks)}
+    cited_findings, missing_findings = [], []
+    for diagnosis in sorted(selected):
+        if diagnosis not in requirements:
+            missing_findings.append(f"{DIAGNOSES[diagnosis]}: no modeled evidence pathway in this case family.")
+            continue
+        for description, alternatives in requirements[diagnosis]:
+            target = cited_findings if any(path <= roles for path in alternatives) else missing_findings
+            target.append(f"{DIAGNOSES[diagnosis]}: {description}.")
+    return supported, {"cited_findings": cited_findings, "missing_findings": missing_findings,
+                       "interpretation": "These are model-specific teaching pathways, not validated clinical diagnostic criteria."}
+
+
+def grade_multisystem(play, submission):
+    model = play["_private_case"]["clinical_model"]
+    truth = set(diagnoses(model))
+    selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
+    cited = set(submission["cited_evidence_ids"])
+    evidence = play["clinical"]["evidence"]
+    roles = {role for item in evidence if item["id"] in cited
+             for role in multisystem_evidence_roles(item, model["sex"])}
+    supported, feedback = multisystem_evidence_feedback(selected, roles)
+    observed = {role for item in evidence for role in multisystem_evidence_roles(item, model["sex"])}
+    ordered = {o["test_id"] for o in play["clinical"]["orders"].values()}
+    released = {o["test_id"] for o in play["clinical"]["orders"].values() if o["status"] == "released"}
+    required = composed_workup(truth, released, observed) | {"chemistry", "urinalysis"}
+    status = "correct" if selected == truth else "partial" if selected & truth else "incorrect"
+    chronic_truth = truth & {"iron_deficiency_anemia", "anemia_of_inflammation"}
+    acute_truth = truth - chronic_truth
+    if (selected == acute_truth | {"anemia_unspecified"} and selected <= supported
+            and not chronic_truth <= supported):
+        status = "appropriate_uncertainty"
+    # If hemoconcentration has obscured the low Hb, do not penalize a learner
+    # who cites a valid captured CBC and confirms the acute finding but does
+    # not assert the latent chronic cause. This is not a full diagnosis.
+    if (selected == acute_truth and selected <= supported and "cbc_captured" in roles
+            and "low_haemoglobin" not in roles):
+        status = "appropriate_uncertainty"
+    explanations = []
+    if model["iron_deficiency"]:
+        explanations.append("Reduced iron stores limit chronic red-cell production in this model.")
+    if model["anemia_of_inflammation"]:
+        explanations.append("Inflammatory restriction of iron availability also reduces marrow production in this model.")
+    if model["volume_depletion"]:
+        explanations.append("A separate intake deficit contributes to the modeled reduction in circulating volume and renal perfusion.")
+    if model["hyperglycemia"]:
+        explanations.append("Excess glucose contributes to glycosuria and secondary osmotic water loss.")
+    explanations.append("An acute plasma-volume shift can concentrate circulating haemoglobin without increasing red-cell production.")
+    return {
+        "rubric_version": MULTISYSTEM_RUBRIC, "submitted_at_ms": submission["submitted_at_ms"],
+        "reference_diagnoses": [d for d in DIAGNOSES if d in truth], "reference_explanation": explanations,
+        "dimensions": {
+            "diagnostic_accuracy": {"status": status, "missed": sorted(truth - selected),
+                                    "outside_reference": sorted(selected - truth)},
+            "differential_quality": {"status": "covers_reference" if truth <=
+                (set(submission["differential"]) | set(submission["concurrent_diagnoses"])) else "partial",
+                "ranked": submission["differential"]},
+            "test_selection": {"status": "core_released" if required <= released else "incomplete",
+                               "required": sorted(required), "ordered": sorted(ordered), "released": sorted(released),
+                               "missing_released": sorted(required - released)},
+            "evidence_binding": {"status": "none_cited" if not cited else "supported" if selected <= supported
+                                 else "partial" if selected & supported else "insufficient",
+                                 "cited_count": len(cited), "supported_diagnoses": sorted(supported),
+                                 "missing_diagnoses": sorted(selected - supported), **feedback},
+            "reasoning": {"status": "recorded_unassessed" if submission.get("reasoning") else "not_recorded"},
+        },
+        "key_evidence": [{"item_id": e["id"], "observation": e["label"],
+                          "cited": e["id"] in cited, "supports": e["supports"]} for e in evidence],
+        "uncertainty": {"scope": "Fictional, bounded teaching model. Free-text reasoning is not automatically assessed.",
+                        "cause": "The reference includes latent chronic production mechanisms. An acute volume shift may obscure low haemoglobin; the clinical cause of iron deficiency, inflammation or hyperglycaemia is not established.",
+                        "interpretation": "The simulated blood and serum concentrations are illustrative, not clinically validated measures."},
+        "sources": [
+            {"title": "Skikne et al., iron studies in iron-deficiency and inflammatory anaemia", "url": "https://pubmed.ncbi.nlm.nih.gov/21812017/"},
+            {"title": "Jimenez et al., acute hydration and plasma volume", "url": "https://pubmed.ncbi.nlm.nih.gov/10367716/"},
+            {"title": "Glucose-associated diuresis, exploratory study", "url": "https://pubmed.ncbi.nlm.nih.gov/32386325/"},
+        ],
     }
 
 

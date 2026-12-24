@@ -9,6 +9,7 @@ import hashlib
 import acute_pathology as mechanism
 
 HORIZON_MS = 21600000
+PLASMA_FRACTION_LOSS = .16
 
 
 def _draw(seed, name, minimum, maximum):
@@ -68,7 +69,7 @@ def concentrations(baseline, deficit):
     """
     if type(deficit) not in (int, float) or not 0 <= deficit <= 1:
         raise ValueError("invalid concentration deficit")
-    p = .16 * deficit
+    p = PLASMA_FRACTION_LOSS * deficit
     mcv = baseline["mcv"]
     hct0 = baseline["red_cells"] * mcv / 1000
     if not 0 < hct0 < 1:

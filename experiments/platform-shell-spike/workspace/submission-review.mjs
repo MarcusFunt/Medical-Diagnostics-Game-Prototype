@@ -3,7 +3,8 @@ const labels = new Set(["DX-A", "DX-B"]);
 const reviewKey = "medical-game.submission-review.v1";
 const clone = value => structuredClone(value);
 const sameDraft = (a, b) => !!a && !!b && a.leading === b.leading &&
-  a.alternative === b.alternative && (a.concurrent || "") === (b.concurrent || "") && a.reasoning === b.reasoning &&
+  a.alternative === b.alternative && (a.concurrent || "") === (b.concurrent || "") &&
+  (a.concurrent2 || "") === (b.concurrent2 || "") && a.reasoning === b.reasoning &&
   Array.isArray(a.cited) && Array.isArray(b.cited) &&
   a.cited.length === b.cited.length && a.cited.every((id, i) => id === b.cited[i]);
 
@@ -24,9 +25,11 @@ export function makeReview(databaseId, projection, draft) {
   const clinical = projection.data?.clinical;
   const allowed = clinical ? new Set(clinical.diagnosis_catalog.map(item => item.id)) : labels;
   const concurrent = draft?.concurrent || "";
-  const chosen = [draft?.leading, draft?.alternative, concurrent].filter(Boolean);
+  const concurrent2 = draft?.concurrent2 || "";
+  const chosen = [draft?.leading, draft?.alternative, concurrent, concurrent2].filter(Boolean);
   if (!draft || !allowed.has(draft.leading) || (draft.alternative && !allowed.has(draft.alternative)) ||
-      (concurrent && (!clinical || !allowed.has(concurrent))) || new Set(chosen).size !== chosen.length)
+      (concurrent && (!clinical || !allowed.has(concurrent))) ||
+      (concurrent2 && (!clinical || !concurrent || !allowed.has(concurrent2))) || new Set(chosen).size !== chosen.length)
     throw Error("Choose distinct diagnosis labels.");
   if (typeof draft.reasoning !== "string" || draft.reasoning.length > 1200 ||
       !Array.isArray(draft.cited) || draft.cited.length > 64 ||
@@ -106,7 +109,7 @@ export function makeReview(databaseId, projection, draft) {
     elapsedMs: projection.elapsed_ms, draft, evidence, automaticEvidence, laboratoryEvidence, outstanding,
     payload: { leading_diagnosis: draft.leading,
       differential: draft.alternative ? [draft.leading, draft.alternative] : [draft.leading],
-      reasoning: draft.reasoning, ...(clinical ? { concurrent_diagnoses: concurrent ? [concurrent] : [] } : {}),
+      reasoning: draft.reasoning, ...(clinical ? { concurrent_diagnoses: [concurrent, concurrent2].filter(Boolean) } : {}),
       ...(selectable ? { evidence_ids: [...draft.cited] } : {}) },
   }));
 }

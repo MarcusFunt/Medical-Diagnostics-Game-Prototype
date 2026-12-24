@@ -58,6 +58,7 @@ function Sidebar({ state, section, navigate, select, start }: {
       <button disabled={!enabled} onClick={() => start("new-anaemia")}>Generate anaemia assessment</button>
       <button disabled={!enabled} onClick={() => start("new-anaemia-varied")}>Generate varied anaemia assessment</button>
       <button disabled={!enabled} onClick={() => start("new-metabolic")}>Generate metabolic assessment</button>
+      <button disabled={!enabled} onClick={() => start("new-multisystem")}>Generate mixed-system assessment</button>
       {state.catalog.map(id => {
         const clinical = state.clinicalCases?.find(item => item.id === id);
         return <button key={id} disabled={!enabled} onClick={() => start(id)}>
@@ -427,6 +428,7 @@ function submittedDraft(p: Projection): Draft | undefined {
   const concurrent = submission.concurrent_diagnoses;
   return { leading: submission.leading_diagnosis,
     ...(Array.isArray(concurrent) && typeof concurrent[0] === "string" ? { concurrent: concurrent[0] } : {}),
+    ...(Array.isArray(concurrent) && typeof concurrent[1] === "string" ? { concurrent2: concurrent[1] } : {}),
     alternative: differential.find(item => item !== submission.leading_diagnosis) || "",
     reasoning: typeof submission.reasoning === "string" ? submission.reasoning : "",
     cited: Array.isArray(cited) && cited.every(item => typeof item === "string") ? cited : [] };
@@ -476,6 +478,7 @@ function DraftSummary({ draft, diagnoses = [] }: { draft: Draft; diagnoses?: { i
     <dt>Leading diagnosis</dt><dd>{label(draft.leading)}</dd>
     <dt>Alternative diagnosis</dt><dd>{label(draft.alternative)}</dd>
     {draft.concurrent && <><dt>Concurrent diagnosis</dt><dd>{label(draft.concurrent)}</dd></>}
+    {draft.concurrent2 && <><dt>Additional condition</dt><dd>{label(draft.concurrent2)}</dd></>}
     <dt>Reasoning</dt><dd>{draft.reasoning || "None"}</dd>
     <dt>Cited evidence</dt><dd>{draft.cited.length ? draft.cited.join(", ") : "None"}</dd>
   </dl>;
@@ -517,7 +520,7 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
   ];
   const missing = draft.cited.filter(id => !released.some(item => item.id === id));
   return <section className="work-card"><h2>Prepare a diagnosis</h2>
-    <p className="work-muted">{clinical ? "Choose a leading diagnosis, any concurrent diagnosis and the evidence supporting your reasoning."
+    <p className="work-muted">{clinical ? "Choose a leading diagnosis, up to two concurrent conditions and the evidence supporting your reasoning."
       : "The current fixture uses fictional labels only."}</p>
     <form className="work-form" onSubmit={event => { event.preventDefault(); startReview(); }}>
       <fieldset disabled={disabled}>
@@ -534,17 +537,25 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
         <label>Leading diagnosis<select required value={draft.leading}
           onChange={event => edit({ ...draft, leading: event.target.value })}>
           <option value="">Select a diagnosis</option>{labels.map(item => <option key={item.id} value={item.id}
-            disabled={item.id === draft.alternative || item.id === draft.concurrent}>{item.label}</option>)}
+            disabled={item.id === draft.alternative || item.id === draft.concurrent || item.id === draft.concurrent2}>{item.label}</option>)}
         </select></label>
         <label>Alternative diagnosis<select value={draft.alternative}
           onChange={event => edit({ ...draft, alternative: event.target.value })}>
           <option value="">None</option>{labels.map(item => <option key={item.id} value={item.id}
-            disabled={item.id === draft.leading || item.id === draft.concurrent}>{item.label}</option>)}
+            disabled={item.id === draft.leading || item.id === draft.concurrent || item.id === draft.concurrent2}>{item.label}</option>)}
         </select></label>
         {clinical && <label>Concurrent diagnosis<select value={draft.concurrent || ""}
-          onChange={event => edit({ ...draft, concurrent: event.target.value })}>
+          onChange={event => {
+            const value = event.target.value;
+            edit(value ? { ...draft, concurrent: value } : { ...draft, concurrent: draft.concurrent2 || "", concurrent2: "" });
+          }}>
           <option value="">None</option>{labels.map(item => <option key={item.id} value={item.id}
-            disabled={item.id === draft.leading || item.id === draft.alternative}>{item.label}</option>)}
+            disabled={item.id === draft.leading || item.id === draft.alternative || item.id === draft.concurrent2}>{item.label}</option>)}
+        </select></label>}
+        {clinical && <label>Additional condition<select disabled={!draft.concurrent} value={draft.concurrent2 || ""}
+          onChange={event => edit({ ...draft, concurrent2: event.target.value })}>
+          <option value="">None</option>{labels.map(item => <option key={item.id} value={item.id}
+            disabled={item.id === draft.leading || item.id === draft.alternative || item.id === draft.concurrent}>{item.label}</option>)}
         </select></label>}
         <div className="work-field"><label htmlFor="draft-reasoning">Reasoning</label>
           <textarea id="draft-reasoning" rows={4} maxLength={1200} value={draft.reasoning}

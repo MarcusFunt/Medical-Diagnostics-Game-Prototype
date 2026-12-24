@@ -19,6 +19,7 @@ export const emptyDraft = () => ({ leading: "", alternative: "", reasoning: "", 
 function validDraft(d) {
   return d && diagnoses.has(d.leading) && diagnoses.has(d.alternative) &&
     (d.concurrent === undefined || diagnoses.has(d.concurrent)) &&
+    (d.concurrent2 === undefined || diagnoses.has(d.concurrent2)) &&
     typeof d.reasoning === "string" && d.reasoning.length <= 1200 &&
     Array.isArray(d.cited) && d.cited.length <= 64 &&
     d.cited.every(id => typeof id === "string" && idPattern.test(id)) &&
@@ -27,7 +28,8 @@ function validDraft(d) {
 function checkedDraft(d) {
   if (!validDraft(d)) throw Error("The saved draft is unreadable.");
   return { leading: d.leading, alternative: d.alternative, reasoning: d.reasoning, cited: [...d.cited],
-    ...(d.concurrent !== undefined ? { concurrent: d.concurrent } : {}) };
+    ...(d.concurrent !== undefined ? { concurrent: d.concurrent } : {}),
+    ...(d.concurrent2 !== undefined ? { concurrent2: d.concurrent2 } : {}) };
 }
 function checkedRecord(r) {
   if (!r) return null;
