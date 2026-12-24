@@ -115,6 +115,11 @@ function clinicalProjection(p) {
 export function assertWorkspaceProjection(state) {
   check(object(state)&&object(state.catalog?.data)&&Array.isArray(state.catalog.data.playable_case_ids)
       &&state.catalog.data.playable_case_ids.every(text),"catalog");
+  if(own(state,"clinical_generation_routes")) list(state.clinical_generation_routes,"generation routes",
+    e=>labeled(e)&&/^new-[a-z][a-z0-9-]{0,62}$/.test(e.id)&&["practice","focused"].includes(e.group)
+      &&text(e.description)&&e.label.length<=240&&e.description.length<=240
+      &&Object.keys(e).sort().join(",")==="description,group,id,label"
+      &&!state.catalog.data.playable_case_ids.includes(e.id),"id");
   const cases=state.catalog.data.clinical_cases;
   if(cases!==undefined) list(cases,"clinical cases",e=>labeled(e)&&text(e.complaint),"id");
   list(state.sessions,"sessions",s=>object(s)&&text(s.playthrough_id)&&text(s.case_id)&&text(s.status)&&time(s.elapsed_ms),"playthrough_id");

@@ -70,6 +70,9 @@ a { color: inherit; }
 .work-sidebar button:hover, .work-sidebar button[aria-current] { background: #245361; }
 .work-side-group { margin-top: 1.3rem; padding-top: .9rem; border-top: 1px solid #41616c; }
 .work-side-group h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: #bdd2d8; }
+.work-case-route-group { display: grid; gap: .35rem; padding-bottom: .35rem; }
+.work-case-route-group > small, .work-side-group > small { color: #bdd2d8; font-size: .76rem; margin-top: .35rem; }
+
 .work-legacy-link { display: inline-block; margin-top: 1.3rem; color: #cce2e7; font-size: .85rem; }
 .work-main { min-width: 0; padding: 1.5rem clamp(1rem, 3.5vw, 3.5rem) 3rem; }
 .work-topline { justify-content: space-between; padding-bottom: .9rem; border-bottom: 1px solid var(--line); color: var(--muted); }
@@ -148,6 +151,9 @@ h2 { font-size: 1.2rem; }
   .work-sidebar button { width: auto; padding: .35rem .5rem; }
   .work-side-group { margin-top: .6rem; padding-top: .45rem; }
   .work-side-group h2 { width: 100%; }
+  .work-case-route-group { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; width: 100%; }
+  .work-case-route-group > small, .work-side-group > small { width: 100%; }
+
   .work-legacy-link { margin-top: .6rem; }
   .work-main { padding: .9rem; }
   .work-card { padding: .8rem; }

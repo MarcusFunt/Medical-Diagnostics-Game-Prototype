@@ -1,0 +1,65 @@
+"""Stable, server-owned public game-generation routes.
+
+The generation payload is part of request replay identity. Never change a
+published route's version or convert its legacy implicit payload to explicit.
+Add a new route when introducing a case protocol.
+"""
+from dataclasses import dataclass
+from types import MappingProxyType
+import re
+import clinical_cases as clinical
+import patient_state as patient
+
+
+@dataclass(frozen=True)
+class GenerationRoute:
+    id:str
+    label:str
+    group:str
+    description:str
+    model_version:str|None=None
+    practice_version:str|None=None
+
+    def __post_init__(self):
+        if (type(self.id) is not str or re.fullmatch(r"new-[a-z][a-z0-9-]{0,62}",self.id) is None
+                or any(type(v) is not str or not v.strip() or len(v)>240 for v in (self.label,self.description))
+                or self.group not in {"practice","focused"} or
+                self.model_version is not None and self.model_version not in patient.SUPPORTED_MODELS or
+                self.practice_version is not None and self.practice_version not in clinical.PRACTICE_VERSIONS or
+                self.model_version is not None and self.practice_version is not None or
+                (self.group=="practice")!=(self.practice_version is not None)):
+            raise ValueError("invalid generation route")
+
+    def payload(self,seed):
+        return {"seed":seed,**({"model_version":self.model_version} if self.model_version is not None else {}),
+                **({"practice_version":self.practice_version} if self.practice_version is not None else {})}
+
+    def public(self):
+        return {"id":self.id,"label":self.label,"group":self.group,"description":self.description}
+
+
+_ENTRIES=(
+    GenerationRoute("new-practice-expanded","Start expanded mixed-case practice","practice",
+                    "Six possible case families, with fictional laboratory variation.",practice_version=clinical.EXPANDED_PRACTICE_VERSION),
+    GenerationRoute("new-practice-measured","Start mixed practice with lab variation","practice",
+                    "Earlier five-family practice, with fictional laboratory variation.",practice_version=clinical.MEASURED_PRACTICE_VERSION),
+    GenerationRoute("new-practice","Start mixed-case practice","practice",
+                    "Earlier five-family practice with ideal authored laboratory measurements.",practice_version=clinical.PRACTICE_VERSION),
+    GenerationRoute("new-clinical","Generate new clinical case","focused","Original adult acute assessment."),
+    GenerationRoute("new-anaemia","Generate anaemia assessment","focused","Original composable anaemia assessment.",patient.COMPOSED_MODEL),
+    GenerationRoute("new-anaemia-varied","Generate varied anaemia assessment","focused","Varied overlapping iron and inflammation markers.",patient.VARIED_MODEL),
+    GenerationRoute("new-metabolic","Generate metabolic assessment","focused","Non-ketotic volume and glucose changes.",patient.METABOLIC_MODEL),
+    GenerationRoute("new-multisystem","Generate mixed-system assessment","focused","Chronic anaemia and acute metabolic or volume changes.",patient.MULTISYSTEM_MODEL),
+    GenerationRoute("new-respiratory","Generate respiratory assessment","focused","Gas exchange and overlapping respiratory findings.",patient.RESPIRATORY_MODEL),
+    GenerationRoute("new-acid-base","Generate acid-base assessment","focused","Shared chemistry and arterial gas findings.",patient.ACID_BASE_MODEL),
+    GenerationRoute("new-renal","Generate renal assessment","focused","Kidney-function trends and written urinary sediment.",patient.RENAL_MODEL),
+    GenerationRoute("new-cardiac","Generate cardiac assessment","focused","Pump and filling clues, BNP and written echo measurements.",patient.CARDIAC_MODEL),
+)
+ROUTES=MappingProxyType({route.id:route for route in _ENTRIES})
+if len(ROUTES)!=len(_ENTRIES):
+    raise ValueError("duplicate generation route")
+
+
+def catalog():
+    """No model internals or randomly drawn case family are disclosed."""
+    return [route.public() for route in _ENTRIES]

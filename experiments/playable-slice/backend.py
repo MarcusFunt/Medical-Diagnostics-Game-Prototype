@@ -24,6 +24,7 @@ from workers import StubWorker
 from pulse_adapter import NativePulseRuntime
 import pulse_conditions
 import clinical_cases as clinical
+import clinical_generation
 import patient_state
 import reference_sources
 from provider_dispatch import WaveformDispatchers
@@ -205,6 +206,7 @@ def handle(request):
             return {"status":"database_mismatch"}
         return {"status": "ok", "database_id": initial_database_id, "catalog": to_dict(cases), "sessions": entries,
                 **({"platform_catalog": dispatcher.catalog(), "reference_sources": reference_sources.catalog(),
+                    "clinical_generation_routes":clinical_generation.catalog(),
                     "pulse_conditions": pulse_conditions.catalog() if physiology and physiology.verify_available() else []}
                    if request.get("view") == "workspace" else {}),
                 "projection": projection}
@@ -220,26 +222,14 @@ def handle(request):
             request_id = uuid.UUID(request_id)
         except (ValueError, TypeError, AttributeError):
             return {"status": "invalid_command"}
-        if case_id in ("new-clinical", "new-anaemia", "new-anaemia-varied", "new-metabolic", "new-multisystem", "new-respiratory", "new-acid-base", "new-practice", "new-practice-measured", "new-renal", "new-cardiac", "new-practice-expanded"):
+        route=clinical_generation.ROUTES.get(case_id)
+        if route is not None:
             if configuration is not None or condition is not None:
                 return {"status": "invalid_command"}
             seed = request_id.int & 0x7fffffff
-            version = {"new-anaemia": patient_state.COMPOSED_MODEL,
-                       "new-anaemia-varied": patient_state.VARIED_MODEL,
-                       "new-metabolic": patient_state.METABOLIC_MODEL,
-                       "new-multisystem": patient_state.MULTISYSTEM_MODEL,
-                       "new-respiratory": patient_state.RESPIRATORY_MODEL,
-                       "new-acid-base": patient_state.ACID_BASE_MODEL,
-                       "new-renal": patient_state.RENAL_MODEL,
-                       "new-cardiac": patient_state.CARDIAC_MODEL}.get(case_id)
-            practice_version = {"new-practice": clinical.PRACTICE_VERSION,
-                "new-practice-measured": clinical.MEASURED_PRACTICE_VERSION,
-                "new-practice-expanded": clinical.EXPANDED_PRACTICE_VERSION}.get(case_id)
-            generated = authority.execute(LEARNER, Command(
-                "clinical-generate-" + request_id.hex, "catalog", None,
-                "generate_clinical_case", {"seed": seed, **({"model_version": version}
-                    if version is not None else {}), **({"practice_version": practice_version}
-                    if practice_version is not None else {})}))
+            generated=authority.execute(LEARNER,Command(
+                "clinical-generate-"+request_id.hex,"catalog",None,
+                "generate_clinical_case",route.payload(seed)))
             if generated.status == "database_mismatch":
                 return {"status": "database_mismatch"}
             if generated.status not in ("committed", "case_exists"):

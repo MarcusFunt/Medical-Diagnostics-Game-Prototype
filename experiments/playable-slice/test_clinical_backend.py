@@ -235,6 +235,23 @@ class ClinicalBackendTest(unittest.TestCase):
             rejected=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":play})
         self.assertEqual(rejected,{"status":"database_mismatch"})
 
+    def test_generation_manifest_is_public_and_legacy_client_remains_separate(self):
+        manifest=self.boot["clinical_generation_routes"]
+        self.assertEqual(len(manifest),len({x["id"] for x in manifest}))
+        self.assertTrue({"new-clinical","new-cardiac","new-practice-expanded"} <= {x["id"] for x in manifest})
+        self.assertTrue(all(set(x)=={"id","label","group","description"} for x in manifest))
+        legacy=backend.handle({"op":"bootstrap"})
+        self.assertNotIn("clinical_generation_routes",legacy)
+        refreshed=backend.handle({"op":"bootstrap","view":"workspace"})
+        self.assertEqual(refreshed["clinical_generation_routes"],manifest)
+        request={"op":"start","case_id":"new-cardiac","command_id":str(uuid.uuid4()),
+                 "database_id":self.db_id}
+        self.assertEqual(backend.handle({**request,"provider_configuration":"waveform-1"})["status"],"invalid_command")
+        self.assertEqual(backend.handle({**request,"pulse_condition":"baseline"})["status"],"invalid_command")
+        first=backend.handle(request)
+        self.assertEqual(first["status"],"committed")
+        self.assertEqual(backend.handle(request)["playthrough_id"],first["playthrough_id"])
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

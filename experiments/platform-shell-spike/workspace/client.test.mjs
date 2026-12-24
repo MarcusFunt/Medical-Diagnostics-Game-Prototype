@@ -10,7 +10,11 @@ function storage() {
   return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value),
     removeItem: key => values.delete(key) };
 }
+const generationIds=["new-clinical","new-anaemia","new-anaemia-varied","new-metabolic","new-multisystem",
+  "new-respiratory","new-acid-base","new-practice","new-practice-measured","new-renal","new-cardiac","new-practice-expanded"];
+const route = id => ({id,label:"Generate "+id,group:id.startsWith("new-practice")?"practice":"focused",description:"Fictional test route"});
 function fixture() {
+  let routes=generationIds.map(route);
   let projection = null, loseResponse = false, databaseId = db;
   const requests = [], receipts = new Map();
   async function fetcher(path, options) {
@@ -19,6 +23,7 @@ function fixture() {
       const selected = new URL(path, "http://localhost").searchParams.get("play");
       data = { status: "ok", database_id: databaseId, csrf: "local",
         catalog: { data: { playable_case_ids: ["Fixture-A"] } },
+        ...(routes===undefined?{}:{clinical_generation_routes:routes}),
         sessions: projection ? [{ playthrough_id: "play-1", case_id: "Fixture-A", status: "active", elapsed_ms: 0 }] : [],
         projection: selected === projection?.target_id ? projection : null };
     } else {
@@ -39,7 +44,7 @@ function fixture() {
     }
     return { ok: true, json: async () => structuredClone(data) };
   }
-  return { fetcher, requests, loseNext: () => { loseResponse = true; }, changeDatabase: () => { databaseId = "b".repeat(32); } };
+  return { fetcher, requests, setRoutes: value => { routes=value; }, loseNext: () => { loseResponse = true; }, changeDatabase: () => { databaseId = "b".repeat(32); } };
 }
 const make = (server, store, id = uuid) => new WorkspaceClient({ fetcher: server.fetcher, storage: store, uuid: () => id });
 
@@ -301,6 +306,58 @@ test("expanded practice has a distinct recoverable launch route", async () => {
   await client.initialize();
   assert.equal(await client.start("new-practice-expanded"),true);
   assert.equal(server.requests[0].body.case_id,"new-practice-expanded");
+});
+
+test("generation routes are received from the authority, not a local hardcoded list", async()=>{
+  const server=fixture(),client=make(server,storage());
+  server.setRoutes([route("new-unseen-test")]);
+  await client.initialize();
+  assert.deepEqual(client.getSnapshot().generationRoutes,[route("new-unseen-test")]);
+  assert.equal(await client.start("new-cardiac"),false);
+  assert.equal(await client.start("new-unseen-test","waveform-1"),false);
+  assert.equal(server.requests.length,0);
+  assert.equal(await client.start("new-unseen-test"),true);
+  assert.equal(server.requests[0].body.case_id,"new-unseen-test");
+  server.setRoutes([]);
+  assert.equal(await client.refresh(),true);
+  assert.deepEqual(client.getSnapshot().generationRoutes,[]);
+  assert.equal(await client.start("new-unseen-test"),false);
+});
+
+test("older server without a generation manifest still permits saved case navigation", async()=>{
+  const server=fixture(),client=make(server,storage());
+  server.setRoutes(undefined);
+  await client.initialize();
+  assert.deepEqual(client.getSnapshot().generationRoutes,[]);
+  assert.equal(await client.start("new-cardiac"),false);
+  assert.equal(await client.start("Fixture-A"),true);
+});
+
+test("malformed route manifest is rejected rather than silently used", async()=>{
+  for(const manifest of [[route("new-cardiac"),route("new-cardiac")],
+    [{...route("new-cardiac"),seed:42}],[route("invalid")],null,[{...route("new-cardiac"),group:"something"}]]) {
+    const server=fixture(),client=make(server,storage());
+    server.setRoutes(manifest);
+    await client.initialize();
+    assert.equal(client.getSnapshot().phase,"error");
+    assert.equal(await client.start("Fixture-A"),false);
+    assert.equal(server.requests.length,0);
+  }
+});
+
+test("interrupted generated start keeps exact request identity when manifest changes", async()=>{
+  const server=fixture(),store=storage(),client=make(server,store);
+  await client.initialize();
+  server.loseNext();
+  assert.equal(await client.start("new-cardiac"),false);
+  assert.ok(store.getItem(PENDING_KEY));
+  server.setRoutes([]);
+  const restored=make(server,store);
+  await restored.initialize();
+  assert.equal(restored.getSnapshot().pending,true);
+  assert.equal(await restored.retry(),true);
+  assert.deepEqual(server.requests[0],server.requests[1]);
+  assert.equal(store.getItem(PENDING_KEY),null);
 });
 
 test("committed action with malformed or absent refreshed clinical projection retains exact pending request",async()=>{

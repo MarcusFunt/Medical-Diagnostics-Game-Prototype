@@ -54,18 +54,16 @@ function Sidebar({ state, section, navigate, select, start }: {
     </nav>
     <div className="work-side-group"><a href="/models/">Open model lab</a></div>
     <div className="work-side-group"><h2>Case library</h2>
-      <button disabled={!enabled} onClick={() => start("new-practice-expanded")}><strong>Start expanded mixed-case practice</strong></button>
-      <button disabled={!enabled} onClick={() => start("new-practice-measured")}><strong>Start mixed practice with lab variation</strong></button>
-      <button disabled={!enabled} onClick={() => start("new-practice")}><strong>Start mixed-case practice</strong></button>
-      <button disabled={!enabled} onClick={() => start("new-clinical")}>Generate new clinical case</button>
-      <button disabled={!enabled} onClick={() => start("new-anaemia")}>Generate anaemia assessment</button>
-      <button disabled={!enabled} onClick={() => start("new-anaemia-varied")}>Generate varied anaemia assessment</button>
-      <button disabled={!enabled} onClick={() => start("new-metabolic")}>Generate metabolic assessment</button>
-      <button disabled={!enabled} onClick={() => start("new-multisystem")}>Generate mixed-system assessment</button>
-      <button disabled={!enabled} onClick={() => start("new-respiratory")}>Generate respiratory assessment</button>
-      <button disabled={!enabled} onClick={() => start("new-acid-base")}>Generate acid-base assessment</button>
-      <button disabled={!enabled} onClick={() => start("new-renal")}>Generate renal assessment</button>
-      <button disabled={!enabled} onClick={() => start("new-cardiac")}>Generate cardiac assessment</button>
+      {state.generationRoutes.length===0 && <p className="work-muted">Case generation catalog unavailable; existing encounters remain accessible.</p>}
+      {(["practice","focused"] as const).map(group => {
+        const routes=state.generationRoutes.filter(route=>route.group===group);
+        return routes.length>0&&<div key={group} className="work-case-route-group">
+          <small>{group==="practice"?"Mixed practice":"Focused assessments"}</small>
+          {routes.map(route=><button key={route.id} disabled={!enabled} title={route.description}
+            onClick={()=>start(route.id)}>{group==="practice"?<strong>{route.label}</strong>:route.label}</button>)}
+        </div>;
+      })}
+      <small>Published cases</small>
       {state.catalog.map(id => {
         const clinical = state.clinicalCases?.find(item => item.id === id);
         return <button key={id} disabled={!enabled} onClick={() => start(id)}>

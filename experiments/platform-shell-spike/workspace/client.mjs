@@ -24,7 +24,7 @@ function interviewFailure(cause) {
   return "The patient response is unavailable. Your question was kept for retry.";
 }
 const initial = () => ({
-  phase: "loading", busy: false, databaseId: "", catalog: [], clinicalCases: [], sessions: [],
+  phase: "loading", busy: false, databaseId: "", catalog: [], clinicalCases: [], generationRoutes: [], sessions: [],
   projection: null, artifact: null, platformCatalog: [], pulseConditions: [], referenceSources: [], pending: false, issue: null,
   auth: { connected: false, model: null }, interviewQuestion: "", interviewIssue: null,
   interviewDraftError: false, message: "Loading local workspace…",
@@ -91,6 +91,7 @@ export class WorkspaceClient {
       phase: "ready", databaseId: state.database_id,
       catalog: state.catalog.data.playable_case_ids, sessions: state.sessions,
       clinicalCases: Array.isArray(state.catalog.data.clinical_cases) ? state.catalog.data.clinical_cases : [],
+          generationRoutes: state.clinical_generation_routes ?? [],
       platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
       pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [],
       referenceSources: Array.isArray(state.reference_sources) ? state.reference_sources.filter(source =>
@@ -229,7 +230,9 @@ export class WorkspaceClient {
     return status === "committed";
   }
   async start(caseId, providerConfiguration, pulseCondition) {
-    if (!this.canAct() || !(this.snapshot.catalog.includes(caseId) || (["new-clinical", "new-anaemia", "new-anaemia-varied", "new-metabolic", "new-multisystem", "new-respiratory", "new-acid-base", "new-practice", "new-practice-measured", "new-renal", "new-cardiac", "new-practice-expanded"].includes(caseId)))) return false;
+    const generated=this.snapshot.generationRoutes.some(route=>route.id===caseId);
+    if (!this.canAct() || !(this.snapshot.catalog.includes(caseId) || generated)) return false;
+    if (generated && (providerConfiguration || pulseCondition)) return false;
     if (pulseCondition && (providerConfiguration || !this.snapshot.pulseConditions.some(c => c.id === pulseCondition))) return false;
     return this.run(() => this.begin("/api/start", { case_id: caseId, command_id: this.uuid(),
       ...(providerConfiguration ? { provider_configuration: providerConfiguration } : {}),
@@ -249,6 +252,7 @@ export class WorkspaceClient {
         this.csrf = state.csrf;
         this.update({ auth: authState(state), sessions: state.sessions, catalog: state.catalog.data.playable_case_ids,
           clinicalCases: Array.isArray(state.catalog.data.clinical_cases) ? state.catalog.data.clinical_cases : [],
+          generationRoutes: state.clinical_generation_routes ?? [],
           platformCatalog: Array.isArray(state.platform_catalog) ? state.platform_catalog : [],
           pulseConditions: Array.isArray(state.pulse_conditions) ? state.pulse_conditions : [],
           referenceSources: Array.isArray(state.reference_sources) ? state.reference_sources.filter(source =>

@@ -99,6 +99,7 @@ export interface Snapshot {
   databaseId: string;
   catalog: string[];
   clinicalCases?: { id: string; label: string; complaint: string }[];
+  generationRoutes: { id: string; label: string; group: "practice" | "focused"; description: string }[];
   platformCatalog: PlatformDefinition[];
   pulseConditions: { id: string; label: string }[];
   referenceSources: ReferenceSource[];

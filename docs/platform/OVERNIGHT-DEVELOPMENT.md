@@ -1056,3 +1056,29 @@ hepatic and cardiorenal mechanism prototypes were tested separately in
 ignored scratch directories; they are not yet integrated or playable.
 Next: server-owned stable generation catalog, then promote the verified
 hepatobiliary prototype with scoped interview vocabulary and evidence.
+
+### Authority-owned case generation catalog verified (04:49 CET)
+
+The growing case library now uses one immutable server route table for
+generation dispatch, stable payload and public label/description. All 12
+previous IDs and payloads are pinned, including the original implicit
+new-clinical payload and the three separate practice contracts. Workspace
+learns the allowed routes from the validated closed manifest; case and
+provider/condition start types cannot be mixed. Invalid or duplicate
+manifest entries fail closed. An older server without the catalog still
+allows existing case/session navigation, not guessed generation routes.
+An interrupted generated start retains the original durable request even
+if the catalog changes before retry. The legacy player is not given the
+new manifest. Browser buttons retain familiar labels and focused versus
+mixed-practice grouping, with responsive layout.
+
+Red tests identified ignored manifests, inability to use newly advertised
+routes and absent validation; 31 focused client/projection tests green.
+Registry payload, immutable catalog and player replay tests pass.
+Full verifier 016: native Gate A 363 (2 optional skips), Python platform 34,
+JS contract 58, player Python 31 + JS 42, workspace 91, production build,
+294 public-projection checks, and Chromium PASS 04:49:02 CET.
+New hepatic and cardiorenal and prospective nine-family-practice changes
+were separately prototyped/tested in disposable source copies while this
+candidate ran. None of those are in the verified branch yet. Next:
+promote and verify the actual hepatic foundation/population and game routes.
