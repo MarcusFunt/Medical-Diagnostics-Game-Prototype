@@ -32,3 +32,13 @@ test("malformed optional summary is never converted to zero performance",()=>{
   assert.equal(parseClinicalProgress(undefined),null);
   assert.equal(parseClinicalProgress(null),null);
 });
+
+test("focused judgment progress accepts only the version-pinned public format IDs",()=>{
+ for(const name of ["adrenal","thyroid","nutrition"]){
+  const data=sample();data.by_practice[0].id=`focused-judgment/${name}/1`;
+  assert.deepEqual(parseClinicalProgress(data),data);
+ }
+ for(const id of ["focused-judgment/unknown/1","focused-judgment/thyroid/2","focused-judgment/thyroid/1/secret"]){
+  const data=sample();data.by_practice[0].id=id;assert.equal(parseClinicalProgress(data),null);
+ }
+});

@@ -175,3 +175,16 @@ test("thirteen-family practice accepts sole explicit deferral and no hidden conc
  assert.deepEqual(makeReview(db,p,d).payload.differential,["unresolved_assessment"]);
  assert.throws(()=>makeReview(db,p,{...d,concurrent:"nutritional_marker_unspecified"}),/deferring/i);
 });
+
+
+test("focused judgment allows only explicit sole deferral, not an arbitrary future version",()=>{
+ const p={target_id:"synthetic",revision:0,elapsed_ms:0,status:"active",data:{clinical:{presentation:{},diagnosis_catalog:[{id:"unresolved_assessment"},{id:"pneumonia"}],evidence:[],orders:[]}}};
+ const d={leading:"unresolved_assessment",alternative:"",reasoning:"",cited:[]};
+ for(const name of ["adrenal","thyroid","nutrition"]){
+  p.data.clinical.presentation.practice_version=`focused-judgment/${name}/1`;
+  assert.deepEqual(makeReview(db,p,d).payload.differential,["unresolved_assessment"]);
+  assert.throws(()=>makeReview(db,p,{...d,concurrent:"pneumonia"}),/deferring/i);
+ }
+ p.data.clinical.presentation.practice_version="focused-judgment/unknown/1";
+ assert.throws(()=>makeReview(db,p,d),/deferring/i);
+});

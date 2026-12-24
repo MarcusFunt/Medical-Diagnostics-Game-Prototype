@@ -47,13 +47,21 @@ export function debriefView(projection) {
     ? { leading: diagnosisLabel(raw.leading_diagnosis), concurrent: strings(raw.concurrent_diagnoses).map(diagnosisLabel),
       differential: strings(raw.differential).map(diagnosisLabel),
       reasoning: typeof raw.reasoning === "string" ? raw.reasoning : "" } : null;
+  const deferral = accuracy.deferred===true ? {
+    status: typeof accuracy.status === "string" ? accuracy.status : "not_assessed",
+    explanation: typeof accuracy.explanation === "string" ? accuracy.explanation : "",
+    supported: strings(accuracy.available_supported_conclusions).map(diagnosisLabel),
+    missingCore: strings(accuracy.missing_cited_core).map(id=>labels.get(id)||title(id)),
+    missingExams: strings(accuracy.missing_cited_examinations),
+    historyTopics: Number.isSafeInteger(accuracy.grounded_history_topics)&&accuracy.grounded_history_topics>=0 ? accuracy.grounded_history_topics : null,
+  } : null;
   const next = [];
   if (["partial", "insufficient", "none_cited"].includes(binding.status))
     next.push("Review the evidence requirements and compare them with the observations you cited.");
   if (workup.status === "incomplete") next.push("Review which core investigations were still unreleased at submission.");
   if (accuracy.status === "appropriate_uncertainty")
     next.push("Keep the conclusion at the level supported by the available observations.");
-  return { summary, rows, missingTests, submitted, citedFindings: strings(binding.cited_findings),
+  return { summary, rows, missingTests, submitted, deferral, citedFindings: strings(binding.cited_findings),
     missingFindings: strings(binding.missing_findings), interpretation: typeof binding.interpretation === "string" ? binding.interpretation : "",
     missingDiagnoses: strings(accuracy.missed).map(id => diagnoses.get(id) || title(id)), next };
 }

@@ -3,7 +3,9 @@ import type { ClinicalProgress } from "./client.mjs";
 type Props={summary:ClinicalProgress|null; refresh:()=>void; canRefresh:boolean};
 const familyLabel=(id:string)=>id==="unknown"?"Unknown older family":
   id.replace(/^adult-/,"").replace(/-v(\d+)$/," (v$1)").replaceAll("-"," ");
-const protocolLabel=(id:string)=>id==="focused"?"Focused assessments":id.replace("-"," ").replace("/"," v");
+const protocolLabel=(id:string)=>id==="focused"?"Focused assessments":
+  id.startsWith("focused-judgment/")?`Focused ${id.split("/")[1]} judgment (v${id.split("/")[2]})`:
+  id.replace("-"," ").replace("/"," v");
 const label=(s:string)=>s.replaceAll("_"," ");
 
 function MetricCard({title,counts,total}:{title:string;counts:Record<string,number>;total:number}){

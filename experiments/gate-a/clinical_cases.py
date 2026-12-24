@@ -70,11 +70,17 @@ SHARED_PRACTICE_VERSION = laboratory.SHARED_PRACTICE_VERSION
 ELEVEN_FAMILY_PRACTICE_VERSION = laboratory.ELEVEN_FAMILY_PRACTICE_VERSION
 THIRTEEN_FAMILY_PRACTICE_VERSION = laboratory.THIRTEEN_FAMILY_PRACTICE_VERSION
 SHARED_MENU_PRACTICE_VERSIONS = (SHARED_PRACTICE_VERSION,ELEVEN_FAMILY_PRACTICE_VERSION,THIRTEEN_FAMILY_PRACTICE_VERSION)
-DEFERRAL_PRACTICE_VERSIONS = (JUDGMENT_PRACTICE_VERSION,*SHARED_MENU_PRACTICE_VERSIONS)
+FOCUSED_JUDGMENT_FAMILIES = {
+    "focused-judgment/adrenal/1": patient_state.ADRENAL_MODEL,
+    "focused-judgment/thyroid/1": patient_state.THYROID_MODEL,
+    "focused-judgment/nutrition/1": patient_state.NUTRITION_MODEL,
+}
+assert tuple(FOCUSED_JUDGMENT_FAMILIES)==laboratory.FOCUSED_JUDGMENT_VERSIONS
+DEFERRAL_PRACTICE_VERSIONS = (JUDGMENT_PRACTICE_VERSION,*SHARED_MENU_PRACTICE_VERSIONS,*FOCUSED_JUDGMENT_FAMILIES)
 DEFER = "unresolved_assessment"
 DEFER_LABEL = "Defer specific diagnosis: evidence insufficient"
 DEFERRAL_RUBRIC = "mixed-judgment-deferral/1"
-PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION, COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION,JUDGMENT_PRACTICE_VERSION,SHARED_PRACTICE_VERSION,ELEVEN_FAMILY_PRACTICE_VERSION,THIRTEEN_FAMILY_PRACTICE_VERSION)
+PRACTICE_VERSIONS = (*FOCUSED_JUDGMENT_FAMILIES,PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION, COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION,JUDGMENT_PRACTICE_VERSION,SHARED_PRACTICE_VERSION,ELEVEN_FAMILY_PRACTICE_VERSION,THIRTEEN_FAMILY_PRACTICE_VERSION)
 PRACTICE_FAMILIES = (patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
                      patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL)
 EXPANDED_PRACTICE_FAMILIES = (*PRACTICE_FAMILIES, patient_state.RENAL_MODEL)
@@ -117,6 +123,10 @@ if set(extensions.DIAGNOSES)&(set(DIAGNOSES)|set(ACID_BASE_DIAGNOSES)|set(renal_
 
 
 def diagnosis_catalog_for(model, practice=False):
+    if practice in FOCUSED_JUDGMENT_FAMILIES:
+        if model["version"]!=FOCUSED_JUDGMENT_FAMILIES[practice]:
+            raise ValueError("focused judgment family mismatch")
+        return {**diagnosis_catalog_for(model),DEFER:DEFER_LABEL}
     if practice == THIRTEEN_FAMILY_PRACTICE_VERSION:
         # Explicit version-pinned families: adding a future extension must not
         # silently alter the catalog in already generated /9 encounters.
@@ -513,6 +523,8 @@ def make_case(seed, version=MODEL_VERSION):
     }
 
 def practice_families(version):
+    if version in FOCUSED_JUDGMENT_FAMILIES:
+        return (FOCUSED_JUDGMENT_FAMILIES[version],)
     if version in (PRACTICE_VERSION,MEASURED_PRACTICE_VERSION):
         return PRACTICE_FAMILIES
     if version==EXPANDED_PRACTICE_VERSION:
@@ -531,7 +543,7 @@ def practice_families(version):
 def make_practice_case(seed, version=PRACTICE_VERSION):
     if type(seed) is not int or not 0 <= seed <= 2**31 - 1 or version not in PRACTICE_VERSIONS:
         raise ValueError("invalid practice seed")
-    domain = (version if version in (ELEVEN_FAMILY_PRACTICE_VERSION,THIRTEEN_FAMILY_PRACTICE_VERSION) else
+    domain = (version if version in (ELEVEN_FAMILY_PRACTICE_VERSION,THIRTEEN_FAMILY_PRACTICE_VERSION,*FOCUSED_JUDGMENT_FAMILIES) else
               TEN_FAMILY_PRACTICE_VERSION if version in DEFERRAL_PRACTICE_VERSIONS else
               version if version in (EXPANDED_PRACTICE_VERSION,COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION) else PRACTICE_VERSION)
     families = practice_families(version)
@@ -1157,7 +1169,12 @@ def projection(play):
     return result
 
 def public_case(case):
-    if case.get("practice_version") in PRACTICE_VERSIONS:
+    version=case.get("practice_version")
+    if version in FOCUSED_JUDGMENT_FAMILIES:
+        family=version.split("/")[1]
+        return {"id":case["case_id"],"label":f"Focused {family} judgment practice (measurement variation)",
+                "complaint":presentation(case["clinical_model"])["chief_complaint"]}
+    if version in PRACTICE_VERSIONS:
         label = ("Thirteen-family shared clinical practice (measurement variation)"
                  if case["practice_version"] == THIRTEEN_FAMILY_PRACTICE_VERSION else
                  "Eleven-family shared clinical practice"

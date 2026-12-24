@@ -40,6 +40,12 @@ class GenerationRoute:
 
 
 _ENTRIES=(
+    GenerationRoute("new-judgment-adrenal","Start focused adrenal judgment practice","practice",
+                    "Known adrenal family, fictional measurement variation, and evidence-bound deferral.",practice_version="focused-judgment/adrenal/1"),
+    GenerationRoute("new-judgment-thyroid","Start focused thyroid judgment practice","practice",
+                    "Known thyroid family, fictional measurement variation, and evidence-bound deferral.",practice_version="focused-judgment/thyroid/1"),
+    GenerationRoute("new-judgment-nutrition","Start focused nutritional judgment practice","practice",
+                    "Known nutritional family, fictional measurement variation, and evidence-bound deferral.",practice_version="focused-judgment/nutrition/1"),
     GenerationRoute("new-practice-thirteen","Start thirteen-family shared practice","practice",
                     "Thirteen fictional families, including thyroid and nutritional neurological assessment; shared menu, bounded measurement variation and evidence-aware deferral.",practice_version=clinical.THIRTEEN_FAMILY_PRACTICE_VERSION),
     GenerationRoute("new-practice-eleven","Start eleven-family shared practice","practice",

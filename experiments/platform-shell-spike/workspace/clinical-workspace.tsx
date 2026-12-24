@@ -29,6 +29,7 @@ export function ClinicalOverview({ projection, navigate }: {
   projection: Projection; navigate: (section: "interview" | "examinations" | "investigations" | "reasoning") => void;
 }) {
   const c = projection.data.clinical!;
+  const focusedJudgment=["focused-judgment/adrenal/1","focused-judgment/thyroid/1","focused-judgment/nutrition/1"].includes(c.presentation.practice_version ?? "");
   return <>
     <section className="work-card"><h2>Presenting patient</h2>
       <p><strong>{c.presentation.chief_complaint}</strong></p>
@@ -36,10 +37,12 @@ export function ClinicalOverview({ projection, navigate }: {
       <h3>Current observations</h3><Vitals value={c.current_vitals} />
       <p className="work-muted">Fictional teaching encounter. Findings and results share a versioned case model.</p>
       {c.presentation.practice_version && projection.status === "active" &&
-        <p className="work-muted">{["mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "")
+        <p className="work-muted">{focusedJudgment
+          ? "Focused judgment practice. The broad assessment family is known; the underlying fictional findings and conclusion are not."
+          : ["mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "")
           ? "Mixed-case practice. The family is withheld until feedback; the assessment menu is shared. Some requests may not be modeled."
           : "Mixed-case practice. The family is withheld until feedback; available tests remain model-specific."}</p>}
-      {["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "") &&
+      {(focusedJudgment || ["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "")) &&
         <p className="work-muted">Laboratory variation is fictional and bounded; repeat results may differ.</p>}
     </section>
     <section className="work-card"><h2>Assess the patient</h2>
@@ -255,10 +258,21 @@ export function ClinicalFeedback({ projection, client }: { projection: Projectio
       </>}
       <h3>Reference diagnoses</h3><p>{d.reference_diagnoses.map(label).join(" and ")}</p>
       {d.reference_explanation.map(text => <p key={text}>{text}</p>)}
+      {view?.deferral && <section className="work-debrief-observation" aria-label="Evidence-bound deferral feedback">
+        <h3>Was deferring a specific conclusion justified?</h3>
+        <p className="work-muted">The reference diagnoses above describe the authored fictional model, not necessarily a conclusion established by the available observations.</p>
+        <p>{view.deferral.explanation}</p>
+        <dl className="work-review-details">
+          <dt>Modeled conclusions supported by all released evidence</dt><dd>{view.deferral.supported.join(", ")||"None"}</dd>
+          <dt>Core investigations not cited</dt><dd>{view.deferral.missingCore.join(", ")||"None"}</dd>
+          <dt>Examinations not cited</dt><dd>{view.deferral.missingExams.join(", ")||"None"}</dd>
+          <dt>Grounded history topics cited (fictional rubric minimum 2)</dt><dd>{view.deferral.historyTopics??"Unavailable"}</dd>
+        </dl>
+      </section>}
       <h3>Feedback dimensions</h3>
       <dl className="work-review-details">{view?.summary.map(item =>
         <React.Fragment key={item.key}><dt>{item.label}</dt><dd>{item.display}</dd></React.Fragment>)}</dl>
-      {Object.entries(d.dimensions).map(([key, value]) => <details key={key}>
+      {Object.entries(d.dimensions).filter(([key])=>!(key==="diagnostic_accuracy"&&view?.deferral)).map(([key, value]) => <details key={key}>
         <summary>{human(key)} details</summary>
         {key === "evidence_binding" && view && (view.citedFindings.length > 0 || view.missingFindings.length > 0) ? <>
           {!!view.citedFindings.length && <><h4>Requirements met by citations</h4><ul>{view.citedFindings.map(s => <li key={s}>{s}</li>)}</ul></>}

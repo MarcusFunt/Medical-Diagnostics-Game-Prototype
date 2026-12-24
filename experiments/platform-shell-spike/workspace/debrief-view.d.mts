@@ -8,6 +8,7 @@ export interface DebriefView {
   missingFindings: string[];
   interpretation: string;
   missingDiagnoses: string[];
+  deferral: {status:string; explanation:string; supported:string[]; missingCore:string[]; missingExams:string[]; historyTopics:number|null}|null;
   next: string[];
 }
 export function debriefView(projection: Projection | null): DebriefView | null;

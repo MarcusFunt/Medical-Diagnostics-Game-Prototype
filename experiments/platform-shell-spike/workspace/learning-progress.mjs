@@ -28,6 +28,6 @@ export function parseClinicalProgress(value){
     !exact(value.counts,["active_clinical","restore_blocked","engineering"])||
     !Object.values(value.counts).every(count)||!metrics(value.overall)||
     !grouped(value.by_family,value.overall,/^(?:adult-[a-z][a-z0-9-]{0,60}-v\d{1,3}|unknown)$/)||
-    !grouped(value.by_practice,value.overall,/^(?:mixed-practice\/\d{1,3}|focused)$/))return null;
+    !grouped(value.by_practice,value.overall,/^(?:mixed-practice\/\d{1,3}|focused|focused-judgment\/(?:adrenal|thyroid|nutrition)\/1)$/))return null;
   return value;
 }

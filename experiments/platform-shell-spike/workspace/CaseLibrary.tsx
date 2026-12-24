@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Snapshot } from "./client.mjs";
 import { formatTime } from "./view-model.mjs";
+import { groupGenerationRoutes } from "./case-library.mjs";
 
 type Props={state:Snapshot;enabled:boolean;select:(id:string)=>void;start:(id:string,provider?:string,condition?:string)=>void};
 type Route=Snapshot["generationRoutes"][number];
@@ -21,8 +22,8 @@ export function CaseLibrary({state,enabled,select,start}:Props){
   const [condition,setCondition]=useState("");
   const q=query.trim().toLocaleLowerCase();
   const matches=(...parts:string[])=>!q||parts.join(" ").toLocaleLowerCase().includes(q);
-  const routes=state.generationRoutes.filter(r=>matches(r.label,r.description,r.id));
-  const practices=routes.filter(r=>r.group==="practice"),focused=routes.filter(r=>r.group==="focused");
+  const {mixed:practices,judgment,focused,recommended}=groupGenerationRoutes(state.generationRoutes,query);
+  const routes=[...practices,...judgment,...focused];
   const published=state.catalog.map(id=>({id,clinical:state.clinicalCases?.find(c=>c.id===id)}))
     .filter(({id,clinical})=>!!clinical&&matches(id,clinical.label,clinical.complaint));
   const sessions=state.sessions.map((session,index)=>({session,index,clinical:state.clinicalCases?.find(c=>c.id===session.case_id)}))
@@ -37,6 +38,7 @@ export function CaseLibrary({state,enabled,select,start}:Props){
     </section>
     <nav className="work-case-jump" aria-label="Case library categories">
       {!!practices.length&&<a href="#library-practice">Mixed practice</a>}
+      {!!judgment.length&&<a href="#library-judgment">Focused judgment</a>}
       {!!focused.length&&<a href="#library-focused">Focused assessments</a>}
       <a href="#library-saved">Saved encounters ({state.sessions.length})</a>
       <a href="#library-published">Published cases</a>
@@ -46,7 +48,11 @@ export function CaseLibrary({state,enabled,select,start}:Props){
     {!!practices.length&&<section className="work-card" id="library-practice">
       <h2>Mixed practice</h2><p className="work-muted">The underlying family is not announced until case feedback. Earlier formats remain available for saved-game continuity.</p>
       <div className="work-case-grid">{practices.map(route=><RouteCard key={route.id} route={route} start={start} enabled={enabled}
-        recommended={route.id===state.generationRoutes.find(r=>r.group==="practice")?.id}/>)}</div>
+        recommended={route.id===recommended}/>)}</div>
+    </section>}
+    {!!judgment.length&&<section className="work-card" id="library-judgment"><h2>Focused judgment practice</h2>
+      <p className="work-muted">The broad family is known. Assess uncertain findings with fictional laboratory variation and defer a specific conclusion only when the evidence warrants it.</p>
+      <div className="work-case-grid">{judgment.map(route=><RouteCard key={route.id} route={route} start={start} enabled={enabled}/>)}</div>
     </section>}
     {!!focused.length&&<section className="work-card" id="library-focused"><h2>Focused assessments</h2>
       <p className="work-muted">Choose the mechanism you want to explore.</p>

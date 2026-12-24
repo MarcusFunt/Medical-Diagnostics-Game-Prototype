@@ -88,6 +88,9 @@ def run_case(version,seed,*,comprehensive_history=False):
                 patient.CARDIORENAL_MODEL:["Are you more breathless when lying flat? Have you been passing less urine?"],
                 patient.HEPATIC_MODEL:["Have you had nausea, itching, dark urine, pale stool, jaundice or abdominal discomfort?"],
                 patient.WATER_BALANCE_MODEL:["Have you had nausea, headache, confusion or vomiting and diarrhoea?"],
+                patient.ADRENAL_MODEL:["Have you had nausea, confusion, weight loss, skin darkening or salt cravings?"],
+                patient.THYROID_MODEL:["Have you felt unusually hot or cold, had weight changes, palpitations, bowel changes, trouble sleeping or concentrating?", "Have you had a separate recent illness or tremor in your hands?"],
+                patient.NUTRITION_MODEL:["Have you had tingling in your hands or feet, trouble with balance, difficulty concentrating, or a sore tongue?"],
             }
             for question in questions.get(model["version"],[]):
                 act("ask_patient",{"question":question})
@@ -124,7 +127,7 @@ def run_case(version,seed,*,comprehensive_history=False):
         # Exclude labels that can be intentionally normalized to a broad
         # cardiac reference. Prefer clearly unrelated union labels.
         focused=set(clinical.diagnosis_catalog_for(model))
-        wrong_candidates=[d for d in catalog if d not in truth and d not in focused]
+        wrong_candidates=[d for d in catalog if d!=clinical.DEFER and d not in truth and d not in focused]
         wrong_candidates+= [d for d in ("pneumonia","iron_deficiency_anemia","hyperglycemia","volume_depletion","asthma")
                             if d in catalog and d not in truth and d not in wrong_candidates]
         if not wrong_candidates:
@@ -133,7 +136,9 @@ def run_case(version,seed,*,comprehensive_history=False):
         wrong=_metrics(result([wrong_label],evidence))
         deferral=(result(["unresolved_assessment"],evidence)["dimensions"]["diagnostic_accuracy"]["status"]
                   if "unresolved_assessment" in catalog else None)
-        alternatives=[label for label in catalog if label not in truth]
+        uncited_deferral=(result([clinical.DEFER],[])["dimensions"]["diagnostic_accuracy"]["status"]
+                          if clinical.DEFER in catalog else None)
+        alternatives=[label for label in catalog if label!=clinical.DEFER and label not in truth]
         alternative_uncited=0; alternative_correct=0; unrelated_supported=0; supported_alternatives=0
         for label in alternatives:
             absent=_metrics(result([label],[]))
@@ -160,6 +165,7 @@ def run_case(version,seed,*,comprehensive_history=False):
         if wrong["accuracy"]=="correct":issues.append("nonreference_label_marked_correct")
         if wrong_label not in focused and wrong["binding"]=="supported":
             issues.append("unmodeled_cross_family_label_supported")
+        if uncited_deferral=="appropriate_uncertainty":issues.append("uncited_deferral_credited")
         if alternative_uncited:issues.append("alternative_uncited_evidence_counted")
         if alternative_correct:issues.append("alternative_single_label_marked_correct")
         if unrelated_supported:issues.append("alternative_outside_focused_catalog_supported")
@@ -176,7 +182,7 @@ def run_case(version,seed,*,comprehensive_history=False):
                 "reference_not_fully_supported":full_metrics["binding"]!="supported",
                 "supported_labels":sorted(supported),
                 "missing_reference_labels":sorted(set(truth)-set(supported)),
-                "deferral_status":deferral,
+                "deferral_status":deferral,"uncited_deferral_status":uncited_deferral,
                 "alternative_choices_tested":len(alternatives),
                 "alternative_uncited_binding_violations":alternative_uncited,
                 "alternative_correct_violations":alternative_correct,

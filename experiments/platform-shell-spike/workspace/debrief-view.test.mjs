@@ -63,3 +63,11 @@ test("the submitted conclusion stays distinct from the reference and tolerates o
   p.status = "active";
   assert.equal(debriefView(p), null);
 });
+
+test("explicit deferral displays missing cited workup separately from the hidden reference",()=>{
+ const p=completed();p.data.debrief.dimensions.diagnostic_accuracy={status:"partial",deferred:true,available_supported_conclusions:["renal_dysfunction_unspecified"],missing_cited_core:["chemistry"],missing_cited_examinations:["General observation"],grounded_history_topics:1,explanation:"Fictional feedback"};
+ const d=debriefView(p).deferral;
+ assert.deepEqual(d,{status:"partial",explanation:"Fictional feedback",supported:["Renal dysfunction"],missingCore:["Chemistry panel"],missingExams:["General observation"],historyTopics:1});
+ p.data.debrief.dimensions.diagnostic_accuracy.deferred=false;assert.equal(debriefView(p).deferral,null);
+ p.status="active";assert.equal(debriefView(p),null);
+});
