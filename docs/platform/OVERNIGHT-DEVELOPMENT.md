@@ -1082,3 +1082,36 @@ New hepatic and cardiorenal and prospective nine-family-practice changes
 were separately prototyped/tested in disposable source copies while this
 candidate ran. None of those are in the verified branch yet. Next:
 promote and verify the actual hepatic foundation/population and game routes.
+
+### Hepatobiliary composition and population foundation verified (04:51 CET)
+
+Promoted tested independent cellular-injury and impaired biliary-excretion
+drivers. ALT/AST release and ALP/GGT induction are authored proxies. A
+shared clearance/fraction model produces a bilirubin pool; released direct
+plus indirect sums exactly to total, and the R ratio is recomputed from
+simultaneously displayed ALT and ALP with fixed illustrative ULN 40/120.
+There is no inference of viral/drug/stone etiology, anatomical obstruction,
+actual imaging, INR or synthetic liver failure. Subjective itch, dark urine,
+pale stool and scleral examination have independently varying, imperfect
+observations; neither bilirubin nor itch establishes a cause.
+
+Primary qualitative evidence: [DILIN 899-patient cohort](https://pmc.ncbi.nlm.nih.gov/articles/PMC4446235/),
+[histological patterns](https://pmc.ncbi.nlm.nih.gov/articles/PMC3946736/),
+[ALT elevation in confirmed biliary stones](https://pubmed.ncbi.nlm.nih.gov/31479284/),
+[observer variability for scleral icterus](https://pubmed.ncbi.nlm.nih.gov/9271910/),
+[cholestatic itch receptor evidence](https://pubmed.ncbi.nlm.nih.gov/31500698/)
+and [overlapping bile acids/itch](https://pubmed.ncbi.nlm.nih.gov/7234869/).
+These do not fit or validate the authored coefficients and probabilities.
+
+12,000 broad synthetic mechanism draws and 1,200 seeded profiles, 30,000
+state-time observations passed bounds/bilirubin conservation. Pinned group
+ALT ranges 122–877, 54–342, 190–1286; ALP 64–206, 115–529, 129–661;
+total bilirubin 10.5–34.3, 16.1–84.7, 18.8–100.5; R ranges 2.73–26.3,
+0.72–4.43, 1.88–15.9 (cellular / excretion / both). Itch reports
+74/180/204, visible scleral icterus 67/146/194 among 400/group.
+Four mechanism, three population, three pure visible evidence/rubric tests
+passed, including tampered R ratio, incorrect bilirubin balance, wrong unit,
+high ALT alone not proving cellular contribution, and cited-versus-hidden
+truth. Full nonnative Gate A 373, 26 optional skips, PASS. Case is not
+yet playable in this checkpoint; the scratch integration and scoped
+gateway tests passed and are ready for promotion.
