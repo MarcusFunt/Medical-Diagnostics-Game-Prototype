@@ -130,3 +130,74 @@ chemistry gap projection; no false normal urine ketone or unsupported
 etiologic test. Keep actual treatment, diabetes type and serious cause
 identification outside this simulation. Use only deterministic synthetic
 fixtures and source-backed qualitative mechanism descriptions.
+
+
+## Pinned acid-base profiles (standalone, not yet playable)
+
+The new `acid_base_population.py` draws a deterministic demographic and
+independent baseline/response parameters. Low bicarbonate and acidemia are
+part of the deliberately bounded teaching slice; accepted draws must maintain
+HCO3 11.5–19.8, pH 7.22–7.34 and PaCO2 >=18.5 at start, midpoint and end.
+Ketotic profiles also have blood BHB >=3 and glucose >=11 in those projections.
+These are fictional generation filters, not validated clinical diagnostic
+criteria. Draws outside the envelope are rejected rather than clamped.
+Progression is small, artificial, and stops after six hours.
+
+Crucially, `lactate_component` is a pinned **observable teaching contribution**,
+not the latent independent lactate drive. It is true when the modeled blood
+lactate marker is >=3 throughout the interval, even if the only initiating
+component is ketotic. Profiles crossing the marker during the interval are
+rejected so a learner isn't penalized for a valid early sample. This is a
+model-specific marker boundary, not a medical cutoff or a claim that the
+lactate source is proven. The reference label in the eventual case should say
+lactate-associated component, not an independent etiology. Avoiding that
+false distinction improves evidence grading. Prior known diabetes, nausea,
+thirst, urine frequency and intake are varied subjective reports, not cause
+labels or measurements. No urine ketone projection, acid-base treatment or
+actual disease trajectory is supplied.
+
+1,200 profiles with 25 time samples each (30,000 evaluations), all 39 ages
+per pattern, no violation of the broad HCO3 11–20/pH 7.20–7.35 envelope or
+lactate-marker stability. Counts are synthesized engineering checks.
+
+| Latent drive pattern | BHB | Lactate | Glucose | HCO3 | pH | AG | Adjusted AG | Lactate contributor | Prior diabetes | AG <=12 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ketotic only | 3.46–5.70 | .66–4.08 | 11.96–17.16 | 12.3–19.8 | 7.289–7.340 | 8.8–20.4 | 10.8–20.6 | 76/400 | 245/400 | 59/400 |
+| Lactate drive only | .10–.80 | 3.66–5.59 | 6.64–9.21 | 17.3–19.8 | 7.317–7.340 | 7.9–17.8 | 10.0–17.3 | 400/400 | 78/400 | 143/400 |
+| Both drives | 3.46–5.65 | 3.96–7.70 | 14.17–19.67 | 12.0–19.1 | 7.271–7.340 | 10.7–24.0 | 12.9–23.6 | 400/400 | 241/400 | 12/400 |
+
+Concentrations in mmol/L, pH dimensionless. HCO3 change over six hours is
+-1.0 to -.1, -.4 to -.1, and -1.0 to -.2 respectively. The lactate-only
+pattern is intentionally mild in this slice. No claim of natural history,
+observed prevalence, treatment response or clinically fitted distributions.
+
+### Playable integration contract
+
+- New version `adult-acid-base-v9`, no retargeting old case IDs/actions.
+  Pinned exact nested types; version-scoped new catalog labels:
+  `ketotic_acidosis` = ketotic hyperglycaemic metabolic acidosis (DKA pattern),
+  `lactate_associated_acidosis` = lactate-associated acid contribution (not
+  separate cause), `metabolic_acidosis_unspecified` = documented disturbance
+  without confirmed contributor. No new labels in older catalogs. K-only
+  latent drive with the visible lactate component (e.g. seed 3) has both
+  reference contributors. Avoid claiming a proven independent lactate cause.
+- Shared patient projects blood BHB, lactate, arterial gases, chemistry gap
+  and heart rate from one state. Add BHB/lactate as versioned managed panels;
+  use a distinct expanded chemistry method with observed AG and adjusted AG.
+  Other versions retain exact old panel lists and methods. Explicitly exclude
+  urinalysis/ferritin in v9 (no ketone dipstick or iron model). No false-normal
+  urine/volume observations in v9 shared state. Older unaffected systems are
+  simplified normal v3 baseline, including renal measures; no volume depletion,
+  potassium redistribution, or renal pathology is inferred.
+- Version-scope recognition of diabetes history and nausea to existing
+  history/presenting topics, never offer an unknown disease/family report as
+  known. The external model gateway's topic vocabulary stays unchanged.
+- Visible evidence pathways: metabolic acidosis uses actual ABG pH and
+  bicarbonate, ketotic contribution also needs blood BHB plus glucose;
+  lactate contribution also needs measured lactate. Neither AG alone nor
+  subjective symptoms establish cause. Low measured gap does not exclude
+  the modeled disturbance. Appropriate uncertainty for documented acidosis
+  with missing cause evidence. The learner is not asked to prove an
+  independent cause of lactate, diabetes type or treatment. Scope is
+  explicitly fictional. Use exact panel schema/unit checks, captured source
+  time, recovery, old-version isolation and the real browser flow.

@@ -400,3 +400,17 @@ actual clinical data/diagnosis or calibration claim; not yet playable.
 Next: pinned bounded profiles and case-version-specific syndrome labels;
 do not penalize clinically defensible lactate contribution in a ketotic
 case if the model does not establish a separate cause.
+## 02:40 CET acid-base profile checkpoint
+
+Pinned acid-base profiles now select a narrow educational envelope without
+clamping blood gases. Observable lactate-associated contribution is pinned
+separately from the hidden independent pathway: 76 of 400 ketotic-only
+mechanism draws also have the modeled lactate marker, so the learner is not
+asked to identify a separate cause from it. 1,200 profiles, 30,000 simulated
+time points checked across six hours, all 39 ages each pattern, no envelope
+or marker-stability violations. Three focused red-first tests and full
+non-native Gate A (290 tests run, 26 optional/native skips) passed. See
+ACID-BASE-COMPOSITION.md for distributions, scientific bounds and detailed
+playable integration contract. New profile is not yet a playable case.
+Next: v9 version-specific shared patient, managed ketone/lactate/gap analysis,
+scoped diagnosis catalog and evidence/uncertainty rubric.
