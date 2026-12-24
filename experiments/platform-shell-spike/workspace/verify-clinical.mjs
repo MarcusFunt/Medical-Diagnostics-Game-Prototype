@@ -946,6 +946,25 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.deepEqual(pageErrors, []);
+  console.log("Browser encounter: Patient and contact history separation");
+  await openCaseLibrary(page);
+  await page.getByLabel("Filter clinical cases").fill(id);
+  await page.getByRole("button", {name:"Play · Adult acute assessment · " + id.slice(-6)}).click();
+  await page.getByRole("heading",{name:"Presenting patient"}).waitFor();
+  const contactPlayUrl=page.url();
+  await page.getByRole("button",{name:"Interview",exact:true}).click();
+  await page.getByLabel("Question for the patient").fill("Does your roommate have fever?");
+  await page.getByRole("button",{name:"Ask patient"}).click();
+  await page.getByText("I'm not sure about that.",{exact:true}).waitFor();
+  await page.getByLabel("Question for the patient").fill("Have you been around anyone with a cough?");
+  await page.getByRole("button",{name:"Ask patient"}).click();
+  await page.getByText("I haven't travelled recently and don't know of anyone sick around me.",{exact:true}).waitFor();
+  await page.getByLabel("Question for the patient").fill("Have you had a cough and has your roommate had fever?");
+  await page.getByRole("button",{name:"Ask patient"}).click();
+  await page.getByText(/I've had a cough for about four days\. I'm not sure about that\./).waitFor();
+  await page.reload();await page.getByRole("button",{name:"Interview",exact:true}).click();
+  await page.getByText(/I've had a cough for about four days\. I'm not sure about that\./).waitFor();
+  assert.equal(page.url(),contactPlayUrl);assert.deepEqual(pageErrors,[]);assert.deepEqual(externalRequests,[]);
   console.log("Clinical browser workflow passed.");
 } finally {
   if (browser) await browser.close();

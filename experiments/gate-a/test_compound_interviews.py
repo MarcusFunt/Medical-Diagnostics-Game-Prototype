@@ -59,6 +59,32 @@ class CompoundInterviews(unittest.TestCase):
     def last(self):
         return self.authority.project(self.actor, self.play).data["dialogue_history"][-1]
 
+    def test_explicit_third_party_symptoms_never_become_patient_evidence(self):
+        unknown="I'm not sure about that."
+        for question in ('Has anyone in your household had fever?', 'Has your coworker had fever?',
+                         'Does your roommate have a cough?', 'Did they have a cough?'):
+            with self.subTest(question=question):
+                self.assertEqual(self.ask(question).status,"committed")
+                turn=self.last();self.assertEqual(turn["answer"],unknown);self.assertEqual(turn["fact_refs"],[])
+        self.assertEqual(self.ask("Have you had a cough and has your roommate had fever?").status,"committed")
+        turn=self.last();self.assertEqual(turn["fact_refs"],["cough"]);self.assertIn(unknown,turn["answer"])
+        self.assertEqual(self.ask("Has your roommate had fever and have you had a cough?",True).status,"committed")
+        turn=self.last();self.assertEqual(turn["fact_refs"],["cough"]);self.assertIn(unknown,turn["answer"])
+        self.assertEqual(len(self.model.batches[-1]),1)
+    def test_contact_description_does_not_invent_patient_symptom(self):
+        for question in ("Have you been around anyone with a cough?", "Were you exposed to someone who had fever?"):
+            with self.subTest(question=question):
+                self.assertEqual(self.ask(question).status,"committed")
+                self.assertEqual(self.last()["fact_refs"],["exposure"])
+        self.assertEqual(self.ask("Have you been around anyone with a cough and have you had fever?",True).status,"committed")
+        self.assertEqual(set(self.last()["fact_refs"]),{"exposure","fever"})
+        revision=self.authority.project(self.actor,self.play).revision
+        self.authority.luna=MultiModel({"status":"success","topic_ids":["cough"]})
+        self.assertEqual(self.ask("Have you been around anyone with a cough?",True).status,"dialogue_blocked")
+        self.assertEqual(self.authority.project(self.actor,self.play).revision,revision)
+        self.authority.luna=MultiModel({"status":"success","topic_ids":["exposure"]})
+        self.assertEqual(self.ask("Have you been around anyone with a cough?",True).status,"committed")
+        self.assertEqual(self.last()["fact_refs"],["exposure"])
     def test_many_local_topics_and_restore(self):
         q = ("Any cough, fever, chest pain, shortness of breath, fatigue, phlegm, "
              "bleeding, urination, thirst, fluid intake, diet, medications, smoking, previous conditions, travel, "

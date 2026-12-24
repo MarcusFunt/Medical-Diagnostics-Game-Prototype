@@ -361,7 +361,10 @@ def _other_subject_topics(question, model_version):
     patterns = TOPICS + family_topic_patterns(model_version)
     def matched(parts):
         return {name for name,pattern in patterns if any(re.search(pattern,p,re.I) for p in parts)}
-    return own,other,matched(other)-matched(own)
+    contacts=[part for part in own if interview_scope.patient_contact(part)]
+    personal=[part for part in own if not interview_scope.patient_contact(part)]
+    allowed=matched(personal) | ({"exposure"} if contacts else set())
+    return own,other,(matched(other)|matched(contacts))-allowed
 
 
 def ordered_topics(question, topics, model_version=None):
@@ -663,6 +666,8 @@ def presentation(model):
     }
 
 def classify(question, model_version=None):
+    if interview_scope.patient_contact(question):
+        return "exposure"
     specific=next((name for name,pattern in family_topic_patterns(model_version) if re.search(pattern,question,re.I)),None)
     if specific:
         return specific
@@ -839,7 +844,7 @@ def answer_many(model, question, topics, patient=None):
     """Render only authored patient reports for all requested topics."""
     topics = ordered_topics(question, topics, model["version"])
     own,other,blocked = _other_subject_topics(question,model["version"])
-    if other:
+    if other or blocked.intersection(topics):
         topics = ordered_topics(question, list({"unknown",*(t for t in topics if own and t not in blocked)}),model["version"])
     knowledge = patient["knowledge"] if patient is not None else patient_state.knowledge_for(model)
     if any(topic not in knowledge for topic in topics):
