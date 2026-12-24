@@ -10,6 +10,8 @@ import math
 from contracts.platform_v1 import canonical_sha256
 import anaemia_pathology
 import anaemia_population
+import acute_pathology
+import metabolic_population
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
@@ -17,8 +19,10 @@ LAB_MODEL = "adult-dyspnoea-v2"
 MULTIMODAL_MODEL = "adult-acute-v3"
 COMPOSED_MODEL = "adult-pathology-v4"
 VARIED_MODEL = "adult-pathology-v5"
+METABOLIC_MODEL = "adult-metabolic-v6"
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
-SIGNAL_MODELS = {MULTIMODAL_MODEL, *COMPOSED_MODELS}
+ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL}
+SIGNAL_MODELS = {*ACUTE_MODELS, *COMPOSED_MODELS}
 SUPPORTED_MODELS = {MODEL, LAB_MODEL, *SIGNAL_MODELS}
 OWNER = "authored-case/1"
 MAX_TIME_MS = 2**31 - 1
@@ -73,9 +77,24 @@ def _check_model(model, time_ms):
             or type(model.get("iron_deficiency")) is not bool
             or type(model.get("variation")) is not int or not 0 <= model["variation"] < 5):
         raise ValueError("invalid shared patient input")
-    if model["version"] == MULTIMODAL_MODEL and any(
+    if model["version"] in ACUTE_MODELS and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
+    if model["version"] == METABOLIC_MODEL:
+        expected = metabolic_population.profile(model["seed"])
+        phenotype = model.get("phenotype")
+        selection = model.get("pathologies")
+        if (model["infection"] or model["iron_deficiency"]
+                or not isinstance(selection, dict) or selection != expected["pathologies"]
+                or not isinstance(phenotype, dict) or phenotype != expected["phenotype"]
+                or any(type(phenotype[key]) is not type(value)
+                       for key, value in expected["phenotype"].items())
+                or any(type(selection[key]) is not type(value)
+                       for key, value in expected["pathologies"].items())
+                or any(model[key] != expected[key] for key in ("age", "sex", "variation"))
+                or model["volume_depletion"] != (acute_pathology.VOLUME in selection)
+                or model["hyperglycemia"] != (acute_pathology.GLUCOSE in selection)):
+            raise ValueError("invalid pinned metabolic phenotype")
     if model["version"] in COMPOSED_MODELS:
         selection = model.get("pathologies")
         anaemia_pathology.evaluate(selection)
@@ -113,9 +132,27 @@ def _composed_values(model, time_ms):
     return values
 
 
+def _metabolic_values(model, time_ms):
+    # The normal v3 baseline supplies only unrelated systems and fixed baseline
+    # blood-cell quantities. The acute composition is the sole source of
+    # the subsequent volume, circulation, chemistry and urine changes.
+    baseline = {**model, "version": MULTIMODAL_MODEL, "infection": False,
+                "iron_deficiency": False, "volume_depletion": False, "hyperglycemia": False}
+    values = values_at(baseline, 0)
+    composition, observed = metabolic_population.trajectory(model, time_ms)
+    blood = {name[6:]: record["value"] for name, record in values.items()}
+    concentration = metabolic_population.concentrations(blood, composition.values["fluid_deficit"])
+    for name, value in {**observed, **concentration}.items():
+        key = "state." + name
+        values[key] = {"value": value, "unit": UNITS[key], "owner": OWNER, "status": "known"}
+    return values
+
+
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    if model["version"] == METABOLIC_MODEL:
+        return _metabolic_values(model, time_ms)
     if model["version"] in COMPOSED_MODELS:
         return _composed_values(model, time_ms)
     infection, iron, v = model["infection"], model["iron_deficiency"], model["variation"]
@@ -236,7 +273,7 @@ def knowledge_for(model):
                        if infection else "I've been tired and getting short of breath when I walk upstairs."),
         "unknown": "I'm not sure about that.",
     }
-    if model["version"] == MULTIMODAL_MODEL:
+    if model["version"] in ACUTE_MODELS:
         depleted, hyper = model["volume_depletion"], model["hyperglycemia"]
         reports.update({
             "thirst": "I've been much thirstier than usual." if depleted or hyper else "My thirst has been usual.",
@@ -309,7 +346,7 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         "conditions": {"pneumonia": model["infection"], "iron_deficiency_anemia": model["iron_deficiency"]},
         "values": values, "knowledge": knowledge_for(model),
     }
-    if model["version"] == MULTIMODAL_MODEL:
+    if model["version"] in ACUTE_MODELS:
         body["conditions"].update({"volume_depletion": model["volume_depletion"],
                                    "hyperglycemia": model["hyperglycemia"]})
     if model["version"] in COMPOSED_MODELS:

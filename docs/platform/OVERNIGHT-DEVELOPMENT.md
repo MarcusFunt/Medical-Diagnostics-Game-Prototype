@@ -115,3 +115,53 @@ unchanged (hashes match checkpoint ebb052c). No deployment or push.
 Next wake: integrate the existing acute mechanism as a new v6 selectable
 case family, with strict shared state, evidence, versions, and recoverable
 start. Read ACUTE-COMPOSITION.md and the preceding acceptance plan.
+
+## 01:53 CET handoff: v6 candidate and next composition
+
+The new metabolic family is selectable through its own start route. See
+[METABOLIC-CASES.md](METABOLIC-CASES.md) for assumptions, trajectory, sources
+and synthetic cohort checks. Verifier 004 passed native Gate A (256 run, 2
+skipped), platform Python (26), contract JS (58), player Python (20), player
+JS (42), production build and workspace JS (62). The clinical browser run
+passed submission and observed the v6 feedback, but timed out after reload
+because the test did not navigate back to the Reasoning section. The test
+was corrected to open that section, and the browser rerun must pass before
+committing this candidate. No production source changed after those tests.
+
+### Next: combine chronic and acute mechanisms, without clobbering them
+
+Use a new adult-multisystem-v7 model, preserving v1-v6 and their replay
+identities. Start with six combinations: iron deficiency, inflammation or
+both, each with a separate primary intake-deficit or non-ketotic glucose
+drive. Two or three reference diagnoses fit the existing submission contract.
+Draw independent pinned chronic and acute profiles with one demographic
+identity. Reuse the chronic phenotype to compute red-cell quantity and
+baseline compensated heart rate before applying the acute volume mechanism.
+Project a single shared bounded plasma-volume shift into CBC, haematocrit,
+plasma proteins and, if modeled, compatible iron biomarkers; keep the
+iron/transferrin saturation identity rather than independently perturbing
+its numerator and denominator. Do not equate concentration change with
+increased production or assume every hydration change alters plasma volume.
+Use one time horizon, and avoid layering competing owners for pulse or CBC.
+
+Primary research supporting this qualitative distinction (not a coefficient
+fit): PMID 10367716 (controlled dehydration/hyperhydration and plasma
+volume), PMID 38786740 (fluid-intake crossover study, hydration-dependent
+Hb/Hct dilution), PMID 39420215 (mild fasting-related hydration changes did
+not change Hb/Hct in that experiment, demonstrating important scope limits),
+PMID 21812017 (overlap of iron markers). All model coefficients remain
+illustrative. No claim of clinical validity, actual disease prediction or
+management guidance.
+
+Tests should cover replay-safe generation, two/three diagnoses, common
+snapshot and waveform pulse, CBC/iron-panel identities, relative
+hemoconcentration without a change in chronic marrow drive, independent
+severity and demographic overlap, compound history, visible evidence only,
+wrong diagnosis versus partial evidence, masked low Hb versus unestablished
+cause, repeat timed acquisition and reload. Add explicit new start route.
+
+### Final v6 verification
+The corrected clinical browser workflow passed (including reopening Reasoning
+after reload, observing the saved debrief). All other 004 suites passed on
+the identical production source. No failed test is being treated as a pass;
+004's failed browser check is retained separately from the successful rerun.

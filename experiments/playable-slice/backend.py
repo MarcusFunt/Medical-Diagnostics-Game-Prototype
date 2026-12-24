@@ -210,12 +210,13 @@ def handle(request):
             request_id = uuid.UUID(request_id)
         except (ValueError, TypeError, AttributeError):
             return {"status": "invalid_command"}
-        if case_id in ("new-clinical", "new-anaemia", "new-anaemia-varied"):
+        if case_id in ("new-clinical", "new-anaemia", "new-anaemia-varied", "new-metabolic"):
             if configuration is not None or condition is not None:
                 return {"status": "invalid_command"}
             seed = request_id.int & 0x7fffffff
             version = {"new-anaemia": patient_state.COMPOSED_MODEL,
-                       "new-anaemia-varied": patient_state.VARIED_MODEL}.get(case_id)
+                       "new-anaemia-varied": patient_state.VARIED_MODEL,
+                       "new-metabolic": patient_state.METABOLIC_MODEL}.get(case_id)
             generated = authority.execute(LEARNER, Command(
                 "clinical-generate-" + request_id.hex, "catalog", None,
                 "generate_clinical_case", {"seed": seed, **({"model_version": version}

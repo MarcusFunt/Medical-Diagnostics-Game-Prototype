@@ -171,6 +171,31 @@ try {
   assert.equal(page.url(), variedUrl);
   assert.equal(await page.getByRole("rowheader", {name:"Transferrin saturation", exact:true})
     .locator("..").innerText(), priorSaturation);
+  const previousUrl = page.url();
+  await page.getByRole("button", {name:"Generate metabolic assessment", exact:true}).click();
+  await page.waitForURL(url => url.href !== previousUrl);
+  await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
+  await page.getByRole("button", {name:"Investigations", exact:true}).click();
+  for (const label of ["Chemistry panel", "Urinalysis"]) {
+    await page.getByRole("heading", {name:"Order investigations"}).locator("..")
+      .getByRole("listitem").filter({hasText:label}).getByRole("button", {name:"Order"}).click();
+  }
+  await page.getByRole("button", {name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader", {name:"Creatinine", exact:true}).waitFor();
+  await page.getByRole("rowheader", {name:"Specific gravity", exact:true}).waitFor();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("pneumonia");
+  await page.getByRole("checkbox", {name:/Cite Chemistry panel/}).check();
+  await page.getByRole("button", {name:"Review submission"}).click();
+  await page.getByRole("button", {name:"Confirm submission"}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  await page.getByText("evidence binding details", {exact:true}).click();
+  await page.getByText(/Community-acquired pneumonia: no modeled evidence pathway/).waitFor();
+  const metabolicUrl = page.url();
+  await page.reload();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  assert.equal(page.url(), metabolicUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

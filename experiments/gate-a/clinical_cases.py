@@ -14,6 +14,8 @@ import textwrap
 import patient_state
 import anaemia_pathology as anaemia
 import anaemia_population
+import acute_pathology
+import metabolic_population
 import clinical_laboratory as laboratory
 import clinical_ecg
 
@@ -21,6 +23,7 @@ MODEL_VERSION = patient_state.MULTIMODAL_MODEL
 RUBRIC_VERSION = "adult-dyspnoea-rubric-v1"
 ACUTE_RUBRIC = "adult-acute-rubric-v3"
 COMPOSED_RUBRIC = "adult-anaemia-composition-rubric/2"
+METABOLIC_RUBRIC = "adult-metabolic-rubric/1"
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
@@ -206,6 +209,13 @@ def make_case(seed, version=MODEL_VERSION):
     if version == patient_state.MULTIMODAL_MODEL:
         model.update({"volume_depletion": seed % 6 in (3, 5),
                       "hyperglycemia": seed % 6 in (4, 5)})
+    if version == patient_state.METABOLIC_MODEL:
+        metabolic = metabolic_population.profile(seed)
+        selection = metabolic["pathologies"]
+        model.update(metabolic)
+        model.update({"infection": False, "iron_deficiency": False,
+                      "volume_depletion": acute_pathology.VOLUME in selection,
+                      "hyperglycemia": acute_pathology.GLUCOSE in selection})
     if version in patient_state.COMPOSED_MODELS:
         demographic = anaemia_population.demographics(seed) if version == patient_state.VARIED_MODEL else None
         varied = anaemia_population.profile(seed, demographic["sex"]) if demographic is not None else None
@@ -435,6 +445,14 @@ def report(model, time_ms, test_id, patient=None):
             if set(roles) & {"low_ferritin", "raised_soluble_transferrin_receptor"}:
                 support.append("iron_deficiency_anemia")
         return body, support
+    if model["version"] == patient_state.METABOLIC_MODEL:
+        if laboratory.managed(test_id, model["version"]):
+            roles = set(laboratory.evidence_roles(body, model["sex"], test_id))
+            if roles & {"raised_creatinine", "raised_urea_nitrogen"}:
+                support.append("volume_depletion")
+            if roles & {"high_glucose", "glycosuria"}:
+                support.append("hyperglycemia")
+        return body, support
     if iron and test_id in ("cbc", "ferritin"):
         support.append("iron_deficiency_anemia")
     if infection and test_id in ("chest_xray", "crp", "cbc"):
@@ -487,6 +505,8 @@ def public_case(case):
         label = "Adult assessment · fatigue"
     if case["clinical_model"]["version"] == patient_state.VARIED_MODEL:
         label += " (varied)"
+    if case["clinical_model"]["version"] == patient_state.METABOLIC_MODEL:
+        label = "Adult metabolic assessment"
     if case["clinical_model"]["version"] == patient_state.MODEL:
         label += " (earlier model)"
     return {"id": case["case_id"], "label": label,
@@ -516,7 +536,9 @@ def validate_submission(play, payload):
         "cited_evidence_ids": list(cited),
         "evidence_snapshot": [public_evidence(e) for e in play["clinical"]["evidence"]],
         "submitted_at_ms": play["elapsed_ms"], "evidence_cutoff_ms": play["elapsed_ms"],
-        **({"rubric_version": ACUTE_RUBRIC}
+        **({"rubric_version": METABOLIC_RUBRIC}
+           if play["_private_case"]["clinical_model"]["version"] == patient_state.METABOLIC_MODEL else
+           {"rubric_version": ACUTE_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.MULTIMODAL_MODEL else
            {"rubric_version": COMPOSED_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] in patient_state.COMPOSED_MODELS else {}),
@@ -558,13 +580,40 @@ def acute_evidence_roles(item, sex):
     return set()
 
 
+def metabolic_evidence_feedback(selected, roles):
+    """Explain this bounded teaching rubric from cited observations, not truth."""
+    requirements = {
+        "hyperglycemia": [
+            ("elevated blood glucose in the modeled chemistry panel", {"high_glucose"}),
+            ("positive urine glucose in the modeled urine panel", {"glycosuria"}),
+        ],
+        "volume_depletion": [
+            ("raised creatinine in the modeled chemistry panel", {"raised_creatinine"}),
+            ("reported fluid-intake deficit or dry mucosa in the examination", {"volume_history", "dry_mucosa"}),
+        ],
+    }
+    cited_findings, missing_findings = [], []
+    for diagnosis in sorted(selected):
+        label = DIAGNOSES[diagnosis]
+        if diagnosis not in requirements:
+            missing_findings.append(f"{label}: no modeled evidence pathway in this case family.")
+            continue
+        for description, accepted_roles in requirements[diagnosis]:
+            target = cited_findings if roles & accepted_roles else missing_findings
+            target.append(f"{label}: {description}.")
+    return {"cited_findings": cited_findings, "missing_findings": missing_findings,
+            "interpretation": "These are requirements of this fictional teaching rubric, not clinical diagnostic rules."}
+
+
 def grade(play, submission):
     model = play["_private_case"]["clinical_model"]
     rubric = submission.get("rubric_version")
     expected_rubric = {patient_state.MULTIMODAL_MODEL: ACUTE_RUBRIC,
                        patient_state.COMPOSED_MODEL: COMPOSED_RUBRIC,
-                       patient_state.VARIED_MODEL: COMPOSED_RUBRIC}.get(model["version"])
-    if rubric is not None and rubric != expected_rubric:
+                       patient_state.VARIED_MODEL: COMPOSED_RUBRIC,
+                       patient_state.METABOLIC_MODEL: METABOLIC_RUBRIC}.get(model["version"])
+    if (rubric is not None and rubric != expected_rubric
+            or model["version"] == patient_state.METABOLIC_MODEL and rubric != METABOLIC_RUBRIC):
         raise ValueError("unsupported clinical rubric")
     if model["version"] in patient_state.COMPOSED_MODELS:
         return grade_composed(play, submission)
@@ -572,7 +621,7 @@ def grade(play, submission):
     selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
     cited = set(submission["cited_evidence_ids"])
     evidence = play["clinical"]["evidence"]
-    if rubric == ACUTE_RUBRIC:
+    if rubric in (ACUTE_RUBRIC, METABOLIC_RUBRIC):
         roles = {role for item in evidence if item["id"] in cited
                  for role in acute_evidence_roles(item, model["sex"])}
     else:
@@ -582,7 +631,7 @@ def grade(play, submission):
         supported.add("pneumonia")
     if {"low_haemoglobin", "low_iron_stores"}.issubset(roles):
         supported.add("iron_deficiency_anemia")
-    if rubric == ACUTE_RUBRIC and "low_haemoglobin" in roles:
+    if rubric in (ACUTE_RUBRIC, METABOLIC_RUBRIC) and "low_haemoglobin" in roles:
         supported.add("anemia_unspecified")
     if {"high_glucose", "glycosuria"}.issubset(roles):
         supported.add("hyperglycemia")
@@ -600,7 +649,7 @@ def grade(play, submission):
             and truth == {"iron_deficiency_anemia"} and "anemia_unspecified" in supported
             and "iron_deficiency_anemia" not in supported):
         status = "appropriate_uncertainty"
-    if rubric == ACUTE_RUBRIC:
+    if rubric in (ACUTE_RUBRIC, METABOLIC_RUBRIC):
         binding_status = ("none_cited" if not cited else "supported" if selected <= supported
                           else "partial" if selected & supported else "insufficient")
         missing_evidence = selected - supported
@@ -608,8 +657,8 @@ def grade(play, submission):
         # Completed encounters retain the rubric used when they were submitted.
         binding_status = "none_cited" if not cited else "supported" if truth <= supported else "partial"
         missing_evidence = truth - supported
-    return {
-        "rubric_version": (ACUTE_RUBRIC if rubric == ACUTE_RUBRIC else
+    result = {
+        "rubric_version": (rubric if rubric in (ACUTE_RUBRIC, METABOLIC_RUBRIC) else
                            "adult-acute-rubric-v2" if model["version"] == patient_state.MULTIMODAL_MODEL
                            else RUBRIC_VERSION), "submitted_at_ms": submission["submitted_at_ms"],
         "reference_diagnoses": [d for d in DIAGNOSES if d in truth],
@@ -644,6 +693,27 @@ def grade(play, submission):
                                   if model["iron_deficiency"] else "The organism is not established by this encounter.")},
         "sources": SOURCES if model["version"] == patient_state.MULTIMODAL_MODEL else SOURCES[:2],
     }
+    if rubric == METABOLIC_RUBRIC:
+        result["dimensions"]["evidence_binding"].update(metabolic_evidence_feedback(selected, roles))
+        result["reference_explanation"] = (
+            (["A primary volume-deficit drive contributes to reduced modeled renal perfusion."]
+             if model["volume_depletion"] else []) +
+            (["An excess glucose drive contributes to glycosuria and secondary osmotic water loss."]
+             if model["hyperglycemia"] else []) +
+            (["Both pathways influence the shared deficit and circulating measurements."]
+             if model["volume_depletion"] and model["hyperglycemia"] else []))
+        result["uncertainty"]["cause"] = (
+            "The cause of hyperglycaemia and diabetes type are not established. "
+            "Renal perfusion and fluid deficit are illustrative proxies, not clinically validated measurements."
+            if model["hyperglycemia"] else
+            "The renal perfusion and fluid deficit are illustrative proxies. This scenario does not establish a clinical kidney-injury diagnosis.")
+        result["sources"] = [
+            {"title": "Glucose-associated diuresis, exploratory study", "url": "https://pubmed.ncbi.nlm.nih.gov/32386325/"},
+            {"title": "Acute hydration and plasma volume", "url": "https://pubmed.ncbi.nlm.nih.gov/10367716/"},
+            SOURCES[2],
+        ]
+    return result
+
 
 def composed_evidence_roles(item, sex):
     """Interpret only the visible, bounded teaching observations for the new rubric."""

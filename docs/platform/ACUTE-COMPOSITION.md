@@ -2,7 +2,7 @@
 
 The new acute_pathology.py implements a standalone component model using the
 same dependency-ordered, unit-checked composition contract as chronic anaemia.
-It is NOT yet registered as a clinical model. No patient-facing case, diagnosis,
+At foundation checkpoint 690f3d9 it was not yet registered. The next checkpoint integrates it in adult-metabolic-v6; see METABOLIC-CASES.md. No real patient-facing diagnosis,
 treatment or clinical recommendation uses it.
 
 There are two independent additive drives: primary fluid deficit and

@@ -57,6 +57,7 @@ function Sidebar({ state, section, navigate, select, start }: {
       <button disabled={!enabled} onClick={() => start("new-clinical")}>Generate new clinical case</button>
       <button disabled={!enabled} onClick={() => start("new-anaemia")}>Generate anaemia assessment</button>
       <button disabled={!enabled} onClick={() => start("new-anaemia-varied")}>Generate varied anaemia assessment</button>
+      <button disabled={!enabled} onClick={() => start("new-metabolic")}>Generate metabolic assessment</button>
       {state.catalog.map(id => {
         const clinical = state.clinicalCases?.find(item => item.id === id);
         return <button key={id} disabled={!enabled} onClick={() => start(id)}>
