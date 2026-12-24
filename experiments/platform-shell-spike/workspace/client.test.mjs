@@ -289,6 +289,13 @@ test("renal assessment has an explicit recoverable start route", async () => {
   assert.equal(server.requests[0].body.case_id,"new-renal");
 });
 
+test("cardiac assessment has an explicit recoverable start route", async () => {
+  const server=fixture(), client=make(server,storage());
+  await client.initialize();
+  assert.equal(await client.start("new-cardiac"),true);
+  assert.equal(server.requests[0].body.case_id,"new-cardiac");
+});
+
 test("expanded practice has a distinct recoverable launch route", async () => {
   const server=fixture(), client=make(server,storage());
   await client.initialize();

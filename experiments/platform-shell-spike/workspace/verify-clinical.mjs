@@ -371,8 +371,32 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),renalUrl);
-  await page.getByRole("button",{name:"Start expanded mixed-case practice",exact:true}).click();
+  await page.getByRole("button",{name:"Generate cardiac assessment",exact:true}).click();
   await page.waitForURL(url=>url.href!==renalUrl);
+  const cardiacUrl=page.url();
+  await page.getByText("Exertional breathlessness and fatigue",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  const cardiacCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
+  assert.equal(await cardiacCard.getByRole("listitem").filter({hasText:"Chemistry panel"}).count(),0);
+  for (const label of ["BNP","Written echocardiography measurements","Chest radiograph report"]) {
+    await cardiacCard.getByRole("listitem").filter({hasText:label}).getByRole("button",{name:"Order"}).click();
+  }
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader",{name:"LV ejection fraction",exact:true}).waitFor();
+  await page.getByText(/not an actual ultrasound or catheterization/).waitFor();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("heart_failure");
+  await page.getByRole("checkbox",{name:/Cite BNP/}).check();
+  await page.getByRole("checkbox",{name:/Cite Written echocardiography measurements/}).check();
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),cardiacUrl);
+  await page.getByRole("button",{name:"Start expanded mixed-case practice",exact:true}).click();
+  await page.waitForURL(url=>url.href!==cardiacUrl);
   const expandedUrl=page.url();
   await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
   await page.getByRole("button",{name:/^Play .*Expanded mixed clinical practice/}).waitFor();

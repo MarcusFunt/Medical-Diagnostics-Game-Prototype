@@ -148,6 +148,26 @@ class ClinicalBackendTest(unittest.TestCase):
         e=restored["projection"]["data"]["clinical"]["evidence"][0]
         self.assertEqual(e["body"]["collection_context"]["kind"],"historical_chart")
 
+    def test_cardiac_start_and_written_echo_restore(self):
+        request={"op":"start","case_id":"new-cardiac","command_id":str(uuid.uuid4()),"database_id":self.db_id}
+        first,replay=backend.handle(request),backend.handle(request)
+        self.assertEqual(first["status"],"committed")
+        self.assertEqual(first["playthrough_id"],replay["playthrough_id"])
+        clinical=first["projection"]["data"]["clinical"]
+        self.assertEqual(clinical["presentation"]["model_version"],patient_state.CARDIAC_MODEL)
+        self.assertEqual([x["id"] for x in clinical["investigations"]],
+                         ["bnp","echo_measurements","chest_xray"])
+        play=first["playthrough_id"]
+        def command(kind,payload,revision):
+            return backend.handle({"op":"command","kind":kind,"payload":payload,"playthrough_id":play,
+                "database_id":self.db_id,"expected_revision":revision,"command_id":str(uuid.uuid4())})
+        self.assertEqual(command("order_clinical_investigation",{"test_id":"echo_measurements"},0)["receipt"]["status"],"committed")
+        self.assertEqual(command("wait",{"duration_ms":3600000},1)["receipt"]["status"],"committed")
+        restored=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":play})
+        e=restored["projection"]["data"]["clinical"]["evidence"][0]
+        self.assertIn("fictional", " ".join(e["body"]["notes"]).lower())
+        self.assertIn("LV ejection fraction",{m["name"] for m in e["body"]["measurements"]})
+
     def test_expanded_practice_start_has_new_union_and_stable_request(self):
         request={"op":"start","case_id":"new-practice-expanded","command_id":str(uuid.uuid4()),"database_id":self.db_id}
         first,replay=backend.handle(request),backend.handle(request)

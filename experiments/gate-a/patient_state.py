@@ -21,6 +21,8 @@ import acid_base_population
 import acid_base_pathology
 import renal_population
 import renal_pathology
+import cardiac_population
+import cardiac_pathology
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
@@ -33,6 +35,7 @@ MULTISYSTEM_MODEL = "adult-multisystem-v7"
 RESPIRATORY_MODEL = "adult-respiratory-v8"
 ACID_BASE_MODEL = "adult-acid-base-v9"
 RENAL_MODEL = "adult-renal-v10"
+CARDIAC_MODEL = "adult-cardiac-v11"
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -46,11 +49,14 @@ class CaseCapabilities:
     requires_shared_patient: bool
     waveform_ecg: bool
     modality_gaps: bool
+    written_reports: frozenset[str] = frozenset()
 
     def __post_init__(self):
         if (len(set(self.investigations)) != len(self.investigations)
                 or len(set(self.examinations)) != len(self.examinations)
                 or not self.managed_panels.issubset(self.investigations)
+                or not self.written_reports.issubset(self.investigations)
+                or self.written_reports & self.managed_panels
                 or self.waveform_ecg and ("ecg" not in self.investigations or not self.requires_shared_patient)):
             raise ValueError("invalid case capability contract")
 
@@ -85,7 +91,10 @@ CASE_CAPABILITIES = MappingProxyType({
                                         _CHEM_PANELS | {"beta_hydroxybutyrate", "lactate"}),
     RENAL_MODEL: CaseCapabilities(("cbc","chemistry","prior_creatinine","urine_sediment"),
                                   frozenset(("cbc","chemistry")),("general","cardiovascular"),
-                                  True,False,True),
+                                  True,False,True,frozenset(("prior_creatinine","urine_sediment"))),
+    CARDIAC_MODEL: CaseCapabilities(("bnp","echo_measurements","chest_xray"),
+                                    frozenset(("bnp",)),("general","respiratory","cardiovascular"),
+                                    True,False,True,frozenset(("echo_measurements","chest_xray"))),
 })
 SIGNAL_MODELS = frozenset(version for version, capability in CASE_CAPABILITIES.items() if capability.waveform_ecg)
 SUPPORTED_MODELS = frozenset(CASE_CAPABILITIES)
@@ -125,9 +134,15 @@ UNITS = {
     "state.transferrin_saturation": "%", "state.soluble_transferrin_receptor": "mg/L",
     "state.urine_flow_proxy": "mL/kg/h", "state.dry_mucosa": None, "state.granular_casts": None,
     "state.tubular_cells": None, "state.prior_creatinine": "umol/L", "state.prior_creatinine_age_days": "d",
+    "state.ventricular_edv":"mL", "state.ventricular_esv":"mL", "state.stroke_volume":"mL",
+    "state.ejection_fraction":"%", "state.cardiac_output":"L/min", "state.bnp":"pg/mL",
+    "state.basal_crackles":None, "state.peripheral_oedema":None, "state.radiographic_congestion":None,
+    "state.filling_clue":None,
 }
 CATEGORIES = {
     "state.dry_mucosa": {"present","absent"},
+    "state.basal_crackles":{"present","absent"}, "state.peripheral_oedema":{"present","absent"},
+    "state.radiographic_congestion":{"present","absent"}, "state.filling_clue":{"present","absent"},
     "state.granular_casts": {"not_seen","few","several"},
     "state.tubular_cells": {"not_seen","few","several"},
     "state.iron_stores": {"reduced", "adequate"},
@@ -159,6 +174,15 @@ def _check_model(model, time_ms):
     if model["version"] in ACUTE_MODELS and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
+    if model["version"] == CARDIAC_MODEL:
+        expected=cardiac_population.profile(model["seed"])
+        selection=expected["pathologies"]
+        if (model["infection"] or model["iron_deficiency"]
+                or any(not multisystem_population.pinned_equal(model.get(k),expected[k])
+                       for k in ("phenotype","pathologies","age","sex","variation"))
+                or any(type(model.get(k)) is not bool or model[k]!=(k in selection)
+                       for k in (cardiac_pathology.SYSTOLIC,cardiac_pathology.FILLING))):
+            raise ValueError("invalid pinned cardiac phenotype")
     if model["version"] == RENAL_MODEL:
         expected = renal_population.profile(model["seed"])
         selection = expected["pathologies"]
@@ -326,9 +350,21 @@ def _renal_values(model,time_ms):
             for k,v in observed.items()}
 
 
+def _cardiac_values(model,time_ms):
+    observed=cardiac_population.trajectory(model,time_ms)
+    q=model["phenotype"]
+    observed.update({k:"present" if q[source] else "absent" for k,source in (
+        ("basal_crackles","crackles"),("peripheral_oedema","oedema_exam"),
+        ("radiographic_congestion","radiographic_congestion"),("filling_clue","filling_clue"))})
+    return {"state."+k:{"value":v,"unit":UNITS["state."+k],"owner":OWNER,"status":"known"}
+            for k,v in observed.items()}
+
+
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    if model["version"] == CARDIAC_MODEL:
+        return _cardiac_values(model,time_ms)
     if model["version"] == RENAL_MODEL:
         return _renal_values(model,time_ms)
     if model["version"] == ACID_BASE_MODEL:
@@ -431,6 +467,15 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
+    if model["version"] == CARDIAC_MODEL:
+        baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,
+                  "volume_depletion":False,"hyperglycemia":False}
+        reports=knowledge_for(baseline)
+        unknown=reports["unknown"]["text"]
+        authored=cardiac_population.symptom_report(model)
+        return {topic:{**fact,"text":authored.get(topic,unknown),
+                       "certainty":"approximate" if topic in authored else "unknown"}
+                for topic,fact in reports.items()}
     if model["version"] == RENAL_MODEL:
         baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,
                   "volume_depletion":False,"hyperglycemia":False}
@@ -578,6 +623,8 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         body["conditions"]["anemia_of_inflammation"] = model["anemia_of_inflammation"]
     if model["version"] == RESPIRATORY_MODEL:
         body["conditions"]["asthma"] = model["asthma"]
+    if model["version"] == CARDIAC_MODEL:
+        body["conditions"].update({k:model[k] for k in (cardiac_pathology.SYSTOLIC,cardiac_pathology.FILLING)})
     if model["version"] == RENAL_MODEL:
         body["conditions"].update({"volume_depletion":model["volume_depletion"],
                                    "acute_tubular_injury":model["acute_tubular_injury"]})

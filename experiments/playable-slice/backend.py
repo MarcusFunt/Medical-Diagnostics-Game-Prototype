@@ -210,7 +210,7 @@ def handle(request):
             request_id = uuid.UUID(request_id)
         except (ValueError, TypeError, AttributeError):
             return {"status": "invalid_command"}
-        if case_id in ("new-clinical", "new-anaemia", "new-anaemia-varied", "new-metabolic", "new-multisystem", "new-respiratory", "new-acid-base", "new-practice", "new-practice-measured", "new-renal", "new-practice-expanded"):
+        if case_id in ("new-clinical", "new-anaemia", "new-anaemia-varied", "new-metabolic", "new-multisystem", "new-respiratory", "new-acid-base", "new-practice", "new-practice-measured", "new-renal", "new-cardiac", "new-practice-expanded"):
             if configuration is not None or condition is not None:
                 return {"status": "invalid_command"}
             seed = request_id.int & 0x7fffffff
@@ -220,7 +220,8 @@ def handle(request):
                        "new-multisystem": patient_state.MULTISYSTEM_MODEL,
                        "new-respiratory": patient_state.RESPIRATORY_MODEL,
                        "new-acid-base": patient_state.ACID_BASE_MODEL,
-                       "new-renal": patient_state.RENAL_MODEL}.get(case_id)
+                       "new-renal": patient_state.RENAL_MODEL,
+                       "new-cardiac": patient_state.CARDIAC_MODEL}.get(case_id)
             practice_version = {"new-practice": clinical.PRACTICE_VERSION,
                 "new-practice-measured": clinical.MEASURED_PRACTICE_VERSION,
                 "new-practice-expanded": clinical.EXPANDED_PRACTICE_VERSION}.get(case_id)

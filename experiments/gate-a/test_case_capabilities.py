@@ -41,6 +41,7 @@ GOLDEN = {
     "adult-pathology-v5":"1823b90725277268883de585e8145f679ef983b0811402c004744a5850a0a01f",
     "adult-respiratory-v8":"b4dc1476302a8cde2f658cf42072df7a5625ba8eb8e2d486370da5ed4ea198c0",
     "adult-renal-v10":"3187a3cc6e55785fefda7918579bc3ede8db60b4b6c43263ff7fabfda9a3689a",
+    "adult-cardiac-v11":"ac2fb02c57e113f7e3abc4827fe7472e60811426092f5c1c203594573e6b8b79",
     "mixed-practice/1":"89e98ff18764295429d18baae61ec7f468180a2604e5edf1c2e78850236ac30f",
     "mixed-practice/2":"06cc009e06c39078b3aff07ab9dc922252bc2783a3b4b94df72ceb9601eed16a",
     "mixed-practice/3":"c290accf3e079c6fbdecaf353aad3d31bac14ef4afa5d4a416c0b2c69ab8a8aa",
@@ -101,6 +102,23 @@ class CaseCapabilitiesTest(unittest.TestCase):
                     body,supports=clinical.report(model,time,panel,snap)
                     rows.append({"seed":seed,"time":time,"panel":panel,"body":body,"supports":supports})
         self.assertEqual(canonical_sha256(rows),"1f70068370cd8ff89da9c5b941e3b654eab7a4c0fbd09119ff1adb48a9ccc869")
+
+    def test_focused_cardiac_metadata_and_written_reports_are_pinned(self):
+        v=patient.CARDIAC_MODEL
+        model=clinical.make_case(0,v)["clinical_model"]
+        metadata={"v":v,"investigations":[[k,val] for k,val in clinical.investigations_for(model).items()],
+              "examinations":[[k,val] for k,val in clinical.examinations_for(model).items()],
+              "diagnoses":[[k,val] for k,val in clinical.diagnosis_catalog_for(model).items()]}
+        self.assertEqual(canonical_sha256(metadata),"2abf8df21b2f7ed51c5b7d2efcb988a6725c7d1dda6ff903a4135fda927c29cc")
+        rows=[]
+        for seed in range(3):
+            case=clinical.make_case(seed,v); model=case["clinical_model"]
+            for time in (300000,7200000,21600000):
+                snap=patient.snapshot(model,"golden-play",case["case_version_id"],time,42)
+                for panel in ("echo_measurements","chest_xray"):
+                    body,supports=clinical.report(model,time,panel,snap)
+                    rows.append({"seed":seed,"time":time,"panel":panel,"body":body,"supports":supports})
+        self.assertEqual(canonical_sha256(rows),"2ef6dd4d41223fa55f80a25ed1b78c5fe09e7e0beea7b04fb45fd77a212f1284")
 
     def test_new_global_investigation_cannot_leak_into_old_saved_cases(self):
         with patch.dict(clinical.INVESTIGATIONS,{"future-unmodeled-test":{"label":"Future laboratory","delay_ms":900000}}):

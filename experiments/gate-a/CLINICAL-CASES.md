@@ -83,3 +83,32 @@ The browser test uses an isolated database and an installed Chromium browser.
 Set `CHROME_PATH` and `GAME_TEST_PYTHON` if needed. The test exercises a
 combined case through interview, examination, timed reports, evidence
 selection, submission, reload and generation.
+
+## Extended fictional assessment families
+
+The overnight development branch retains earlier case versions and their
+immutable acquisition methods. New routes are opt-in:
+
+| Model | Focus | Main represented observations |
+| --- | --- | --- |
+| adult-pathology-v5 | Varied iron deficiency / inflammatory anaemia | CBC, iron studies, inflammatory markers, overlapping histories |
+| adult-metabolic-v6 | Volume depletion / hyperglycaemia | Shared circulation, chemistry, CBC and modeled urine glucose |
+| adult-multisystem-v7 | Chronic anaemia plus acute metabolic changes | Combined blood concentration, circulation and chemistry |
+| adult-respiratory-v8 | Pneumonia / asthma contributors | Shared vitals, gas exchange, ABG, written radiograph and examination |
+| adult-acid-base-v9 | Ketotic / lactate-associated acidosis | Blood gas, chemistry, anion gap, BHB and lactate |
+| adult-renal-v10 | Hypoperfusion / tubular injury | Serial creatinine, chemistry, optional prior creatinine, written sediment |
+| adult-cardiac-v11 | Systolic pump / filling impairment | BNP, written echo measurements, written chest radiograph |
+
+Each family has explicit investigation and examination capabilities;
+unmodeled tests are not silently returned as normal. Model parameters,
+observations, delays, and grading evidence pathways are authored rather
+than clinically validated. The learner can cite released findings,
+distinguish concurrent contributors, and receive feedback that separates
+reference correctness from evidence sufficiency and workup coverage.
+
+Mixed practice versions /1 and /2 select among five case families; /3
+adds renal assessment. /2 and /3 include bounded fictional measurement
+variation with preserved acquisition provenance; the case family is not
+announced by name until feedback. A new protocol version is required to
+add more families without reinterpreting earlier saved encounters.
+See [overnight verification log](../../docs/platform/OVERNIGHT-DEVELOPMENT.md).

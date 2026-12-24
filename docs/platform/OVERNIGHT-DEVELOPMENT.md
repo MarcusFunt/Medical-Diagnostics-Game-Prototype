@@ -1000,3 +1000,27 @@ perfect underlying contributor label. These are authored probabilities,
 not measured clinical characteristics. Full nonnative Gate A 352 tests,
 26 optional skips, PASS. Next: authority, released written reports and
 player UI integration; older game versions remain pinned.
+
+### Playable cardiac assessment v11 verified (04:25 CET)
+
+The independent pump and filling components are available through a new,
+replay-stable focused generation route. Only BNP, written echocardiography
+measurements and written chest radiograph are offered; unsupported CBC,
+chemistry, gas exchange, ECG, real ultrasound and catheterization are
+explicitly unavailable. BNP capture is bound to the exact shared patient
+snapshot; written echo volumes, stroke volume, EF and output are recomputed
+from the same displayed primitives and immutable capture. Preserved EF does
+not mean normal filling; BNP alone cannot establish cause. Data binding,
+scoped diagnosis labels, concurrent contributors, uncertainty and restore
+are tested; no clinical calibration or real imaging claimed.
+
+Four authority-level tests, golden snapshot/report/metadata fingerprints,
+replayable player start, workspace tests and full native/browser verifier 014
+passed: native Gate A 357 (2 optional skips), Python platform 34, JS contract
+58, Python player 28, JS player 42, workspace 87, production build and 294
+actual public projections from 49 fictional encounters; Chromium passed
+04:25:24 CET, including cardiac generation, timed orders, written echo
+values, evidence selection, submission and reload. Older pinned fingerprints
+are unchanged. Original main dirty file hashes reconfirmed at 04:18 CET.
+Next: one coherent, batched authority read for the growing encounter library;
+centralize generation route metadata and payloads; then hepatobiliary family.
