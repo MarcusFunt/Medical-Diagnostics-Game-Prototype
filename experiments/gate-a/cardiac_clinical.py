@@ -52,9 +52,10 @@ def examine(values,exam_id):
     raise ValueError("unavailable cardiac examination")
 
 
-def report(model,values,panel,annotate):
+def report(model,values,panel,annotate,*,measured_body=None):
     if panel=="bnp":
-        body=lab.measure(values,model["sex"],annotate=annotate,panel=panel,model_version=model["version"])
+        body=(lab.measure(values,model["sex"],annotate=annotate,panel=panel,model_version=model["version"])
+              if measured_body is None else measured_body)
         roles=lab.evidence_roles(body,model["sex"],panel)
         return body,["heart_failure"] if "raised_bnp" in roles else []
     if panel=="echo_measurements":

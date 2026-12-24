@@ -25,6 +25,7 @@ import cardiac_population
 import cardiac_pathology
 import hepatic_population
 import hepatic_pathology
+import cardiorenal_population
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
@@ -39,6 +40,7 @@ ACID_BASE_MODEL = "adult-acid-base-v9"
 RENAL_MODEL = "adult-renal-v10"
 CARDIAC_MODEL = "adult-cardiac-v11"
 HEPATIC_MODEL = "adult-hepatic-v12"
+CARDIORENAL_MODEL = "adult-cardiorenal-v13"
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -101,6 +103,9 @@ CASE_CAPABILITIES = MappingProxyType({
     HEPATIC_MODEL: CaseCapabilities(("liver_enzymes","bilirubin_fractionation"),
                                     frozenset(("liver_enzymes","bilirubin_fractionation")),("general","abdomen"),
                                     True,False,True),
+    CARDIORENAL_MODEL: CaseCapabilities(("bnp","echo_measurements","chest_xray","renal_function","prior_creatinine","urine_sediment"),
+                                    frozenset(("bnp","renal_function")),("general","respiratory","cardiovascular"),
+                                    True,False,True,frozenset(("echo_measurements","chest_xray","prior_creatinine","urine_sediment"))),
 })
 SIGNAL_MODELS = frozenset(version for version, capability in CASE_CAPABILITIES.items() if capability.waveform_ecg)
 SUPPORTED_MODELS = frozenset(CASE_CAPABILITIES)
@@ -184,6 +189,17 @@ def _check_model(model, time_ms):
     if model["version"] in ACUTE_MODELS and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
+    if model["version"] == CARDIORENAL_MODEL:
+        expected=cardiorenal_population.profile(model["seed"])
+        selection=expected["pathologies"]
+        flags={"heart_failure":True,"cardiac_associated_renal_impairment":True,
+               "acute_tubular_injury":renal_pathology.TUBULAR_INJURY in selection,
+               **{k:k in selection for k in (cardiac_pathology.SYSTOLIC,cardiac_pathology.FILLING)}}
+        if (model["infection"] or model["iron_deficiency"]
+                or any(not multisystem_population.pinned_equal(model.get(k),expected[k])
+                       for k in ("phenotype","pathologies","age","sex","variation"))
+                or any(type(model.get(k)) is not bool or model[k]!=v for k,v in flags.items())):
+            raise ValueError("invalid pinned cardiorenal phenotype")
     if model["version"] == HEPATIC_MODEL:
         expected=hepatic_population.profile(model["seed"])
         selection=expected["pathologies"]
@@ -388,9 +404,26 @@ def _hepatic_values(model,time_ms):
             for k,v in observed.items()}
 
 
+def _cardiorenal_values(model,time_ms):
+    observed=cardiorenal_population.trajectory(model,time_ms)
+    observed["urine_flow_proxy"]=observed.pop("urine_output")
+    q=model["phenotype"]
+    observed.update({k:"present" if q[source] else "absent" for k,source in (
+        ("basal_crackles","crackles"),("peripheral_oedema","oedema_exam"),
+        ("radiographic_congestion","radiographic_congestion"),("filling_clue","filling_clue"))})
+    observed.update(granular_casts=q["granular_casts"],tubular_cells=q["tubular_cells"])
+    previous=cardiorenal_population.prior_creatinine(model)
+    if previous is not None:
+        observed.update(prior_creatinine=previous["value"],prior_creatinine_age_days=previous["days_before"])
+    return {"state."+k:{"value":v,"unit":UNITS["state."+k],"owner":OWNER,"status":"known"}
+            for k,v in observed.items()}
+
+
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    if model["version"] == CARDIORENAL_MODEL:
+        return _cardiorenal_values(model,time_ms)
     if model["version"] == HEPATIC_MODEL:
         return _hepatic_values(model,time_ms)
     if model["version"] == CARDIAC_MODEL:
@@ -497,6 +530,15 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
+    if model["version"] == CARDIORENAL_MODEL:
+        baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,
+                  "volume_depletion":False,"hyperglycemia":False}
+        reports=knowledge_for(baseline)
+        unknown=reports["unknown"]["text"]
+        authored=cardiorenal_population.symptom_report(model)
+        return {topic:{**fact,"text":authored.get(topic,unknown),
+                       "certainty":"approximate" if topic in authored else "unknown"}
+                for topic,fact in reports.items()}
     if model["version"] == HEPATIC_MODEL:
         baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,
                   "volume_depletion":False,"hyperglycemia":False}
@@ -666,6 +708,9 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         body["conditions"]["anemia_of_inflammation"] = model["anemia_of_inflammation"]
     if model["version"] == RESPIRATORY_MODEL:
         body["conditions"]["asthma"] = model["asthma"]
+    if model["version"] == CARDIORENAL_MODEL:
+        body["conditions"].update({k:model[k] for k in ("heart_failure","cardiac_associated_renal_impairment",
+                    "acute_tubular_injury",cardiac_pathology.SYSTOLIC,cardiac_pathology.FILLING)})
     if model["version"] == HEPATIC_MODEL:
         body["conditions"].update({k:model[k] for k in (hepatic_pathology.CELLULAR,hepatic_pathology.EXCRETION)})
     if model["version"] == CARDIAC_MODEL:

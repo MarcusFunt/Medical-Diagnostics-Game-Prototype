@@ -19,6 +19,7 @@ URINE_METHOD = "authored-urinalysis/1"
 ACID_BASE_METHODS = {"chemistry": "authored-acid-base-chemistry/1",
                      "beta_hydroxybutyrate": "authored-blood-bhb/1", "lactate": "authored-blood-lactate/1"}
 CARDIAC_METHODS = {"bnp":"authored-bnp/1"}
+CARDIORENAL_METHODS={**CARDIAC_METHODS,"renal_function":"authored-renal-function/1"}
 HEPATIC_METHODS = {"liver_enzymes":"authored-liver-enzymes/1",
                    "bilirubin_fractionation":"authored-bilirubin-fractionation/1"}
 COMPOSED_METHODS = {"iron_studies": "authored-iron-studies/1", "ferritin": "authored-ferritin/1",
@@ -56,6 +57,8 @@ ABG = (
 )
 PANELS = {"cbc": CBC, "chemistry": CHEMISTRY, "abg": ABG}
 CARDIAC_PANELS = {"bnp":(("bnp","BNP","pg/mL","Illustrative; context dependent"),)}
+CARDIORENAL_RENAL=tuple(spec for spec in CHEMISTRY if spec[0] in {"potassium","serum_total_co2","creatinine","urea_nitrogen"})
+CARDIORENAL_PANELS={**CARDIAC_PANELS,"renal_function":CARDIORENAL_RENAL}
 HEPATIC_PANELS={
     "liver_enzymes":(("alt","ALT","U/L","ULN 40 (illustrative)"),("ast","AST","U/L","ULN 40 (illustrative)"),
                      ("alp","Alkaline phosphatase","U/L","ULN 120 (illustrative)"),("ggt","GGT","U/L","ULN 48 (illustrative)"),
@@ -102,6 +105,8 @@ def managed(panel, model_version):
 
 
 def specifications(panel, model_version):
+    if model_version == patient_state.CARDIORENAL_MODEL:
+        return CARDIORENAL_PANELS[panel]
     if model_version == patient_state.HEPATIC_MODEL:
         return HEPATIC_PANELS[panel]
     if model_version == patient_state.CARDIAC_MODEL:
@@ -150,6 +155,8 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
             result["notes"] = ["This fictional teaching panel includes haemoglobin, MCV and white cell count only."]
         else:
             result["notes"] = ["Fictional simulated measurements and illustrative adult reference intervals."]
+            if panel == "renal_function":
+                result["notes"].append("Scoped fictional renal function panel; no calibrated eGFR, full chemistry or measured timed urine output.")
             if panel == "liver_enzymes":
                 result["notes"].append("R ratio uses the displayed ALT and ALP and fixed illustrative upper reference limits of 40 and 120 U/L. It describes a biochemical pattern, not a cause.")
             if panel == "bilirubin_fractionation":
@@ -165,6 +172,16 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
 
 def evidence_roles(body, sex, panel="cbc"):
     """Derive evidence roles from released values without asserting a diagnosis."""
+    if panel == "renal_function":
+        entries=body["measurements"]
+        expected={name:unit for _,name,unit,_ in CARDIORENAL_RENAL}
+        if (len(entries)!=len(expected) or {e["name"]:e["unit"] for e in entries}!=expected
+                or any(type(e["value"]) not in (int,float) or not 0<=e["value"]<=1e6
+                       or not math.isfinite(e["value"]) for e in entries)):
+            raise ValueError("invalid scoped renal function measurement")
+        results={e["name"]:e["value"] for e in entries}
+        return (["raised_creatinine"] if results["Creatinine"]>(90 if sex=="female" else 110) else [])+(
+                ["raised_urea_nitrogen"] if results["Blood urea nitrogen"]>20 else [])
     if panel in HEPATIC_PANELS:
         return sorted(hepatic_evidence.evidence_roles([{"kind":"investigation",
                      "label":hepatic_evidence.PANELS[panel]["label"],"body":body}]))
@@ -243,6 +260,7 @@ def capture(patient, order_id, panel="cbc", *, protocol=None):
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
         "method": (CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
                    else ACID_BASE_METHODS[panel] if version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_METHODS
+                   else CARDIORENAL_METHODS[panel] if version == patient_state.CARDIORENAL_MODEL and panel in CARDIORENAL_METHODS
                    else HEPATIC_METHODS[panel] if version == patient_state.HEPATIC_MODEL and panel in HEPATIC_METHODS
                    else CARDIAC_METHODS[panel] if version == patient_state.CARDIAC_MODEL and panel in CARDIAC_METHODS
                    else COMPOSED_METHODS[panel] if panel in COMPOSED_METHODS else METHODS[panel]),

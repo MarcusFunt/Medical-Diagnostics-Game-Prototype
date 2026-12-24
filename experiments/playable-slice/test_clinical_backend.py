@@ -272,6 +272,28 @@ class ClinicalBackendTest(unittest.TestCase):
         e=state["projection"]["data"]["clinical"]["evidence"][0]
         self.assertEqual(e["acquisition"]["method"],"authored-liver-enzymes/1")
 
+    def test_cardiorenal_route_and_scoped_panel_recover(self):
+        manifest=self.boot["clinical_generation_routes"]
+        self.assertIn("new-cardiorenal",{x["id"] for x in manifest})
+        request={"op":"start","case_id":"new-cardiorenal","command_id":str(uuid.uuid4()),"database_id":self.db_id}
+        first,replay=backend.handle(request),backend.handle(request)
+        self.assertEqual(first["status"],"committed")
+        self.assertEqual(first["playthrough_id"],replay["playthrough_id"])
+        clinical=first["projection"]["data"]["clinical"]
+        self.assertEqual(clinical["presentation"]["model_version"],patient_state.CARDIORENAL_MODEL)
+        self.assertEqual([x["id"] for x in clinical["investigations"]],
+                         ["bnp","echo_measurements","chest_xray","renal_function","prior_creatinine","urine_sediment"])
+        play=first["playthrough_id"]
+        def command(kind,payload,revision):
+            return backend.handle({"op":"command","kind":kind,"payload":payload,"playthrough_id":play,
+                "database_id":self.db_id,"expected_revision":revision,"command_id":str(uuid.uuid4())})
+        self.assertEqual(command("order_clinical_investigation",{"test_id":"renal_function"},0)["receipt"]["status"],"committed")
+        self.assertEqual(command("wait",{"duration_ms":3600000},1)["receipt"]["status"],"committed")
+        state=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":play})
+        e=state["projection"]["data"]["clinical"]["evidence"][0]
+        self.assertEqual(e["acquisition"]["method"],"authored-renal-function/1")
+        self.assertEqual(len(e["body"]["measurements"]),4)
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

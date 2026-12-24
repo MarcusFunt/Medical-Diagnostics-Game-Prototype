@@ -33,6 +33,8 @@ import cardiac_clinical
 import hepatic_population
 import hepatic_pathology
 import hepatic_clinical
+import cardiorenal_clinical
+import cardiorenal_population
 from contracts.clinical_dialogue_topics import topic_vocabulary
 
 MODEL_VERSION = patient_state.MULTIMODAL_MODEL
@@ -46,6 +48,7 @@ ACID_BASE_RUBRIC = "adult-acid-base-rubric/1"
 RENAL_RUBRIC = renal_clinical.RUBRIC
 CARDIAC_RUBRIC = cardiac_clinical.RUBRIC
 HEPATIC_RUBRIC = hepatic_clinical.RUBRIC
+CARDIORENAL_RUBRIC = cardiorenal_clinical.RUBRIC
 PRACTICE_VERSION = "mixed-practice/1"
 MEASURED_PRACTICE_VERSION = laboratory.MEASURED_PRACTICE_VERSION
 EXPANDED_PRACTICE_VERSION = laboratory.EXPANDED_PRACTICE_VERSION
@@ -86,6 +89,8 @@ ACID_BASE_DIAGNOSES = {
 def diagnosis_catalog_for(model, practice=False):
     if practice == EXPANDED_PRACTICE_VERSION:
         return {**DIAGNOSES, **ACID_BASE_DIAGNOSES, **renal_clinical.DIAGNOSES}
+    if model["version"] == patient_state.CARDIORENAL_MODEL:
+        return {**DIAGNOSES, **cardiorenal_clinical.DIAGNOSES}
     if model["version"] == patient_state.HEPATIC_MODEL:
         return {**DIAGNOSES, **hepatic_clinical.DIAGNOSES}
     if model["version"] == patient_state.CARDIAC_MODEL:
@@ -104,7 +109,9 @@ def diagnosis_label(diagnosis):
         return renal_clinical.DIAGNOSES[diagnosis]
     if diagnosis in cardiac_clinical.DIAGNOSES:
         return cardiac_clinical.DIAGNOSES[diagnosis]
-    return hepatic_clinical.DIAGNOSES[diagnosis]
+    if diagnosis in hepatic_clinical.DIAGNOSES:
+        return hepatic_clinical.DIAGNOSES[diagnosis]
+    return cardiorenal_clinical.DIAGNOSES[diagnosis]
 
 
 EXAMS = {
@@ -132,6 +139,7 @@ INVESTIGATIONS = {
     "bnp":{"label":"BNP","delay_ms":900000},
     "echo_measurements":cardiac_clinical.WRITTEN["echo_measurements"],
     **hepatic_clinical.PANELS,
+    "renal_function":{"label":cardiorenal_clinical.RENAL_LABEL,"delay_ms":1800000},
 }
 MODALITY_GAPS = (
     {"label": "Ultrasound", "reason": "A case-linked anatomical and acoustic model is not available."},
@@ -289,6 +297,14 @@ def make_case(seed, version=MODEL_VERSION):
     if version == patient_state.MULTIMODAL_MODEL:
         model.update({"volume_depletion": seed % 6 in (3, 5),
                       "hyperglycemia": seed % 6 in (4, 5)})
+    if version == patient_state.CARDIORENAL_MODEL:
+        candidate=cardiorenal_population.profile(seed)
+        selection=candidate["pathologies"]
+        model.update(candidate)
+        model.update({"infection":False,"iron_deficiency":False,
+                      "heart_failure":True,"cardiac_associated_renal_impairment":True,
+                      "acute_tubular_injury":renal_pathology.TUBULAR_INJURY in selection,
+                      **{k:k in selection for k in (cardiac_pathology.SYSTOLIC,cardiac_pathology.FILLING)}})
     if version == patient_state.HEPATIC_MODEL:
         candidate=hepatic_population.profile(seed)
         selection=candidate["pathologies"]
@@ -369,6 +385,8 @@ def make_practice_case(seed, version=PRACTICE_VERSION):
 
 
 def diagnoses(model):
+    if model["version"] == patient_state.CARDIORENAL_MODEL:
+        return cardiorenal_clinical.diagnoses(model)
     if model["version"] == patient_state.HEPATIC_MODEL:
         return hepatic_clinical.diagnoses(model)
     if model["version"] == patient_state.CARDIAC_MODEL:
@@ -396,6 +414,8 @@ def diagnoses(model):
 def state_at(model, time_ms, patient=None):
     """Project the shared patient into the existing clinical field names."""
     values=patient_state.values_for(model,time_ms,patient)
+    if model["version"] == patient_state.CARDIORENAL_MODEL:
+        return cardiorenal_clinical.vitals(values)
     if model["version"] == patient_state.HEPATIC_MODEL:
         return hepatic_clinical.vitals(values)
     if model["version"] == patient_state.CARDIAC_MODEL:
@@ -414,7 +434,7 @@ def presentation(model):
         return {"age":model["age"],"sex":model["sex"],"chief_complaint":"Fatigue and feeling generally unwell",
                 "setting":"Adult assessment unit","initial_vitals":vitals(state_at(model,0)),
                 "model_version":model["version"]}
-    if model["version"] == patient_state.CARDIAC_MODEL:
+    if model["version"] in (patient_state.CARDIAC_MODEL,patient_state.CARDIORENAL_MODEL):
         return {"age":model["age"],"sex":model["sex"],"chief_complaint":"Exertional breathlessness and fatigue",
                 "setting":"Adult assessment unit","initial_vitals":vitals(state_at(model,0)),
                 "model_version":model["version"]}
@@ -458,7 +478,7 @@ def classify(question, model_version=None):
     # Pain on breathing or coughing is a chest-pain question.
     if re.search(dict(TOPICS)["chest_pain"], question.lower()):
         return "chest_pain"
-    if model_version == patient_state.CARDIAC_MODEL:
+    if model_version in (patient_state.CARDIAC_MODEL,patient_state.CARDIORENAL_MODEL):
         if re.search(r"lying flat|lie flat|pillows?|orthopn",question,re.I):
             return "breath"
         if re.search(r"swelling|oedema|edema|ankle",question,re.I):
@@ -493,7 +513,7 @@ _BROAD_HISTORY = re.compile(
 def history_report(model, question, answers):
     """Return only the history facts actually requested, with uncertainty for other parts."""
     parts = interview_parts(question)
-    if model["version"] in (patient_state.RENAL_MODEL,patient_state.CARDIAC_MODEL,patient_state.HEPATIC_MODEL):
+    if model["version"] in (patient_state.RENAL_MODEL,patient_state.CARDIAC_MODEL,patient_state.HEPATIC_MODEL,patient_state.CARDIORENAL_MODEL):
         return answers["unknown"],[]
     if model["version"] == patient_state.ACID_BASE_MODEL:
         known, unknown = False, False
@@ -564,6 +584,12 @@ def answer(model, question, topic=None, patient=None):
         text=answers.get(topic,answers["unknown"])
         roles=hepatic_clinical.evidence_roles([{"kind":"interview","body":{"answer":text}}])
         return topic,text,[hepatic_clinical.BROAD] if "compatible_subjective_clue" in roles else []
+    if model["version"] == patient_state.CARDIORENAL_MODEL:
+        text=answers.get(topic,answers["unknown"])
+        supports=["heart_failure"] if any(x in text for x in ("I get breathless when I walk","getting out of breath much more easily")) else []
+        if "passing less urine than usual" in text:
+            supports.append("renal_dysfunction_unspecified")
+        return topic,text,supports
     if model["version"] == patient_state.CARDIAC_MODEL:
         text=answers.get(topic,answers["unknown"])
         return topic,text,["heart_failure"] if any(x in text for x in ("I get breathless when I walk","getting out of breath much more easily")) else []
@@ -634,6 +660,8 @@ def exam(model, time_ms, exam_id, patient=None):
     if exam_id not in examinations_for(model):
         raise ValueError("unknown examination")
     values = patient_state.values_for(model, time_ms, patient)
+    if model["version"] == patient_state.CARDIORENAL_MODEL:
+        return cardiorenal_clinical.examine(values,exam_id)
     if model["version"] == patient_state.HEPATIC_MODEL:
         return hepatic_clinical.examine(values,exam_id)
     if model["version"] == patient_state.CARDIAC_MODEL:
@@ -715,10 +743,12 @@ def report(model, time_ms, test_id, patient=None, *, measured_body=None):
             or test_id not in measurement_noise.PANELS or model["version"] not in measurement_noise.MODELS):
         raise ValueError("unsupported measured report")
     values = patient_state.values_for(model, time_ms, patient)
+    if model["version"] == patient_state.CARDIORENAL_MODEL:
+        return cardiorenal_clinical.report(model,values,test_id,patient is not None,measured_body=measured_body)
     if model["version"] == patient_state.HEPATIC_MODEL:
         return hepatic_clinical.report(model,values,test_id,patient is not None,measured_body=measured_body)
     if model["version"] == patient_state.CARDIAC_MODEL:
-        return cardiac_clinical.report(model,values,test_id,patient is not None)
+        return cardiac_clinical.report(model,values,test_id,patient is not None,measured_body=measured_body)
     if model["version"] == patient_state.RENAL_MODEL:
         return renal_clinical.report(model,values,test_id,patient is not None,measured_body=measured_body)
     s = patient_state.legacy_values(values)
@@ -841,6 +871,10 @@ def projection(play):
     }
     if patient_state.case_capabilities(model["version"]).modality_gaps:
         result["unavailable_modalities"] = list(MODALITY_GAPS)
+    if model["version"] == patient_state.CARDIORENAL_MODEL:
+        result["unavailable_modalities"].extend([
+            {"label":"Full chemistry / CBC / arterial blood gas / ECG","reason":"Only a scoped renal function panel and BNP are modeled alongside written cardiovascular findings."},
+            {"label":"Timed urine output / eGFR / measured filling pressures / echo imaging","reason":"Renal and cardiac hemodynamic values are fictional proxies; no validated flow, GFR, invasive pressure or ultrasound image is available."}])
     if model["version"] == patient_state.HEPATIC_MODEL:
         result["unavailable_modalities"].extend([
             {"label":"INR / albumin / hepatic synthetic function","reason":"Synthetic liver function and acute liver failure are not modeled."},
@@ -872,6 +906,8 @@ def public_case(case):
         label = "Adult assessment · fatigue"
     if case["clinical_model"]["version"] == patient_state.VARIED_MODEL:
         label += " (varied)"
+    if case["clinical_model"]["version"] == patient_state.CARDIORENAL_MODEL:
+        label = "Adult cardiorenal assessment"
     if case["clinical_model"]["version"] == patient_state.HEPATIC_MODEL:
         label = "Adult hepatobiliary assessment"
     if case["clinical_model"]["version"] == patient_state.CARDIAC_MODEL:
@@ -917,7 +953,9 @@ def validate_submission(play, payload):
         "cited_evidence_ids": list(cited),
         "evidence_snapshot": [public_evidence(e) for e in play["clinical"]["evidence"]],
         "submitted_at_ms": play["elapsed_ms"], "evidence_cutoff_ms": play["elapsed_ms"],
-        **({"rubric_version": HEPATIC_RUBRIC}
+        **({"rubric_version": CARDIORENAL_RUBRIC}
+           if play["_private_case"]["clinical_model"]["version"] == patient_state.CARDIORENAL_MODEL else
+           {"rubric_version": HEPATIC_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.HEPATIC_MODEL else
            {"rubric_version": CARDIAC_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.CARDIAC_MODEL else
@@ -1010,7 +1048,8 @@ def grade(play, submission):
                        patient_state.ACID_BASE_MODEL: ACID_BASE_RUBRIC,
                        patient_state.RENAL_MODEL: RENAL_RUBRIC,
                        patient_state.CARDIAC_MODEL: CARDIAC_RUBRIC,
-                       patient_state.HEPATIC_MODEL: HEPATIC_RUBRIC}.get(model["version"])
+                       patient_state.HEPATIC_MODEL: HEPATIC_RUBRIC,
+                       patient_state.CARDIORENAL_MODEL: CARDIORENAL_RUBRIC}.get(model["version"])
     if (rubric is not None and rubric != expected_rubric
             or model["version"] == patient_state.METABOLIC_MODEL and rubric != METABOLIC_RUBRIC
             or model["version"] == patient_state.MULTISYSTEM_MODEL and rubric != MULTISYSTEM_RUBRIC
@@ -1018,8 +1057,11 @@ def grade(play, submission):
             or model["version"] == patient_state.ACID_BASE_MODEL and rubric != ACID_BASE_RUBRIC
             or model["version"] == patient_state.RENAL_MODEL and rubric != RENAL_RUBRIC
             or model["version"] == patient_state.CARDIAC_MODEL and rubric != CARDIAC_RUBRIC
-            or model["version"] == patient_state.HEPATIC_MODEL and rubric != HEPATIC_RUBRIC):
+            or model["version"] == patient_state.HEPATIC_MODEL and rubric != HEPATIC_RUBRIC
+            or model["version"] == patient_state.CARDIORENAL_MODEL and rubric != CARDIORENAL_RUBRIC):
         raise ValueError("unsupported clinical rubric")
+    if model["version"] == patient_state.CARDIORENAL_MODEL:
+        return cardiorenal_clinical.grade(play,submission,diagnosis_catalog_for(model))
     if model["version"] == patient_state.HEPATIC_MODEL:
         return hepatic_clinical.grade(play,submission,diagnosis_catalog_for(model))
     if model["version"] == patient_state.CARDIAC_MODEL:
@@ -1744,6 +1786,7 @@ def validate_state(play, connection=None):
                     or len(events)!=1 or events[0]["clinical_time_ms"]!=order["capture_at_ms"]
                     or events[0]["payload"]!={"test_id":order["test_id"],"sha256":digest(expected_body)}):
                 raise ValueError("invalid renal written capture" if model["version"]==patient_state.RENAL_MODEL
+                                 else "invalid cardiorenal written capture" if model["version"]==patient_state.CARDIORENAL_MODEL
                                  else "invalid cardiac written capture")
         elif ("shared_patient" in play and laboratory.managed(order["test_id"], model["version"])
               and order["status"] in {"processing", "released"}):
@@ -1770,6 +1813,7 @@ def validate_state(play, connection=None):
                     and (item["supports"]!=order["capture"]["supports"]
                          or item["roles"]!=investigation_roles(order["test_id"],order["capture"]["supports"]))):
                 raise ValueError("invalid released renal written evidence binding" if model["version"]==patient_state.RENAL_MODEL
+                                 else "invalid released cardiorenal written evidence binding" if model["version"]==patient_state.CARDIORENAL_MODEL
                                  else "invalid released cardiac written evidence binding")
         elif order["status"] == "processing" and "capture" not in order:
             raise ValueError("missing clinical capture")

@@ -124,3 +124,15 @@ particular cause. A separately versioned public interview vocabulary
 supports nausea, itching, dark urine, pale stool, jaundice and abdominal
 discomfort without exposing latent truth to the model. Unmodeled
 diagnostic workup and synthetic liver-function testing remain unavailable.
+
+### Coupled cardiorenal assessment
+
+Focused v13 combines systolic and/or filling impairment with a renal
+clearance proxy and optional additional tubular impairment. Order BNP,
+written echocardiography/radiograph, a narrow renal function panel, prior
+creatinine and sediment. The broad heart-failure-like pattern, cardiac-
+associated renal impairment and optional tubular component are separate
+reference findings. The fictional evidence rubric does not treat concurrent
+abnormalities as proof of clinically measured causal direction; actual
+renal hemodynamics, eGFR, treatment response and other modalities are not
+represented.

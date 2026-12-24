@@ -55,6 +55,7 @@ _ENTRIES=(
     GenerationRoute("new-renal","Generate renal assessment","focused","Kidney-function trends and written urinary sediment.",patient.RENAL_MODEL),
     GenerationRoute("new-cardiac","Generate cardiac assessment","focused","Pump and filling clues, BNP and written echo measurements.",patient.CARDIAC_MODEL),
     GenerationRoute("new-hepatic","Generate hepatobiliary assessment","focused","Liver enzymes, bilirubin fractions and overlapping patient reports.",patient.HEPATIC_MODEL),
+    GenerationRoute("new-cardiorenal","Generate cardiorenal assessment","focused","Shared cardiac circulation and time-dependent renal clearance.",patient.CARDIORENAL_MODEL),
 )
 ROUTES=MappingProxyType({route.id:route for route in _ENTRIES})
 if len(ROUTES)!=len(_ENTRIES):

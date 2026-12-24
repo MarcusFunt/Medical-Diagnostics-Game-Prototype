@@ -107,12 +107,14 @@ def _measurements(body,expected):
     return result
 
 
-def evidence_roles(items,sex):
+def evidence_roles(items,sex,*,current_label="Chemistry panel",current_specs=None):
     """Only cited, released, visible findings can support a renal pathway.
 
     These marker relationships are illustrative educational signals, not
     clinical AKI staging or definitive cause criteria.
     """
+    if current_specs is None:
+        current_specs=lab.CHEMISTRY
     roles=set()
     creatinine=[]
     prior=set()
@@ -130,8 +132,8 @@ def evidence_roles(items,sex):
                 roles.add("dry_mucosa")
         elif item.get("kind")=="investigation":
             label=item.get("label")
-            if label=="Chemistry panel":
-                m=_measurements(body,{name:unit for _,name,unit,_ in lab.CHEMISTRY})
+            if label==current_label:
+                m=_measurements(body,{name:unit for _,name,unit,_ in current_specs})
                 source=item.get("source_ms")
                 if m is None or type(source) is not int or source<0:
                     continue

@@ -438,9 +438,37 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),hepaticUrl);
+  console.log("Browser encounter: Generate cardiorenal assessment");
+  await page.getByRole("button",{name:"Generate cardiorenal assessment",exact:true}).click();
+  await page.waitForURL(url=>url.href!==hepaticUrl);
+  const cardiorenalUrl=page.url();
+  await page.getByText("Exertional breathlessness and fatigue",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  const coupledCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
+  assert.equal(await coupledCard.getByRole("listitem").filter({hasText:"Chemistry panel"}).count(),0);
+  for(const label of ["BNP","Written echocardiography measurements","Renal function panel","Prior creatinine record","Urine sediment report"])
+    await coupledCard.getByRole("listitem").filter({hasText:label}).getByRole("button",{name:"Order"}).click();
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader",{name:"LV ejection fraction",exact:true}).waitFor();
+  await page.getByRole("rowheader",{name:"Creatinine",exact:true}).waitFor();
+  await page.getByRole("rowheader",{name:"Granular casts",exact:true}).waitFor();
+  await page.getByText(/^Sample lab-[0-9a-f]{24} . authored-renal-function\/1$/).waitFor();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("heart_failure");
+  await page.getByLabel("Concurrent diagnosis").selectOption("cardiac_associated_renal_impairment");
+  for(const label of ["BNP","Written echocardiography measurements","Renal function panel","Urine sediment report"])
+    await page.getByRole("checkbox",{name:new RegExp("Cite "+label)}).check();
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),cardiorenalUrl);
   console.log("Browser encounter: Start expanded mixed-case practice");
   await page.getByRole("button",{name:"Start expanded mixed-case practice",exact:true}).click();
-  await page.waitForURL(url=>url.href!==hepaticUrl);
+  await page.waitForURL(url=>url.href!==cardiorenalUrl);
   const expandedUrl=page.url();
   await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
   await page.getByRole("button",{name:/^Play .*Expanded mixed clinical practice/}).waitFor();

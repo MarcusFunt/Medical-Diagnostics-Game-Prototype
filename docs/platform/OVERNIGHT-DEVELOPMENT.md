@@ -1143,3 +1143,42 @@ No real model API or personal credentials used, no clinical validation.
 New v12 and all older golden snapshot/acquisition/metadata fingerprints
 pass. Next: promote cardiorenal cross-system coupling, already tested in
 disposable source copy; all live project files remain isolated.
+
+### Coupled cardiorenal assessment v13
+
+The focused route adds a shared cardiac-to-renal causal model. Independent
+systolic and filling contributors produce a bounded cardiac state; reduced
+forward output and congestion contribute to one renal clearance proxy with
+separate susceptibility coefficients. An independent tubular component can
+coexist. Renal concentrations accumulate through the previously verified
+constant-clearance kinetics; cardiac vitals are not calculated a second
+time from the renal state. This is intentionally one-way over a bounded
+six-hour interval, not bidirectional clinically calibrated hemodynamics.
+
+The released narrow renal panel includes potassium, total CO2, creatinine and
+urea nitrogen; BNP, written echocardiography and radiograph, prior chart
+creatinine (possibly absent), and sediment provide distinct observations.
+Evidence pathways use only actual released findings. Compatible cardiac and
+renal abnormalities do not prove causal direction or tubular injury, and
+creatinine alone cannot establish tubular injury. Mild cases may have limited
+observable evidence; subtype labels can replace the matching broad cardiac
+reference but cannot establish it without relevant cited findings.
+
+Sources for qualitative direction: https://pubmed.ncbi.nlm.nih.gov/19215833/
+and https://pubmed.ncbi.nlm.nih.gov/35611889/ (association with venous
+congestion and hemodynamic factors); https://pubmed.ncbi.nlm.nih.gov/25386851/
+and https://pubmed.ncbi.nlm.nih.gov/39421939/ (renal functional change does
+not necessarily establish tubular injury). Not quantitative calibration.
+
+Synthetic sweeps: 12,000 broad draws and 1,200 pinned profiles (30,000
+state-time snapshots, six groups). Creatinine ranges for non-tubular groups
+60.5–135.7, 60.9–143.9, 67.2–161.4; corresponding tubular groups
+89.5–242.8, 73.2–250.6, 89.7–285.4 µmol/L. Written sediment remains
+overlapping. Prior snapshots/metadata/written goldens unchanged. Native Gate
+A 390 (2 optional skips), Python platform 34, JS contract 58, player Python
+33 + JS 43, workspace 91, production build and 330 public projections
+from 55 synthetic cases passed. Chromium initially failed on the test-only
+ambiguous metadata matcher and overly exact accessible label; corrected
+test selectors and full Chromium repeat passed, with actual generation,
+lab orders, release, concurrent diagnosis, submission and reload.
+No external clinical data or live service touched.

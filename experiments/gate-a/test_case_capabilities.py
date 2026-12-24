@@ -43,6 +43,7 @@ GOLDEN = {
     "adult-renal-v10":"3187a3cc6e55785fefda7918579bc3ede8db60b4b6c43263ff7fabfda9a3689a",
     "adult-cardiac-v11":"ac2fb02c57e113f7e3abc4827fe7472e60811426092f5c1c203594573e6b8b79",
     "adult-hepatic-v12":"a2f427ed0b131da457bb02eb9035ad82a9a5bd30b26a2813c3aa2fe18e6b5b73",
+    "adult-cardiorenal-v13":"5ba36d17dd9f07055f43c6bf19ed33028d741c2d65eaba81abb78c5fd0fcae74",
     "mixed-practice/1":"89e98ff18764295429d18baae61ec7f468180a2604e5edf1c2e78850236ac30f",
     "mixed-practice/2":"06cc009e06c39078b3aff07ab9dc922252bc2783a3b4b94df72ceb9601eed16a",
     "mixed-practice/3":"c290accf3e079c6fbdecaf353aad3d31bac14ef4afa5d4a416c0b2c69ab8a8aa",
@@ -72,7 +73,7 @@ class CaseCapabilitiesTest(unittest.TestCase):
                 seeds=EXPANDED_SEEDS if version=="mixed-practice/3" else PRACTICE_SEEDS
                 cases=([clinical.make_practice_case(seed,version) for seed in seeds]
                        if version.startswith('mixed-practice/') else
-                       [clinical.make_case(seed,version) for seed in (0,1,2)])
+                       [clinical.make_case(seed,version) for seed in (range(6) if version==patient.CARDIORENAL_MODEL else (0,1,2))])
                 self.assertEqual(fingerprint(cases),expected)
 
     def test_old_labels_order_delays_and_diagnosis_catalogs_are_pinned(self):
@@ -128,6 +129,23 @@ class CaseCapabilitiesTest(unittest.TestCase):
               "examinations":[[k,val] for k,val in clinical.examinations_for(model).items()],
               "diagnoses":[[k,val] for k,val in clinical.diagnosis_catalog_for(model).items()]}
         self.assertEqual(canonical_sha256(metadata),"ece5bed425fe28a5b8c63d2c74e66bb53442bbeaf182e193c712950415eb5dd5")
+
+    def test_focused_cardiorenal_metadata_and_written_reports_are_pinned(self):
+        v=patient.CARDIORENAL_MODEL
+        model=clinical.make_case(0,v)["clinical_model"]
+        metadata={"v":v,"investigations":[[k,val] for k,val in clinical.investigations_for(model).items()],
+              "examinations":[[k,val] for k,val in clinical.examinations_for(model).items()],
+              "diagnoses":[[k,val] for k,val in clinical.diagnosis_catalog_for(model).items()]}
+        self.assertEqual(canonical_sha256(metadata),"412ba099baf0ae8953099f874bfa66c308d96364bf36acf80cd9d872c55ab1e9")
+        rows=[]
+        for seed in range(6):
+            case=clinical.make_case(seed,v); model=case["clinical_model"]
+            for time in (300000,7200000,21600000):
+                snap=patient.snapshot(model,"golden-play",case["case_version_id"],time,42)
+                for panel in ("echo_measurements","chest_xray","prior_creatinine","urine_sediment"):
+                    body,supports=clinical.report(model,time,panel,snap)
+                    rows.append({"seed":seed,"time":time,"panel":panel,"body":body,"supports":supports})
+        self.assertEqual(canonical_sha256(rows),"91550fddcf334aa04b507ad365db67708a95c9b2a5c0e58eaa962cbc15e90b9b")
 
     def test_new_global_investigation_cannot_leak_into_old_saved_cases(self):
         with patch.dict(clinical.INVESTIGATIONS,{"future-unmodeled-test":{"label":"Future laboratory","delay_ms":900000}}):
