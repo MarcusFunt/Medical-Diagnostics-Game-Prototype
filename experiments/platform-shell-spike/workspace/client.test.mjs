@@ -281,3 +281,10 @@ test("measured mixed practice has an explicit recoverable start route", async ()
   assert.equal(await client.start("new-practice-measured"),true);
   assert.equal(server.requests[0].body.case_id,"new-practice-measured");
 });
+
+test("renal assessment has an explicit recoverable start route", async () => {
+  const server=fixture(), client=make(server,storage());
+  await client.initialize();
+  assert.equal(await client.start("new-renal"),true);
+  assert.equal(server.requests[0].body.case_id,"new-renal");
+});

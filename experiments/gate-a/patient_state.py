@@ -19,6 +19,8 @@ import respiratory_population
 import respiratory_pathology
 import acid_base_population
 import acid_base_pathology
+import renal_population
+import renal_pathology
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
@@ -30,6 +32,7 @@ METABOLIC_MODEL = "adult-metabolic-v6"
 MULTISYSTEM_MODEL = "adult-multisystem-v7"
 RESPIRATORY_MODEL = "adult-respiratory-v8"
 ACID_BASE_MODEL = "adult-acid-base-v9"
+RENAL_MODEL = "adult-renal-v10"
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -80,6 +83,9 @@ CASE_CAPABILITIES = MappingProxyType({
     ACID_BASE_MODEL: _legacy_capability(("cbc", "chemistry", "abg", "chest_xray", "crp", "ecg",
                                         "beta_hydroxybutyrate", "lactate"),
                                         _CHEM_PANELS | {"beta_hydroxybutyrate", "lactate"}),
+    RENAL_MODEL: CaseCapabilities(("cbc","chemistry","prior_creatinine","urine_sediment"),
+                                  frozenset(("cbc","chemistry")),("general","cardiovascular"),
+                                  True,False,True),
 })
 SIGNAL_MODELS = frozenset(version for version, capability in CASE_CAPABILITIES.items() if capability.waveform_ecg)
 SUPPORTED_MODELS = frozenset(CASE_CAPABILITIES)
@@ -117,8 +123,13 @@ UNITS = {
     "state.urine_protein": None, "state.urine_leukocytes": None, "state.urine_nitrite": None,
     "state.serum_iron": "umol/L", "state.transferrin": "g/L",
     "state.transferrin_saturation": "%", "state.soluble_transferrin_receptor": "mg/L",
+    "state.urine_flow_proxy": "mL/kg/h", "state.dry_mucosa": None, "state.granular_casts": None,
+    "state.tubular_cells": None, "state.prior_creatinine": "umol/L", "state.prior_creatinine_age_days": "d",
 }
 CATEGORIES = {
+    "state.dry_mucosa": {"present","absent"},
+    "state.granular_casts": {"not_seen","few","several"},
+    "state.tubular_cells": {"not_seen","few","several"},
     "state.iron_stores": {"reduced", "adequate"},
     "state.iron_availability": {"reduced", "adequate"},
     "state.inflammation": {"present", "absent"},
@@ -148,6 +159,19 @@ def _check_model(model, time_ms):
     if model["version"] in ACUTE_MODELS and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
+    if model["version"] == RENAL_MODEL:
+        expected = renal_population.profile(model["seed"])
+        selection = expected["pathologies"]
+        if (model["infection"] or model["iron_deficiency"]
+                or not multisystem_population.pinned_equal(model.get("phenotype"),expected["phenotype"])
+                or not multisystem_population.pinned_equal(model.get("pathologies"),selection)
+                or any(not multisystem_population.pinned_equal(model.get(k),expected[k])
+                       for k in ("age","sex","variation"))
+                or type(model.get("volume_depletion")) is not bool
+                or model["volume_depletion"] != (renal_pathology.HYPOPERFUSION in selection)
+                or type(model.get("acute_tubular_injury")) is not bool
+                or model["acute_tubular_injury"] != (renal_pathology.TUBULAR_INJURY in selection)):
+            raise ValueError("invalid pinned renal phenotype")
     if model["version"] == ACID_BASE_MODEL:
         expected = acid_base_population.profile(model["seed"])
         selection = expected["pathologies"]
@@ -288,9 +312,25 @@ def _acid_base_values(model, time_ms):
     return values
 
 
+def _renal_values(model,time_ms):
+    observed=renal_population.trajectory(model,time_ms)
+    # Private instantaneous flow proxy, not a released timed observation.
+    observed["urine_flow_proxy"]=observed.pop("urine_output")
+    phenotype=model["phenotype"]
+    observed.update(dry_mucosa="present" if phenotype["dry_mucosa"] else "absent",
+                    granular_casts=phenotype["granular_casts"],tubular_cells=phenotype["tubular_cells"])
+    previous=renal_population.prior_creatinine(model)
+    if previous is not None:
+        observed.update(prior_creatinine=previous["value"],prior_creatinine_age_days=previous["days_before"])
+    return {"state."+k:{"value":v,"unit":UNITS["state."+k],"owner":OWNER,"status":"known"}
+            for k,v in observed.items()}
+
+
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    if model["version"] == RENAL_MODEL:
+        return _renal_values(model,time_ms)
     if model["version"] == ACID_BASE_MODEL:
         return _acid_base_values(model, time_ms)
     if model["version"] == RESPIRATORY_MODEL:
@@ -391,6 +431,15 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
+    if model["version"] == RENAL_MODEL:
+        baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,
+                  "volume_depletion":False,"hyperglycemia":False}
+        reports=knowledge_for(baseline)
+        unknown=reports["unknown"]["text"]
+        authored=renal_population.symptom_report(model)
+        return {topic:{**fact,"text":authored.get(topic,unknown),
+                       "certainty":"approximate" if topic in authored else "unknown"}
+                for topic,fact in reports.items()}
     if model["version"] == ACID_BASE_MODEL:
         baseline = {**model, "version": MULTIMODAL_MODEL, "infection": False,
                     "iron_deficiency": False, "volume_depletion": False, "hyperglycemia": False}
@@ -529,6 +578,9 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         body["conditions"]["anemia_of_inflammation"] = model["anemia_of_inflammation"]
     if model["version"] == RESPIRATORY_MODEL:
         body["conditions"]["asthma"] = model["asthma"]
+    if model["version"] == RENAL_MODEL:
+        body["conditions"].update({"volume_depletion":model["volume_depletion"],
+                                   "acute_tubular_injury":model["acute_tubular_injury"]})
     if model["version"] == ACID_BASE_MODEL:
         body["conditions"].update({"ketotic_acidosis": model["ketotic_acidosis"],
                                    "lactate_associated_acidosis": model["lactate_component"]})

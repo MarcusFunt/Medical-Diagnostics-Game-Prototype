@@ -112,3 +112,11 @@ test("scoped acid-base labels are durable in a draft but checked against the cas
   v9.data.clinical.diagnosis_catalog.push({id:"ketotic_acidosis"},{id:"lactate_associated_acidosis"});
   assert.deepEqual(makeReview(db,v9,mixed).payload.concurrent_diagnoses,["lactate_associated_acidosis"]);
 });
+
+test("draft storage accepts bounded identifiers but review is still scoped to the current authority catalog",()=>{
+  const view=projection();
+  const future={...draft,leading:"renal_dysfunction_unspecified",concurrent:""};
+  assert.throws(()=>makeReview(db,view,future),/diagnosis labels/);
+  view.data.clinical.diagnosis_catalog.push({id:"renal_dysfunction_unspecified"});
+  assert.equal(makeReview(db,view,future).payload.leading_diagnosis,"renal_dysfunction_unspecified");
+});

@@ -3,10 +3,11 @@
 // comparison and write across tabs, including preservation of conflicting edits.
 const dbPattern = /^[a-f0-9]{32}$/;
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
-const diagnoses = new Set(["", "DX-A", "DX-B", "pneumonia", "iron_deficiency_anemia",
-  "viral_respiratory_infection", "asthma", "heart_failure", "anemia_unspecified",
-  "anemia_of_inflammation", "volume_depletion", "hyperglycemia",
-  "ketotic_acidosis", "lactate_associated_acidosis", "metabolic_acidosis_unspecified"]);
+// A draft is local presentation state, not the authority's diagnosis
+// catalog. Preserve future bounded IDs here; makeReview and the server
+// verify membership against the actual versioned encounter before submission.
+const diagnosisId = value => typeof value === "string" &&
+  (value === "" || value === "DX-A" || value === "DX-B" || (value.trim() === value && /^[a-z][a-z0-9_]{0,63}$/.test(value)));
 const clone = value => structuredClone(value);
 const isRevision = n => Number.isSafeInteger(n) && n >= 0;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -18,9 +19,9 @@ export function draftKey(databaseId, playthroughId) {
 }
 export const emptyDraft = () => ({ leading: "", alternative: "", reasoning: "", cited: [] });
 function validDraft(d) {
-  return d && diagnoses.has(d.leading) && diagnoses.has(d.alternative) &&
-    (d.concurrent === undefined || diagnoses.has(d.concurrent)) &&
-    (d.concurrent2 === undefined || diagnoses.has(d.concurrent2)) &&
+  return d && diagnosisId(d.leading) && diagnosisId(d.alternative) &&
+    (d.concurrent === undefined || diagnosisId(d.concurrent)) &&
+    (d.concurrent2 === undefined || diagnosisId(d.concurrent2)) &&
     typeof d.reasoning === "string" && d.reasoning.length <= 1200 &&
     Array.isArray(d.cited) && d.cited.length <= 64 &&
     d.cited.every(id => typeof id === "string" && idPattern.test(id)) &&

@@ -49,15 +49,16 @@ export function ClinicalEvidenceCard({ item, client }: { item: ClinicalEvidence;
   return <article className="work-clinical-evidence">
     <h3>{item.label}</h3>
     <p className="work-muted">{item.id} · recorded {clinicalTime(item.at_ms)}
-      {item.source_ms !== item.at_ms && " · collected " + clinicalTime(item.source_ms)}</p>
+      {item.source_ms !== item.at_ms && " · " + (item.body.collection_context?.kind === "historical_chart"
+        ? "chart checked " : "collected ") + clinicalTime(item.source_ms)}</p>
     {item.acquisition && <p className="work-muted">Sample {item.acquisition.acquisition_id} · {item.acquisition.method}</p>}
     {item.body.question && <p><strong>{item.body.question}</strong></p>}
     {item.body.answer && <p>{item.body.answer}</p>}
     {item.body.vitals && <Vitals value={item.body.vitals} />}
     {item.body.findings && <ul>{item.body.findings.map(f => <li key={f}>{f}</li>)}</ul>}
-    {item.body.measurements && <table><thead><tr><th>Measurement</th><th>Result</th><th>Reference</th></tr></thead>
+    {item.body.measurements && <table><thead><tr><th>Measurement</th><th>Result</th><th>{item.body.collection_context?.kind === "historical_chart" ? "Record" : "Reference"}</th></tr></thead>
       <tbody>{item.body.measurements.map(m => <tr key={m.name}><th scope="row">{m.name}</th>
-        <td>{m.value} {m.unit}</td><td>{m.reference} {m.unit}</td></tr>)}</tbody></table>}
+        <td>{m.value} {m.unit}</td><td>{m.reference}{item.body.collection_context?.kind === "historical_chart" ? "" : " " + m.unit}</td></tr>)}</tbody></table>}
     {item.body.qualitative && <table><thead><tr><th>Test</th><th>Result</th><th>Reference</th></tr></thead>
       <tbody>{item.body.qualitative.map(m => <tr key={m.name}><th scope="row">{m.name}</th>
         <td>{m.value}</td><td>{m.reference}</td></tr>)}</tbody></table>}

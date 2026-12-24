@@ -227,3 +227,19 @@ test("all clinical diagnoses can be saved and restored in drafts", async () => {
   }
   first.dispose();
 });
+
+test("new authority-issued diagnosis identifiers survive draft persistence without a hardcoded catalog", async () => {
+  const store=new MemoryStore(), first=session(store);
+  await first.open();
+  const values={leading:"renal_dysfunction_unspecified",alternative:"future_model_diagnosis",
+    concurrent:"acute_tubular_injury",reasoning:"Fictional evidence",cited:[]};
+  assert.equal(first.edit(values),true);
+  assert.equal(await first.flush(),true);
+  const restored=session(store);
+  await restored.open();
+  assert.deepEqual(restored.getSnapshot().draft,values);
+  assert.throws(()=>restored.edit({...values,leading:"<script>"}),/unreadable/i);
+  assert.throws(()=>restored.edit({...values,leading:"a".repeat(65)}),/unreadable/i);
+  assert.throws(()=>restored.edit({...values,leading:"future\n"}),/unreadable/i);
+  first.dispose();restored.dispose();
+});

@@ -326,6 +326,37 @@ try {
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
   await page.getByText(/fictional-lab-variation\/1:cbc/).waitFor();
   assert.equal(page.url(),measuredUrl);
+  await page.getByRole("button",{name:"Generate renal assessment",exact:true}).click();
+  await page.waitForURL(url=>url.href!==measuredUrl);
+  const renalUrl=page.url();
+  await page.getByText("Tiredness and feeling unwell",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  const renalCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
+  assert.equal(await renalCard.getByRole("listitem").filter({hasText:"Arterial blood gas"}).count(),0);
+  assert.equal(await renalCard.getByRole("listitem").filter({hasText:"12-lead ECG report"}).count(),0);
+  for (const label of ["Chemistry panel","Prior creatinine record","Urine sediment report"]) {
+    await renalCard.getByRole("listitem").filter({hasText:label}).getByRole("button",{name:"Order"}).click();
+  }
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader",{name:"Creatinine",exact:true}).waitFor();
+  await page.getByRole("rowheader",{name:"Granular casts",exact:true}).waitFor();
+  const priorCard=page.getByRole("heading",{name:"Prior creatinine record",exact:true}).locator("..");
+  await priorCard.getByText(/chart checked/).waitFor();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("renal_dysfunction_unspecified");
+  await page.getByRole("checkbox",{name:/Cite Chemistry panel/}).check();
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Leading diagnosis").inputValue(),"renal_dysfunction_unspecified");
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),renalUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

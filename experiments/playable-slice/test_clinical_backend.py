@@ -129,6 +129,25 @@ class ClinicalBackendTest(unittest.TestCase):
         other=backend.handle({**request,"case_id":"new-practice"})
         self.assertNotEqual(other["status"],"committed")
 
+    def test_renal_start_and_historical_chart_retrieval(self):
+        request={"op":"start","case_id":"new-renal","command_id":str(uuid.uuid4()),"database_id":self.db_id}
+        first,replay=backend.handle(request),backend.handle(request)
+        self.assertEqual(first["status"],"committed")
+        self.assertEqual(first["playthrough_id"],replay["playthrough_id"])
+        clinical=first["projection"]["data"]["clinical"]
+        self.assertEqual(clinical["presentation"]["model_version"],patient_state.RENAL_MODEL)
+        self.assertEqual([x["id"] for x in clinical["investigations"]],
+                         ["cbc","chemistry","prior_creatinine","urine_sediment"])
+        play=first["playthrough_id"]
+        def command(kind,payload,revision):
+            return backend.handle({"op":"command","kind":kind,"payload":payload,"playthrough_id":play,
+                "database_id":self.db_id,"expected_revision":revision,"command_id":str(uuid.uuid4())})
+        self.assertEqual(command("order_clinical_investigation",{"test_id":"prior_creatinine"},0)["receipt"]["status"],"committed")
+        self.assertEqual(command("wait",{"duration_ms":900000},1)["receipt"]["status"],"committed")
+        restored=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":play})
+        e=restored["projection"]["data"]["clinical"]["evidence"][0]
+        self.assertEqual(e["body"]["collection_context"]["kind"],"historical_chart")
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

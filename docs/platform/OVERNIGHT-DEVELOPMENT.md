@@ -759,3 +759,69 @@ not patient-cohort statistics or marker calibration. Non-native Gate A
 332 tests run, 26 optional skips, zero failures (104.7 s). Next integrate
 a strictly scoped playable renal case, with visible evidence-based
 uncertainty, prior-record provenance and immutable written report restore.
+
+### Renal integration verifier and real browser finding (03:38 CET)
+
+Native 010 passed Gate A 338 tests (2 optional skips), generated contracts,
+platform Python 34 / JS 58, player Python 26 / JS 42, production build and
+workspace 71 tests. Actual browser reached the new scenario, orders, CBC/
+chemistry/sediment/prior-chart retrieval, but failed at Confirm submission:
+new renal diagnosis could not be persisted by the browser's hardcoded
+draft catalog. This was an actual source bug, not simply a test selector.
+Reproduced red in new test. Draft storage now validates bounded identifier
+syntax instead of duplicating the authority's diagnosis catalog; actual
+review and server submission still require membership in the current
+versioned catalog. Malformed, whitespace or oversized IDs are rejected.
+Two new focused tests pass, full workspace 73 JS tests and production build
+pass on the repaired frontend. Browser test now explicitly verifies the
+renal diagnosis survives draft save/reload before confirming.
+
+Browser-only durable rerun is launching in .local/overnight-verify-010-browser-retry.
+Do not commit this candidate before it passes. Native/other backend source
+unchanged since full native 010 pass; only frontend draft and test changed.
+The original main and six dirty source hashes were reverified unchanged
+at 03:32 CET. Branch verified HEAD remains 6fa2137 until browser passes.
+
+Follow-on tasks:
+1. Add read-only repeat laboratory comparison in workspace: group exact
+   analyte+unit from public released evidence, exclude future/invalid/
+   duplicate IDs, sort by actual source time, keep prior chart record
+   separate and deduplicate re-retrieval. Explicit prior creatinine mapping
+   only; no unit conversions. Show table with source/method/evidence IDs
+   and unconnected scatter points over current collection-time axis only.
+   No inferred trajectory, diagnosis, or missing-as-zero. Scope to current
+   encounter. Review submission should also label historical chart checks
+   as retrieval, not acquisition. Test grouping/time/method/invalid/same-time
+   semantics, then actual Chromium repeated CBC/chemistry display and reload.
+2. Consider explicit mixed-practice/3 expanded six-family practice,
+   with renal CBC/chemistry variation and union diagnoses. Do not alter
+   v1/v2 family selection or case identity. New family hash/route, protocol
+   binding pinned to new version; old fingerprints pass. Need ensure any
+   selected cross-family diagnosis is safely graded as unsupported rather
+   than KeyError; v9 and new renal grader use local catalog today. Avoid
+   noise on historical or written reports. v10 focused golden fingerprint
+   (three seeds, 0/2/6 h, managed captures):
+   3187a3cc6e55785fefda7918579bc3ede8db60b4b6c43263ff7fabfda9a3689a.
+   V10 focused metadata (ordered investigations, examinations and diagnosis
+   labels) SHA-256 f15e69cc55673426994e4a6bcad9cfd7e4dcdd98aff49e6a09d4888813672393.
+3. Review clinical projection validation at client bootstrap: shallow
+   envelope currently accepts malformed clinical bodies; a safe validator
+   should preserve pending mutation recovery if refreshed projection is
+   invalid, rather than clear the request prematurely. Keep restore_blocked
+   behavior and legacy player intact. Then consider a distinct cardiac
+   physiology case family with source-based qualitative mechanisms, only
+   modeled investigations, and an independent reviewed ECG/echo scope.
+
+### Playable renal assessment verified (03:41 CET)
+
+The corrected full Chromium clinical workflow passed at 03:41:15 CET,
+including renal route, scoped orders, historical chart retrieval wording,
+sediment and creatinine, durable renal diagnosis draft and reload, reviewed
+submission and feedback reload. Backend native Gate A 338 tests ran (2
+optional skips), generated contracts, platform Python 34/JS 58, player
+Python 26/JS 42 passed in verifier 010. The only original browser failure
+was the real local diagnosis catalog bug; final frontend workspace 73 JS
+tests and build passed, then full browser retry passed. All old replay
+fingerprints remain exact. The complete renal v10 family and draft
+architecture fix can now be checkpointed locally. Next: read-only
+longitudinal measurement comparison and historical review provenance.
