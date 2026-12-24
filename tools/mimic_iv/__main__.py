@@ -9,6 +9,7 @@ from pathlib import Path
 from .importer import build_database, cohort_summary, fetch_demo, report_database
 from .arterial import arterial_panel_audit
 from .paired import paired_panel_audit
+from .serial import serial_panel_audit
 
 
 def main(argv=None):
@@ -40,6 +41,14 @@ def main(argv=None):
                         help="Optional repeated ICD prefixes; default all linked admissions")
     paired.add_argument("--hours", type=int, default=24, help="Window after hospital admission, 1-168 h")
     paired.add_argument("--output", type=Path, help="New aggregate JSON path; never overwrites")
+    serial = commands.add_parser("serial-audit", help="Aggregate strict two-draw same-admission coverage")
+    serial.add_argument("--database", required=True)
+    serial.add_argument("--panel", choices=("cbc", "chemistry"), required=True)
+    serial.add_argument("--prefix", action="append", default=[], metavar="VERSION:CODE")
+    serial.add_argument("--baseline-hours", type=int, default=24)
+    serial.add_argument("--min-gap-hours", type=int, default=6)
+    serial.add_argument("--max-gap-hours", type=int, default=24)
+    serial.add_argument("--output", type=Path, help="New aggregate JSON path; never overwrites")
     args = parser.parse_args(argv)
     def progress(message):
         print(message, file=sys.stderr, flush=True)
@@ -63,13 +72,16 @@ def main(argv=None):
                 prefixes.append((int(version), code))
             if args.command == "arterial-audit":
                 result = arterial_panel_audit(args.database, prefixes, hours=args.hours)
-            else:
+            elif args.command == "paired-audit":
                 result = paired_panel_audit(args.database, args.panel, prefixes, hours=args.hours)
-                if args.output is not None:
-                    with args.output.open("x", encoding="utf-8") as file:
-                        json.dump(result, file, indent=2, ensure_ascii=False, allow_nan=False)
-                        file.write("\n")
-                    result = {"output": str(args.output), "status": "written"}
+            else:
+                result = serial_panel_audit(args.database, args.panel, prefixes, baseline_hours=args.baseline_hours,
+                                            min_gap_hours=args.min_gap_hours,max_gap_hours=args.max_gap_hours)
+            if args.command in ("paired-audit", "serial-audit") and args.output is not None:
+                with args.output.open("x", encoding="utf-8") as file:
+                    json.dump(result, file, indent=2, ensure_ascii=False, allow_nan=False)
+                    file.write("\n")
+                result = {"output": str(args.output), "status": "written"}
         print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
         return 0
     except (OSError, ValueError, EOFError, csv.Error, sqlite3.Error) as exc:

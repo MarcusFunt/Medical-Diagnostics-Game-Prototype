@@ -136,8 +136,8 @@ def _first(panels):
     return matches[0] if len(matches)==1 else None
 
 
-def paired_panel_audit(path, kind, prefixes=(), *, hours=24):
-    """Select one earliest complete unambiguous linked panel per distinct subject."""
+def _read_complete_panels(path, kind, prefixes, hours):
+    """Shared strict linked-specimen selection; developer-only, never exports rows."""
     if type(kind) is not str or kind not in PANELS or type(hours) is not int or not 1<=hours<=168:
         raise ValueError("Invalid paired cohort parameters")
     if not isinstance(prefixes,(list,tuple)):
@@ -214,6 +214,24 @@ def paired_panel_audit(path, kind, prefixes=(), *, hours=24):
         result,reason=_panel(groups[hadm,specimen],required,optional,eligible_times)
         if reason:rejected[reason]+=1
         else:by_admission[hadm].append(result)
+    return {"codes":codes,"metadata":metadata,"source_files":source_files,
+            "admissions":admissions,"by_admission":by_admission,"fields":fields,
+            "optional":optional,"candidate_specimens":len(in_window),
+            "rejected":rejected,"excluded":excluded}
+
+
+def paired_panel_audit(path, kind, prefixes=(), *, hours=24):
+    """Select one earliest complete unambiguous linked panel per distinct subject."""
+    context=_read_complete_panels(path,kind,prefixes,hours)
+    codes=context["codes"]
+    metadata=context["metadata"]
+    source_files=context["source_files"]
+    admissions=context["admissions"]
+    by_admission=context["by_admission"]
+    fields=context["fields"]
+    optional=context["optional"]
+    rejected=context["rejected"]
+    excluded=context["excluded"]
     by_subject=defaultdict(list)
     ambiguous_admissions=0
     eligible_admissions=0
@@ -240,7 +258,7 @@ def paired_panel_audit(path, kind, prefixes=(), *, hours=24):
                   "all_admissions":not codes},
         "counts":{"cohort_admissions":len(admissions),"cohort_subjects":len({v[0] for v in admissions.values()}),
                   "invalid_admission_times":sum(v[1] is None for v in admissions.values()),
-                  "candidate_specimens":len(in_window),"complete_specimens":sum(map(len,by_admission.values())),
+                  "candidate_specimens":context["candidate_specimens"],"complete_specimens":sum(map(len,by_admission.values())),
                   "eligible_admissions":eligible_admissions,"eligible_subjects":len(by_subject),
                   "selected_subjects":len(values),"ambiguous_first_admissions":ambiguous_admissions,
                   "ambiguous_first_subjects":ambiguous_subjects,

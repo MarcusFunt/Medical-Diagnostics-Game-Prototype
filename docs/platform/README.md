@@ -48,3 +48,4 @@ The capability matrix is generated from code: run `python experiments/gate-a/cli
 
 - [Source-backed paired laboratory coverage audit](PAIRED-LAB-AUDIT.md)
 - [Explicit unapproved source-to-fictional reference mapping drafts](REFERENCE-MAPPING-DRAFTS.md)
+- [Source-backed serial laboratory coverage](SERIAL-LAB-AUDIT.md)
