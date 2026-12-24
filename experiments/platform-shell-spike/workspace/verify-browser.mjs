@@ -94,6 +94,7 @@ try {
   await page.getByRole("button", { name: "Order A" }).click();
   await page.getByRole("button", { name: "Order T" }).waitFor();
   // Let the server commit once, then simulate losing the browser response.
+  console.log("Browser stage: Original fixture exact retry");
   await page.route("**/api/action", async route => {
     const result = await route.fetch();
     assert.equal(result.status(), 200);
@@ -118,6 +119,7 @@ try {
   await page.getByRole("button", { name: "Skip review" }).click();
   await page.getByText("Post-case review:", { exact: false }).waitFor();
   // The provider-backed route uses the same durable command protocol.
+  console.log("Browser stage: Provider waveform and interrupted readback");
   const providerStart = page.waitForResponse(response => response.url().endsWith("/api/start") && response.request().method() === "POST");
   await openCaseLibrary(page);
   await page.getByRole("button", { name: "New provider encounter · Fixture-A" }).click();
@@ -165,6 +167,7 @@ try {
   await page.getByRole("button", { name: "Reasoning", exact: true }).click();
   await page.getByText("Released waveform · engineering_waveform", { exact: true }).waitFor();
   // The adapter configuration uses the generic viewer and the same evidence review.
+  console.log("Browser stage: Waveform adapter and generic review");
   await page.route("**/api/start", async route => {
     const result = await route.fetch();
     assert.equal((await result.json()).status, "committed");
@@ -208,6 +211,7 @@ try {
   if (process.env.GAME_WFDB_PYTHON)
     await page.getByText("Released waveform · engineering_recorded_leads", { exact: true }).waitFor();
   // New modalities share release, recovery and submission evidence.
+  console.log("Browser stage: Investigation modalities");
   await openCaseLibrary(page);
   await page.getByRole("button", { name: "New investigation fixture" }).click();
   await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();
@@ -253,6 +257,7 @@ try {
   await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
   await page.getByText("Released volume · engineering_image_stack", { exact: true }).waitFor();
   // Extended fixtures use the same release and submission boundaries.
+  console.log("Browser stage: Extended modalities");
   await openCaseLibrary(page);
   await page.getByRole("button", { name: "New extended investigation fixture" }).click();
   await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();
@@ -295,6 +300,7 @@ try {
   await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
   await page.getByText("Released cine · engineering_ultrasound_cine", { exact: true }).waitFor();
   // The reference catalog exposes only bundled simulations for ordering.
+  console.log("Browser stage: Synthetic reference fixtures");
   await page.getByRole("button", { name: "Data sources", exact: true }).click();
   await page.getByRole("heading", { name: "Biomedical data sources" }).waitFor();
   await page.getByText("FECGSYNDB", { exact: true }).waitFor();
@@ -328,6 +334,7 @@ try {
   }
   if (native) {
     // New native presets are available through the same bounded workspace.
+    console.log("Browser stage: Native Pulse condition presets");
     for (const condition of ["fibrosis", "renal-stenosis"]) {
       await openCaseLibrary(page);
       await page.getByLabel("Pulse engineering condition").selectOption(condition);
@@ -343,6 +350,7 @@ try {
       await page.getByRole("button", { name: "Place B at maximum" }).click();
     }
     // A native condition survives a lost start response, trace release and reload.
+    console.log("Browser stage: Native Pulse interrupted start and trace recovery");
     await openCaseLibrary(page);
     await page.getByLabel("Pulse engineering condition").selectOption("copd");
     await page.route("**/api/start", async route => {
@@ -391,6 +399,7 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
   assert.deepEqual(errors, []);
   // The original player must also retain and retry a possibly committed command.
+  console.log("Browser stage: Legacy player retry");
   const legacy = await browser.newPage();
   await legacy.goto(origin + "/");
   await legacy.getByRole("button", { name: "Start a new play of Fixture-A" }).click();

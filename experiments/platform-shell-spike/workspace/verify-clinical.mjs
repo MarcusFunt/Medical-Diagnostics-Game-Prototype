@@ -437,6 +437,47 @@ try {
   await priorCard.getByText(/chart checked/).waitFor();
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByLabel("Leading diagnosis").selectOption("renal_dysfunction_unspecified");
+  // Inspect the released observation and select it while using a filter.
+  const citations=page.getByRole("region",{name:"Clinical evidence citation browser"});
+  await citations.getByLabel("Evidence category").selectOption("investigation");
+  await citations.getByLabel("Search recorded evidence").fill("creatinine");
+  const reviewControl=citations.getByText("Review Chemistry panel observation",{exact:true});
+  await reviewControl.focus(); await reviewControl.press("Enter");
+  await citations.getByRole("rowheader",{name:"Creatinine",exact:true}).waitFor();
+  const chemistryCheck=citations.getByRole("checkbox",{name:/Cite Chemistry panel/});
+  await chemistryCheck.focus(); await chemistryCheck.press("Space");
+  assert.equal(await chemistryCheck.isChecked(),true);
+  await citations.getByText("Submission limit: 1 / 64 citations selected.",{exact:true}).waitFor();
+  await citations.getByLabel("Search recorded evidence").fill("granular casts");
+  assert.equal(await citations.getByRole("checkbox",{name:/Cite Chemistry panel/}).count(),0);
+  await citations.getByText(/1 of \d+ recorded evidence items cited/).waitFor();
+  await citations.getByRole("button",{name:"Clear evidence filter"}).click();
+  assert.equal(await citations.getByRole("checkbox",{name:/Cite Chemistry panel/}).isChecked(),true);
+  await citations.getByLabel("Evidence category").selectOption("cited");
+  assert.equal(await citations.getByRole("checkbox").count(),1);
+  await citations.getByLabel("Evidence category").selectOption("all");
+  const citationLayout=await citations.locator(".work-citation-check").first().evaluate(label=>({
+    box:label.querySelector("input").getBoundingClientRect().width,
+    width:label.querySelector("span").getBoundingClientRect().width,
+    height:label.querySelector("span").getBoundingClientRect().height}));
+  assert.ok(citationLayout.box<=24&&citationLayout.width>=100&&citationLayout.height<=80,JSON.stringify(citationLayout));
+  if(process.env.GAME_PROOF_DIR){
+    await citations.getByText("Review Prior creatinine record observation",{exact:true}).click();
+    await citations.getByText(/chart checked/).first().waitFor();
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"citation-browser-desktop.png"),fullPage:true});
+    await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"citation-browser-desktop-viewport.png")});
+    await page.setViewportSize({width:390,height:844});
+    const width=await page.evaluate(()=>({w:document.documentElement.clientWidth,s:document.documentElement.scrollWidth}));
+    assert.ok(width.s<=width.w+1,JSON.stringify(width));
+    const mobileNav=await page.locator(".work-sidebar").evaluate(el=>({height:el.getBoundingClientRect().height,buttons:[...el.querySelectorAll(".work-nav button")].map(b=>b.getBoundingClientRect().height)}));
+    assert.ok(mobileNav.height<=280&&mobileNav.buttons.every(h=>h>=43),JSON.stringify(mobileNav));
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"citation-browser-mobile.png"),fullPage:true});
+    await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"citation-browser-mobile-viewport.png")});
+    await page.setViewportSize({width:1280,height:900});
+  }
+
   await page.getByRole("checkbox",{name:/Cite Chemistry panel/}).check();
   await page.getByRole("checkbox",{name:/Cite Prior creatinine record/}).check();
   await page.getByText("Draft saved",{exact:true}).waitFor();

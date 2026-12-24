@@ -35,3 +35,6 @@ jobs:
       - name: Shell model tests
         working-directory: experiments/platform-shell-spike
         run: npm test
+      - name: Cross-language fictional clinical projections
+        working-directory: experiments/platform-shell-spike
+        run: npm run test:clinical-projections

@@ -1434,3 +1434,52 @@ encounters, half completed with one CBC. Median 110.57/165.38/265.01 ms;
 exact active/completed aggregate, one authority state load per read.
 Directional local measurements only, not web/network or artifact-heavy
 performance. Local evidence `.local/overnight-final-audits/workspace-final-benchmark.json`.
+
+## Evidence citation browser and standalone verification (07:39 CET)
+
+Recorded evidence can now be searched by visible clinical labels, questions,
+answers and observation names; filtered by category or cited status; and
+expanded to inspect the actual released observation and collection context.
+Original citation indexes and selection persist through filters. Historical
+chart review remains distinct from current collection. No hidden target,
+automated citation or grading change. Explicit compact checkbox dimensions
+fix the reproduced full-width input/vertical-label defect, and detail/checkbox
+controls support keyboard activation. A separate real 65-observation case
+reproduced the 64-item draft/authority limit: new selections stop at 64,
+removals and replacements remain possible, reload retains exactly 64, and
+reviewed submission plus debrief succeeds. First verified 07:11:57 CET.
+
+Added the Windows `tools/verify-workspace.ps1` reproducible verifier with
+pinned native doctor, production build, JS tests, actual cross-language
+projection checks, seven optional browser suites, fresh evidence path,
+disposable authority databases and process-environment restoration. The CI
+platform-contract workflow now also requests the projection check (verified
+locally only; not run by GitHub on this isolated branch). Pure verifier
+passed 07:14:35 CET. Full native verifier026 passed 07:26:11 CET: Gate A
+443 (2 optional skips), Python platform34, JS58, Python player42, JS44,
+workspace99, Vite/TypeScript build and 522 actual public projections
+(87 fictional cases at six stages). The clinical browser covered every
+current generation route, case library, citation filters/previews, keyboard,
+geometry, persistence, reasoning/review, progress and compact 390px mobile
+layout; no external browser page requests.
+
+The standalone native launcher independently repeated the build, 99 unit
+checks and 522 projections plus all seven browser suites. Actual results:
+clinical 07:32:57, workspace/provider/legacy/native recovery and 320px
+layout 07:37:13, drafts/stale review/cross-tab/DB identity 07:38:01,
+mock interview 07:38:19, developer/native laboratory 07:38:52, 65-citation
+stress 07:39:10, native synthetic synchronized workflow 07:39:34 CET.
+Final launcher result PASS. The synthetic-only path omits the recorded
+PTB-XL portion and optional recorded waveform-adapter browser; prior
+separate reference tests remain unchanged. Actual desktop and phone proof
+captures inspected. All 12 final source SHA-256 digests and exact pending
+source paths matched the recorded candidate; no changes during verification.
+
+A separate high-bound seed audit covered all 20 model/protocol versions:
+60 fictional encounters, 676 alternative diagnoses, 60 exact restored
+feedback records and zero grouping/evidence/replay invariant findings;
+60 invalid seed checks rejected. The prior 157-case audit is separate.
+No external model calls, patient-data imports, normal game database changes,
+clinical validation, or GitHub CI asserted. Original main remains at
+851e36e and the six preexisting working-tree blobs match the copied prior
+checkpoint exactly (verified 07:38 CET). The overnight branch is not deployed.

@@ -247,3 +247,32 @@ h2 { font-size: 1.2rem; }
   .work-case-filter select { width:auto; flex:1; }
   .work-case-grid { grid-template-columns: minmax(0,1fr); }
 }
+
+/* Citation browser: show actual public observation and source time without
+   auto-selecting evidence or changing selections on filter. */
+.work-citation-list { min-width:0; display:grid; gap:.35rem; }
+.work-citation-filters { display:grid; gap:.5rem; margin:.4rem 0; }
+.work-citation-filters label { align-items:start; display:grid; gap:.2rem; }
+.work-citation-filters input,.work-citation-filters select { width:100%; min-width:0; }
+.work-citation-row { border:1px solid var(--line); border-radius:.55rem; padding:.65rem; min-width:0; }
+.work-citation-row.work-citation-selected { border-color:#188178; background:#eaf7f4; }
+.work-citation-check { align-items:flex-start!important; font-weight:650; overflow-wrap:anywhere; }
+.work-form .work-evidence input[type="checkbox"] { flex:0 0 1.15rem; width:1.15rem; height:1.15rem; padding:0; margin:.1rem 0 0; }
+.work-citation-check span { flex:1 1 auto; min-width:0; }
+.work-citation-row p { margin:.25rem 0; }
+.work-citation-meta { font-size:.8rem; color:var(--muted); line-height:1.45; }
+.work-citation-meta span { margin-right:.6rem; font-weight:650; }
+.work-citation-details summary { cursor:pointer; font-size:.85rem; color:var(--accent); margin-top:.35rem; }
+.work-citation-preview { min-width:0; max-width:100%; overflow-x:auto; }
+.work-citation-preview .work-clinical-evidence { border:0; padding:.4rem 0; }
+.work-citation-preview .work-clinical-evidence h3 { font-size:.95rem; }
+
+/* Phone navigation stays fully visible without a long list before the game. */
+@media (max-width:720px) {
+  .work-sidebar { padding:.65rem .75rem; }
+  .work-brand { margin-bottom:.4rem; }
+  .work-sidebar .work-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.12rem; }
+  .work-sidebar .work-nav button { width:100%; min-height:44px; padding:.3rem .2rem; text-align:center; font-size:.82rem; line-height:1.15; }
+  .work-sidebar .work-side-group:not(.work-current-summary) { display:inline-flex; margin-top:.4rem; padding-top:.35rem; border-top:0; margin-right:.75rem; }
+  .work-sidebar .work-legacy-link { margin-top:.35rem; padding:.3rem .1rem; }
+}

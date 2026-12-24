@@ -12,6 +12,8 @@ import { CineViewer } from "./cine-viewer";
 import { SpirometryViewer } from "./spirometry-viewer";
 import { DeveloperSandbox } from "./DeveloperSandbox";
 import { ClinicalOverview, ClinicalExaminations, ClinicalInvestigations, ClinicalFeedback, clinicalTime } from "./clinical-workspace";
+import { ClinicalCitationList } from "./ClinicalCitationList";
+import { MAX_CITATIONS, updateCitations } from "./citation-view.mjs";
 import { LearningProgress } from "./LearningProgress";
 import { CaseLibrary } from "./CaseLibrary";
 import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
@@ -500,12 +502,16 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
     <form className="work-form" onSubmit={event => { event.preventDefault(); startReview(); }}>
       <fieldset disabled={disabled}>
         {(clinical || p.data.platform || p.data.pulse_investigations) && <fieldset className="work-evidence"><legend>{clinical ? "Recorded clinical evidence" : "Released artifact evidence"}</legend>
-          {released.map(({ id, label, orderId }, index) =>
-            <label key={id}><input type="checkbox" checked={draft.cited.includes(id)} onChange={event =>
-              edit({ ...draft, cited: event.target.checked ? [...draft.cited, id] : draft.cited.filter(value => value !== id) })} />
+          {clinical && <ClinicalCitationList key={p.target_id} items={clinical.evidence} cited={draft.cited}
+            change={(id,checked)=>edit({...draft,cited:updateCitations(draft.cited,id,checked)})}/>}
+          {released.filter(item=>!clinical?.evidence.some(e=>e.id===item.id)).map(({ id, label, orderId }, index) =>
+            <label key={id}><input type="checkbox" checked={draft.cited.includes(id)} disabled={!draft.cited.includes(id)&&draft.cited.length>=MAX_CITATIONS} onChange={event =>
+              edit({ ...draft, cited:updateCitations(draft.cited,id,event.target.checked) })} />
               Cite {label} {index ? "(" + (index + 1) + ") " : ""}· {orderId.slice(-8)}
             </label>)}
-          {!released.length && <p>No artifact has been released.</p>}
+          {!clinical && released.length>0&&<p className="work-muted">Submission limit: {draft.cited.length} / {MAX_CITATIONS} citations selected.</p>}
+          {!clinical && draft.cited.length>=MAX_CITATIONS&&<p role="status">Citation limit reached. Remove an existing citation before adding another.</p>}
+          {!clinical && !released.length && <p>No artifact has been released.</p>}
           {missing.map(id => <label key={id}><input type="checkbox" checked onChange={() =>
             edit({ ...draft, cited: draft.cited.filter(value => value !== id) })} />Remove unavailable evidence {id}</label>)}
         </fieldset>}
@@ -557,7 +563,7 @@ function ReviewScreen({ review, current, busy, error, back, again, confirm, diag
         <small>{item.historicalDaysBefore === undefined ? "Acquired " : "Chart checked "}{item.acquiredAt === null ? "unknown" : formatTime(item.acquiredAt)} · Released {item.releasedAt === null ? "unknown" : formatTime(item.releasedAt)}</small>
         {item.historicalDaysBefore !== undefined && <small>{item.historicalDaysBefore === null
           ? "Prior result unavailable." : `Historical sample ${item.historicalDaysBefore} days before this encounter.`}</small>}
-        {item.checksum && <small className="work-checksum">SHA-256 {item.checksum}</small>}</div></li>)}</ul> : <p>No artifact selected.</p>}
+        {item.checksum && <small className="work-checksum">SHA-256 {item.checksum}</small>}</div></li>)}</ul> : <p>No evidence selected.</p>}
     {!!review.automaticEvidence.length && <><h3>Released fixture results</h3>
       <p>These results are included automatically by the authority.</p>
       <ul>{review.automaticEvidence.map(item => <li key={item.id}>{item.id}</li>)}</ul></>}

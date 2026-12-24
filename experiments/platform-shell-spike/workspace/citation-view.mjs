@@ -1,0 +1,26 @@
+/** Filter only the public evidence fields already displayed by the workspace.
+ * Selection is never modified, and original chronology/index stays stable. */
+const strings=items=>Array.isArray(items)?items.filter(v=>typeof v==="string"):[];
+const names=items=>Array.isArray(items)?items.map(v=>v?.name).filter(v=>typeof v==="string"):[];
+export function citationRows(items,cited,filter,query){
+  if(!Array.isArray(items)||!Array.isArray(cited)||typeof query!=="string"||
+    !["all","cited","interview","examination","investigation"].includes(filter))return [];
+  const q=query.trim().toLocaleLowerCase(),selected=new Set(cited);
+  return items.map((item,index)=>({item,index})).filter(({item})=>{
+    if(!item||typeof item.label!=="string"||typeof item.id!=="string"||
+      !["interview","examination","investigation"].includes(item.kind))return false;
+    if(filter==="cited"&&!selected.has(item.id)||filter!=="all"&&filter!=="cited"&&filter!==item.kind)return false;
+    if(!q)return true;
+    const b=item.body||{};
+    const terms=[item.label,b.question,b.answer,...strings(b.findings),...strings(b.notes),
+      ...names(b.measurements),...names(b.qualitative)].filter(v=>typeof v==="string");
+    return terms.some(v=>v.toLocaleLowerCase().includes(q));
+  });
+}
+
+// Mirror the authority and persistent-draft maximum; neither is relaxed.
+export const MAX_CITATIONS=64;
+export function updateCitations(cited,id,checked){
+  if(checked)return cited.includes(id)||cited.length>=MAX_CITATIONS?cited:[...cited,id];
+  return cited.includes(id)?cited.filter(value=>value!==id):cited;
+}
