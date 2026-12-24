@@ -600,3 +600,36 @@ reconfirmed against ebb052c at 02:56 CET, main 851e36e unchanged.
 ### Mixed practice verification complete (03:01 CET)
 
 Verifier 008 completed at 03:01:21 CET. Native Gate A: 303 tests run, 2 optional skips, zero failures; generated contracts passed. Platform Python 34, JS 58; player Python 24, JS 42; workspace 69; production build and actual Chromium clinical-browser workflow all passed, including mixed practice, union catalog, submission and reload. The branch retains all earlier focused model contracts; case family is withheld until feedback, but available investigations may hint at the family. No actual medical or clinical validation. Next: standalone deterministic measurement uncertainty, then consider integration under a separate versioned practice contract.
+
+### Synthetic laboratory uncertainty foundation (03:05 CET)
+
+Added standalone fictional-lab-variation/1 adapter. It separates bounded
+analyte-specific encounter bias (stable across panels for the same analyte)
+from independent order/time/panel variation using domain-separated SHA-256;
+does not mutate latent patient state. Exact panel schema, units, references,
+finite values and identity are checked. It recalculates haematocrit, MCH,
+MCHC, ABG bicarbonate and reference saturation, iron saturation and
+chemistry gap/albumin adjustment from released rounded measurements.
+Chemistry total CO2 is independently measured, not forced equal to ABG
+bicarbonate. Qualitative urine, imaging, ECG and older models are explicitly
+not supported by this adapter. Numerical bounds are illustrative authored
+values, not clinical precision estimates; the research notes immediately
+above explain the qualitative evidence. No treatment or diagnostic
+recommendations are implied.
+
+Test-first import failure observed before implementation. Fixed test-only
+Unicode labels after initial run. Seven focused tests pass: exact replay,
+domain separation, identities, visible derived arithmetic, borderline
+ferritin marker crossing, malformed data rejection and all five synthetic
+model families. Complete non-native Gate A ran 310 tests with 26 optional
+skips and zero failures (102.5 s). Additional synthetic sweep: 1,200 model
+profiles at three times, 18,720 eligible panels (CBC/ABG/chemistry 3,600
+each, CRP 2,160, ferritin/iron studies/sTfR 1,440 each, lactate/BHB 720 each),
+no errors. No real data used.
+
+This foundation is not yet connected to the player. Next: explicit
+mixed-practice/2 contract using the same private patient as practice/1 for
+the same seed, but distinct case identity and capture method. Compute
+supports from immutable measured bodies and revalidate on restore; never
+silently change existing practice/1/legacy measurements or ECG/urinalysis.
+Add actual browser workflow and prove borderline evidence behavior.
