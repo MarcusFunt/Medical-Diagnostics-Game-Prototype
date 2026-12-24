@@ -80,3 +80,58 @@ The public demo is distributed under the Open Database License v1.0. Review its
 attribution and share-alike requirements before distributing derived databases.
 Full MIMIC-IV is separately credentialed and has different access terms. This
 tool pins the public demo only.
+
+
+## Strict paired arterial blood-gas coverage audit
+
+The `arterial-audit` command is deliberately different from a single-item
+cohort lookup. It checks the complete matched specimen and its provenance,
+not separate first values that could come from different draws. Example for
+a local, already-authorized demo database (the current overnight automated
+tests use **only synthetic fixtures**):
+
+~~~powershell
+python -m tools.mimic_iv arterial-audit --database .local/mimic-iv-demo.sqlite3 --prefix 9:486 --prefix 10:J18 --hours 24
+~~~
+
+Repeat `--prefix VERSION:CODE` for alternative ICD prefixes; codes are
+normalized without decimal points and the cohort uses their union. The
+admission window is inclusive, 1–168 hours. The audit opens the SQLite
+DB read-only and uses one consistent read transaction. Source import metadata
+and relevant source-file checksum records are reported; this is not a new
+verification of the entire database file's contents.
+
+Selection requires linked diagnosis/admission/subject, valid source timestamp,
+positive specimen identity, exactly one explicit arterial type (52033 ART.),
+exactly one pH (50820 units), pCO2 (50818 mm Hg) and pO2 (50821 mm Hg) from
+that same specimen and chart time. Missing, duplicate, nonfinite,
+out-of-sanity-range or incompatible-unit values are excluded with recorded
+reasons; no separate measurements are paired across draws. The first valid,
+complete specimen per admission is used. Simultaneous earliest complete
+specimens are ambiguous and that admission is excluded rather than selecting
+an arbitrary database ID. Coded admissions and distinct subjects are counted
+separately because repeat admissions are not independent patients.
+
+Optional calculated bicarbonate (50803 mEq/L), oxygen percentage (50816 %),
+O2 flow (50815 L/min), and presence of an intubation field (50812) also require
+one same-specimen, same-time record. Missing, duplicate, mismatched-time and
+invalid-value/units are classified separately; none become normal or zero.
+Numeric guards are very broad data sanity checks, not clinical cutoffs.
+An observed oxygen percentage of 21 alone does **not** establish room air;
+an intubation field's presence does not establish intubation, its absence
+does not exclude it. Charted oxygen devices and timing are not yet joined.
+
+Output includes counts and min/median/max only for three or more validated
+values, plus source units and missingness. No subject, admission or specimen
+identifiers, timestamps or raw rows are output. These hospital-coded cohorts
+may be small, selected, treated, overlapping or unrelated to the active cause.
+Do not treat results as a clinical target distribution or fit a patient model
+without further evidence. Keep acquired data outside the repository and
+respect the dataset's ODbL attribution and sharing terms.
+
+Validation: `python -m unittest discover -s platform_tests -p test_mimic_arterial_audit.py -v`
+uses fictional synthetic SQLite and gzip CSV fixtures; it exercises selection,
+wrong subject/units, invalid dates/numerics, duplicates, nonarterial and
+ambiguous specimens, missing oxygen context, small-cell suppression,
+concurrent DB modification isolation, CLI and import provenance. No real
+patient data is required or included.

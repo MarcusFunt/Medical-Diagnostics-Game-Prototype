@@ -355,3 +355,32 @@ matched; original main still 851e36e. No live patient/model or deployment.
 Next: build strict aggregate ABG audit using synthetic fixtures only (do not
 copy or use real patient rows in any test), then research/implement an
 additional well-scoped acid-base mechanism if time permits.
+## 02:31 CET data-quality checkpoint
+
+Added `python -m tools.mimic_iv arterial-audit` (tools/mimic_iv/arterial.py)
+with parameterized ICD prefix union, consistent read-only SQLite snapshot,
+strict matched admission/subject/specimen/time, explicit arterial type, exact
+units, duplicate/missing/invalid reasons, first unambiguous complete sample
+per admission, distinct subject counts, oxygen-context unknowns and tiny-group
+summary suppression. No patient IDs, raw rows or timestamps are exported.
+Optional fields remain missing when incompatible and 21 percent does not
+establish room air. Source metadata and relevant file hashes accompany
+aggregate report. README documents CLI, scope and limitations.
+
+Eight synthetic tests include malformed and venous specimens, duplicate
+records and time conflicts, wrong subjects/units, invalid extreme values and
+dates, simultaneous earliest samples, optional context quality, cohort
+normalization, CLI, concurrent database update, and real synthetic gzip
+CSV -> imported SQLite -> audit with source hashes. Red-first concurrency
+showed a mixed read snapshot; fixed with one read transaction. The synthetic
+test then exposed a Windows SQLite writer cleanup lock and the actual importer
+rejected empty mandatory tables in the round trip, both fixed in fixtures.
+Final platform Python suite: 34 run, all passed. CLI help verified. No actual
+patient rows were used for this implementation/test; previous read-only
+aggregate exploratory counts are documented separately. New audit has not
+yet been run on the public demo DB, and no data fit is claimed.
+
+Next research/implementation: bounded acid-base composition with independent
+ketotic and lactate-associated acid burdens, overlapping lactate and glucose,
+shared serum total CO2/anion gap/arterial pH and empirical respiratory
+compensation (not treatment). Preserve the earlier non-ketotic model.
