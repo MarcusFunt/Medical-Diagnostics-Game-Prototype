@@ -6,6 +6,8 @@ validated physiological engine or a mapping to Pulse.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
+from types import MappingProxyType
 
 from contracts.platform_v1 import canonical_sha256
 import anaemia_pathology
@@ -31,8 +33,62 @@ ACID_BASE_MODEL = "adult-acid-base-v9"
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
-SIGNAL_MODELS = {*ACUTE_MODELS, *COMPOSED_MODELS, RESPIRATORY_MODEL, ACID_BASE_MODEL}
-SUPPORTED_MODELS = {MODEL, LAB_MODEL, *SIGNAL_MODELS}
+# Immutable version-specific capabilities. New global labels must never
+# implicitly add an investigation/exam to an already published case contract.
+@dataclass(frozen=True)
+class CaseCapabilities:
+    investigations: tuple[str, ...]
+    managed_panels: frozenset[str]
+    examinations: tuple[str, ...]
+    requires_shared_patient: bool
+    waveform_ecg: bool
+    modality_gaps: bool
+
+    def __post_init__(self):
+        if (len(set(self.investigations)) != len(self.investigations)
+                or len(set(self.examinations)) != len(self.examinations)
+                or not self.managed_panels.issubset(self.investigations)
+                or self.waveform_ecg and ("ecg" not in self.investigations or not self.requires_shared_patient)):
+            raise ValueError("invalid case capability contract")
+
+
+_BASE_EXAMS = ("general", "respiratory", "cardiovascular", "pallor", "abdomen")
+_BASE_INVESTIGATIONS = ("cbc", "ferritin", "chest_xray", "crp", "ecg")
+_CHEM_INVESTIGATIONS = ("cbc", "chemistry", "abg", "ferritin", "chest_xray", "crp", "ecg")
+_URINE_INVESTIGATIONS = _CHEM_INVESTIGATIONS + ("urinalysis",)
+_IRON_INVESTIGATIONS = ("cbc", "chemistry", "abg", "ferritin", "iron_studies",
+                        "soluble_transferrin_receptor", "chest_xray", "crp", "ecg", "urinalysis")
+_CHEM_PANELS = frozenset(("cbc", "chemistry", "abg"))
+_URINE_PANELS = _CHEM_PANELS | {"urinalysis"}
+_IRON_PANELS = _URINE_PANELS | {"ferritin", "iron_studies", "soluble_transferrin_receptor", "crp"}
+
+
+def _legacy_capability(investigations, panels, shared=True, waveform=True):
+    return CaseCapabilities(investigations, frozenset(panels), _BASE_EXAMS, shared, waveform, waveform)
+
+
+CASE_CAPABILITIES = MappingProxyType({
+    MODEL: _legacy_capability(_BASE_INVESTIGATIONS, {"cbc"}, shared=False, waveform=False),
+    LAB_MODEL: _legacy_capability(_CHEM_INVESTIGATIONS, _CHEM_PANELS, waveform=False),
+    MULTIMODAL_MODEL: _legacy_capability(_URINE_INVESTIGATIONS, _URINE_PANELS),
+    COMPOSED_MODEL: _legacy_capability(_IRON_INVESTIGATIONS, _IRON_PANELS),
+    VARIED_MODEL: _legacy_capability(_IRON_INVESTIGATIONS, _IRON_PANELS),
+    METABOLIC_MODEL: _legacy_capability(_URINE_INVESTIGATIONS, _URINE_PANELS),
+    MULTISYSTEM_MODEL: _legacy_capability(_IRON_INVESTIGATIONS, _IRON_PANELS),
+    RESPIRATORY_MODEL: _legacy_capability(("cbc", "chemistry", "abg", "chest_xray", "crp", "ecg", "urinalysis"),
+                                          _URINE_PANELS | {"crp"}),
+    ACID_BASE_MODEL: _legacy_capability(("cbc", "chemistry", "abg", "chest_xray", "crp", "ecg",
+                                        "beta_hydroxybutyrate", "lactate"),
+                                        _CHEM_PANELS | {"beta_hydroxybutyrate", "lactate"}),
+})
+SIGNAL_MODELS = frozenset(version for version, capability in CASE_CAPABILITIES.items() if capability.waveform_ecg)
+SUPPORTED_MODELS = frozenset(CASE_CAPABILITIES)
+
+
+def case_capabilities(version):
+    if type(version) is not str or version not in CASE_CAPABILITIES:
+        raise ValueError("unsupported case capability contract")
+    return CASE_CAPABILITIES[version]
 OWNER = "authored-case/1"
 MAX_TIME_MS = 2**31 - 1
 

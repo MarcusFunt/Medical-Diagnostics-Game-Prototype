@@ -659,3 +659,36 @@ dirty source hashes reconfirmed unchanged at 03:10 CET.
 Next: freeze old case capability allowlists and snapshot/acquisition replay
 fingerprints so new investigations cannot leak into prior saved cases.
 Then add a bounded fictional renal filtration/accumulation mechanism.
+
+### Immutable case capabilities and historical replay fixtures (03:19 CET)
+
+Reproduced a structural bug: registering a hypothetical new global
+investigation automatically exposed it in all nine existing model versions;
+an unknown model could also inherit generic reports. New examinations were
+likewise not scoped. Added frozen per-version capability contracts with
+explicit ordered investigations, managed panel set, examination allowlist,
+shared patient requirement, ECG waveform support and modality-gap display.
+Authority commands, projections, lab management and restore requirements
+consult the same contract. This is intentionally behavior-preserving for
+all old versions; a future new model can expose only what it actually
+models instead of inheriting ABG, ECG, urine or unrelated written reports.
+
+Six focused tests pass, including the red-first leak reproduction and
+explicit nine-version capability lists. Eleven pre-refactor SHA-256 golden
+fingerprints cover 37 fictional cases (three seeds for each of v1-v9 and
+five seeds each for mixed-practice/1 and /2), 111 snapshots at 0/2/6 h,
+594 managed lab captures. All match exactly after refactor; the golden
+metadata fingerprint also pins the old ordered labels, timings and
+diagnosis catalogs. These fingerprints detect incompatible changes; do
+not casually regenerate them for new case versions. Existing timings still
+live in global specs, so an intentional timing or label change requires a
+versioned design or deliberate migration, not an unnoticed edit.
+
+Full non-native Gate A ran 320 tests with 26 optional skips and no failures
+(105.3 s) before the additional metadata-only regression; all 10 player
+clinical tests passed. Metadata-only focused rerun passed. Native and
+browser last passed on preceding measured-practice commit, so do not claim
+those suites were rerun for this refactor. Next: renal filtration and
+creatinine kinetics as a standalone synthetic model. Preserve case versions
+and both practice-family selections; add renal case explicitly, never
+append it to the old practice family tuple.

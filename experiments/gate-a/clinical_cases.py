@@ -508,7 +508,7 @@ def answer_many(model, question, topics, patient=None):
     return refs, " ".join(answers), supports, roles
 
 def exam(model, time_ms, exam_id, patient=None):
-    if exam_id not in EXAMS:
+    if exam_id not in examinations_for(model):
         raise ValueError("unknown examination")
     values = patient_state.values_for(model, time_ms, patient)
     s = patient_state.legacy_values(values)
@@ -571,11 +571,12 @@ def exam(model, time_ms, exam_id, patient=None):
         body["vitals"] = vitals(s)
     return body, support
 
+def examinations_for(model):
+    return {key: EXAMS[key] for key in patient_state.case_capabilities(model["version"]).examinations}
+
+
 def investigations_for(model):
-    managed_only = set(laboratory.PANELS) | set(laboratory.ACID_BASE_PANELS) | {"urinalysis", "iron_studies", "soluble_transferrin_receptor"}
-    return {key: value for key, value in INVESTIGATIONS.items()
-            if (key not in managed_only or laboratory.managed(key, model["version"]))
-            and not (model["version"] in (patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL) and key == "ferritin")}
+    return {key: INVESTIGATIONS[key] for key in patient_state.case_capabilities(model["version"]).investigations}
 
 
 def report(model, time_ms, test_id, patient=None, *, measured_body=None):
@@ -698,12 +699,12 @@ def projection(play):
             presenting["model_version"] = practice_version
     result = {
         "presentation": presenting, "current_vitals": vitals(state_at(model, play["elapsed_ms"], play.get("shared_patient"))),
-        "exams": [{"id": k, "label": v} for k, v in EXAMS.items()],
+        "exams": [{"id": k, "label": v} for k, v in examinations_for(model).items()],
         "investigations": [{"id": k, "label": v["label"]} for k, v in investigations_for(model).items()],
         "diagnosis_catalog": [{"id": k, "label": v} for k, v in diagnosis_catalog_for(model, practice).items()],
         "orders": orders, "evidence": [public_evidence(e) for e in clinical["evidence"]],
     }
-    if model["version"] in patient_state.SIGNAL_MODELS:
+    if patient_state.case_capabilities(model["version"]).modality_gaps:
         result["unavailable_modalities"] = list(MODALITY_GAPS)
     if model["version"] == patient_state.ACID_BASE_MODEL:
         result["unavailable_modalities"].append({"label": "Urinalysis",
@@ -1491,7 +1492,7 @@ def validate_state(play, connection=None):
                      else make_case(model["seed"], model["version"]))
     if expected_case != play["_private_case"]:
         raise ValueError("case version mismatch")
-    if model["version"] in {patient_state.LAB_MODEL, *patient_state.SIGNAL_MODELS} and "shared_patient" not in play:
+    if patient_state.case_capabilities(model["version"]).requires_shared_patient and "shared_patient" not in play:
         raise ValueError("missing shared patient for laboratory model")
     state_at(model, play["elapsed_ms"])
     if "shared_patient" in play:

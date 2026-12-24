@@ -83,12 +83,8 @@ URINE_QUALITATIVE = (
 
 
 def managed(panel, model_version):
-    return ((model_version == patient_state.MODEL and panel == "cbc")
-            or (model_version in {patient_state.LAB_MODEL, *patient_state.SIGNAL_MODELS} and panel in PANELS)
-            or (model_version in patient_state.SIGNAL_MODELS and model_version != patient_state.ACID_BASE_MODEL and panel == "urinalysis")
-            or (model_version in patient_state.ANAEMIA_MODELS and panel in COMPOSED_PANELS)
-            or (model_version == patient_state.RESPIRATORY_MODEL and panel == "crp")
-            or (model_version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_PANELS))
+    capability = patient_state.CASE_CAPABILITIES.get(model_version) if type(model_version) is str else None
+    return capability is not None and type(panel) is str and panel in capability.managed_panels
 
 
 def specifications(panel, model_version):

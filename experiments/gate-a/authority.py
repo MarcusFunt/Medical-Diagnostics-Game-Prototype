@@ -1919,7 +1919,7 @@ class SQLiteAuthority:
         now = play["elapsed_ms"]
         if command.kind == "clinical_examine":
             exam_id = data.get("exam_id")
-            if not isinstance(exam_id, str) or exam_id not in clinical.EXAMS:
+            if not isinstance(exam_id, str) or exam_id not in clinical.examinations_for(model):
                 return Receipt("invalid_command", command.target_id, play["revision"]), False
             body, supports = clinical.exam(model, now, exam_id, play.get("shared_patient"))
             item = clinical.add_evidence(play, "examination", clinical.EXAMS[exam_id], body, supports,
