@@ -384,3 +384,19 @@ Next research/implementation: bounded acid-base composition with independent
 ketotic and lactate-associated acid burdens, overlapping lactate and glucose,
 shared serum total CO2/anion gap/arterial pH and empirical respiratory
 compensation (not treatment). Preserve the earlier non-ketotic model.
+## 02:35 CET acid-base mechanism checkpoint
+
+[ACID-BASE-COMPOSITION.md](ACID-BASE-COMPOSITION.md) documents new separate
+ketotic and lactate-associated acid-burden composition with shared
+bicarbonate, pCO2 compensation, pH, dissolved CO2, sodium/chloride/gap,
+albumin adjustment, blood ketone, lactate and reference oxygenation. The
+observed anion gap is not a unique marker of lactate and lactate may be
+raised within a ketotic-only mechanism. Six focused tests (red then green)
+cover reference and rounded identities, independent contributions, albumin
+and variable ketone-acid coupling, range checks and low observed gap despite
+high lactate. 12,000 synthetic sensitivity draws documented. Full non-native
+Gate A 287 tests run, 26 optional/native skips, no failures. No treatment,
+actual clinical data/diagnosis or calibration claim; not yet playable.
+Next: pinned bounded profiles and case-version-specific syndrome labels;
+do not penalize clinically defensible lactate contribution in a ketotic
+case if the model does not establish a separate cause.
