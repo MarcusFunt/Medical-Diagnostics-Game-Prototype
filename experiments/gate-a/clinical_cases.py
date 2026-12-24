@@ -17,6 +17,8 @@ import anaemia_population
 import acute_pathology
 import metabolic_population
 import multisystem_population
+import respiratory_population
+import respiratory_pathology
 import clinical_laboratory as laboratory
 import clinical_ecg
 
@@ -26,6 +28,7 @@ ACUTE_RUBRIC = "adult-acute-rubric-v3"
 COMPOSED_RUBRIC = "adult-anaemia-composition-rubric/2"
 METABOLIC_RUBRIC = "adult-metabolic-rubric/1"
 MULTISYSTEM_RUBRIC = "adult-multisystem-rubric/1"
+RESPIRATORY_RUBRIC = "adult-respiratory-rubric/1"
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
@@ -183,9 +186,9 @@ def model_topics(question, results, include_unknown=False):
     return {"status": "success", "topic_ids": ordered_topics(question, list(set(topics)))}
 
 
-def classify_many(question):
+def classify_many(question, model_version=None):
     parts, unknown = interview_plan(question)
-    topics = [classify(part) for part in parts]
+    topics = [classify(part, model_version) for part in parts]
     if unknown:
         topics.append("unknown")
     return ordered_topics(question, list(set(topics)))
@@ -211,6 +214,13 @@ def make_case(seed, version=MODEL_VERSION):
     if version == patient_state.MULTIMODAL_MODEL:
         model.update({"volume_depletion": seed % 6 in (3, 5),
                       "hyperglycemia": seed % 6 in (4, 5)})
+    if version == patient_state.RESPIRATORY_MODEL:
+        respiratory = respiratory_population.profile(seed)
+        selection = respiratory["pathologies"]
+        model.update(respiratory)
+        model.update({"infection": respiratory_pathology.INFECTION in selection,
+                      "asthma": respiratory_pathology.OBSTRUCTION in selection,
+                      "iron_deficiency": False})
     if version == patient_state.MULTISYSTEM_MODEL:
         mixed = multisystem_population.profile(seed)
         selection = mixed["pathologies"]
@@ -246,6 +256,8 @@ def make_case(seed, version=MODEL_VERSION):
     }
 
 def diagnoses(model):
+    if model["version"] == patient_state.RESPIRATORY_MODEL:
+        return [key for key, present in (("pneumonia", model["infection"]), ("asthma", model["asthma"])) if present]
     if model["version"] == patient_state.MULTISYSTEM_MODEL:
         return [key for key, present in (("iron_deficiency_anemia", model["iron_deficiency"]),
                 ("anemia_of_inflammation", model["anemia_of_inflammation"]),
@@ -269,6 +281,10 @@ def vitals(state):
             "blood_pressure": state["blood_pressure"]}
 
 def presentation(model):
+    if model["version"] == patient_state.RESPIRATORY_MODEL:
+        return {"age": model["age"], "sex": model["sex"], "chief_complaint": "Shortness of breath and cough",
+                "setting": "Adult assessment unit", "initial_vitals": vitals(state_at(model, 0)),
+                "model_version": model["version"]}
     if model["version"] == patient_state.MULTISYSTEM_MODEL:
         return {"age": model["age"], "sex": model["sex"],
                 "chief_complaint": "Tiredness with recent thirst",
@@ -289,10 +305,12 @@ def presentation(model):
         "model_version": model["version"],
     }
 
-def classify(question):
+def classify(question, model_version=None):
     # Pain on breathing or coughing is a chest-pain question.
     if re.search(dict(TOPICS)["chest_pain"], question.lower()):
         return "chest_pain"
+    if model_version == patient_state.RESPIRATORY_MODEL and re.search(r"wheez|chest tight", question, re.I):
+        return "history" if re.search(r"before|prior|previous|past|spells|episodes", question, re.I) else "breath"
     return next((name for name, pattern in TOPICS if re.search(pattern, question.lower())), "unknown")
 
 def topic_ids():
@@ -309,6 +327,20 @@ _BROAD_HISTORY = re.compile(
 def history_report(model, question, answers):
     """Return only the history facts actually requested, with uncertainty for other parts."""
     parts = interview_parts(question)
+    if model["version"] == patient_state.RESPIRATORY_MODEL:
+        known, unknown = False, False
+        for part in parts:
+            if _FAMILY_HISTORY.search(part):
+                unknown = True
+            elif re.search(r"\basthma\b|wheez|chest tight", part, re.I) and (
+                    classify(part, model["version"]) == "history" or re.search(r"\basthma\b", part, re.I)):
+                known = True
+            elif classify(part, model["version"]) in ("history", "unknown"):
+                unknown = True
+        if not known:
+            return answers["unknown"], []
+        text = answers["history"] + (" " + answers["unknown"] if unknown else "")
+        return text, (["asthma"] if model["phenotype"]["prior_wheeze"] else [])
     composed = model["version"] in patient_state.ANAEMIA_MODELS
     known, unknown = False, False
     for part in parts:
@@ -336,7 +368,7 @@ def history_report(model, question, answers):
 
 def answer(model, question, topic=None, patient=None):
     if topic is None:
-        topic = classify(question)
+        topic = classify(question, model["version"])
     if topic not in topic_ids():
         raise ValueError("unknown interview topic")
     if patient is not None and patient["model_version"] != model["version"]:
@@ -347,6 +379,15 @@ def answer(model, question, topic=None, patient=None):
     support = []
     if topic == "history":
         text, support = history_report(model, question, answers)
+        return topic, text, support
+    if model["version"] == patient_state.RESPIRATORY_MODEL:
+        text = answers.get(topic, answers["unknown"])
+        if topic in ("cough", "sputum", "fever", "chest_pain", "breath", "presenting") and (
+                "cough" in text.lower() or "feverish and shivery" in text.lower()
+                or "hurts on one side" in text.lower() or "breathless" in text.lower()):
+            support.append("pneumonia")  # compatible symptom, not cause confirmation
+        if topic == "breath" and "wheezing sound" in text:
+            support.append("asthma")
         return topic, text, support
     if model["version"] == patient_state.MULTISYSTEM_MODEL:
         text = answers.get(topic, answers["unknown"])
@@ -416,6 +457,23 @@ def exam(model, time_ms, exam_id, patient=None):
         "pallor": ["Conjunctival and palmar pallor present." if iron else "No evident conjunctival or palmar pallor."],
         "abdomen": ["Abdomen soft and non-tender.", "No palpable organ enlargement."],
     }[exam_id]
+    if model["version"] == patient_state.RESPIRATORY_MODEL:
+        wheeze = values["state.airway_wheeze"]["value"] == "present"
+        if exam_id == "respiratory":
+            findings = []
+            if infection:
+                findings.extend(["Focal inspiratory crackles at the right base.", "Reduced air entry at the right base."])
+            else:
+                findings.append("No focal crackles.")
+            findings.append("Diffuse expiratory wheeze." if wheeze else "No diffuse wheeze.")
+        elif exam_id == "general":
+            findings[-1] = "Alert, breathing more rapidly." if s["respiratory_rate"] > 22 else "Alert, no obvious distress at rest."
+        support = []
+        if exam_id == "respiratory" and infection:
+            support.append("pneumonia")
+        if exam_id == "respiratory" and wheeze:
+            support.append("asthma")
+        return {"findings": findings, **({"vitals": vitals(s)} if exam_id == "general" else {})}, support
     if exam_id == "general" and model.get("volume_depletion"):
         findings[-1] = "Mucous membranes appear dry."
     support = []
@@ -443,7 +501,8 @@ def exam(model, time_ms, exam_id, patient=None):
 def investigations_for(model):
     managed_only = set(laboratory.PANELS) | {"urinalysis", "iron_studies", "soluble_transferrin_receptor"}
     return {key: value for key, value in INVESTIGATIONS.items()
-            if key not in managed_only or laboratory.managed(key, model["version"])}
+            if (key not in managed_only or laboratory.managed(key, model["version"]))
+            and not (model["version"] == patient_state.RESPIRATORY_MODEL and key == "ferritin")}
 
 
 def report(model, time_ms, test_id, patient=None):
@@ -463,6 +522,8 @@ def report(model, time_ms, test_id, patient=None):
         body = {"measurements": [measurement("Ferritin", s["ferritin"], "µg/L", "15–150")],
                 "notes": ["Ferritin can rise with inflammation."]}
     elif test_id == "chest_xray":
+        if model["version"] == patient_state.RESPIRATORY_MODEL:
+            infection = values["state.radiographic_opacity"]["value"] == "present"
         body = {"findings": ["Right lower-zone air-space opacity.", "No pleural effusion."]
                 if infection else ["No focal air-space opacity.", "No pleural effusion."],
                 "notes": ["Fictional written report. No radiograph image is available."]}
@@ -477,6 +538,10 @@ def report(model, time_ms, test_id, patient=None):
     else:
         raise ValueError("unavailable investigation")
     support = []
+    if model["version"] == patient_state.RESPIRATORY_MODEL:
+        if test_id == "chest_xray" and infection:
+            support.append("pneumonia")
+        return body, support
     if model["version"] == patient_state.MULTISYSTEM_MODEL:
         if laboratory.managed(test_id, model["version"]):
             roles = set(laboratory.evidence_roles(body, model["sex"], test_id))
@@ -555,6 +620,8 @@ def public_case(case):
         label = "Adult assessment · fatigue"
     if case["clinical_model"]["version"] == patient_state.VARIED_MODEL:
         label += " (varied)"
+    if case["clinical_model"]["version"] == patient_state.RESPIRATORY_MODEL:
+        label = "Adult respiratory assessment"
     if case["clinical_model"]["version"] == patient_state.MULTISYSTEM_MODEL:
         label = "Adult mixed-system assessment"
     if case["clinical_model"]["version"] == patient_state.METABOLIC_MODEL:
@@ -588,7 +655,9 @@ def validate_submission(play, payload):
         "cited_evidence_ids": list(cited),
         "evidence_snapshot": [public_evidence(e) for e in play["clinical"]["evidence"]],
         "submitted_at_ms": play["elapsed_ms"], "evidence_cutoff_ms": play["elapsed_ms"],
-        **({"rubric_version": MULTISYSTEM_RUBRIC}
+        **({"rubric_version": RESPIRATORY_RUBRIC}
+           if play["_private_case"]["clinical_model"]["version"] == patient_state.RESPIRATORY_MODEL else
+           {"rubric_version": MULTISYSTEM_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.MULTISYSTEM_MODEL else
            {"rubric_version": METABOLIC_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.METABOLIC_MODEL else
@@ -666,11 +735,15 @@ def grade(play, submission):
                        patient_state.COMPOSED_MODEL: COMPOSED_RUBRIC,
                        patient_state.VARIED_MODEL: COMPOSED_RUBRIC,
                        patient_state.METABOLIC_MODEL: METABOLIC_RUBRIC,
-                       patient_state.MULTISYSTEM_MODEL: MULTISYSTEM_RUBRIC}.get(model["version"])
+                       patient_state.MULTISYSTEM_MODEL: MULTISYSTEM_RUBRIC,
+                       patient_state.RESPIRATORY_MODEL: RESPIRATORY_RUBRIC}.get(model["version"])
     if (rubric is not None and rubric != expected_rubric
             or model["version"] == patient_state.METABOLIC_MODEL and rubric != METABOLIC_RUBRIC
-            or model["version"] == patient_state.MULTISYSTEM_MODEL and rubric != MULTISYSTEM_RUBRIC):
+            or model["version"] == patient_state.MULTISYSTEM_MODEL and rubric != MULTISYSTEM_RUBRIC
+            or model["version"] == patient_state.RESPIRATORY_MODEL and rubric != RESPIRATORY_RUBRIC):
         raise ValueError("unsupported clinical rubric")
+    if model["version"] == patient_state.RESPIRATORY_MODEL:
+        return grade_respiratory(play, submission)
     if model["version"] == patient_state.MULTISYSTEM_MODEL:
         return grade_multisystem(play, submission)
     if model["version"] in patient_state.COMPOSED_MODELS:
@@ -1061,6 +1134,98 @@ def grade_multisystem(play, submission):
             {"title": "Jimenez et al., acute hydration and plasma volume", "url": "https://pubmed.ncbi.nlm.nih.gov/10367716/"},
             {"title": "Glucose-associated diuresis, exploratory study", "url": "https://pubmed.ncbi.nlm.nih.gov/32386325/"},
         ],
+    }
+
+
+def respiratory_evidence_roles(item):
+    """Read only visible respiratory observations; ABG describes severity."""
+    body = item.get("body")
+    if not isinstance(body, dict):
+        return set()
+    roles = set()
+    if item.get("kind") == "interview":
+        text = body.get("answer")
+        if not isinstance(text, str):
+            return roles
+        if "I've had spells of wheezing and chest tightness before this illness." in text:
+            roles.add("prior_episodic_wheeze")
+        if any(phrase in text for phrase in ("I've had a cough", "yellowish phlegm", "felt feverish and shivery",
+                                              "hurts on one side", "short of breath", "more breathless than usual")):
+            roles.add("compatible_respiratory_history")
+    elif item.get("kind") == "examination":
+        findings = body.get("findings")
+        if isinstance(findings, list):
+            if "Diffuse expiratory wheeze." in findings:
+                roles.add("diffuse_wheeze")
+            if "Focal inspiratory crackles at the right base." in findings:
+                roles.add("focal_crackles")
+    elif item.get("kind") == "investigation" and item.get("label") == INVESTIGATIONS["chest_xray"]["label"]:
+        findings = body.get("findings")
+        if isinstance(findings, list) and "Right lower-zone air-space opacity." in findings:
+            roles.add("focal_opacity")
+    return roles
+
+
+def grade_respiratory(play, submission):
+    model = play["_private_case"]["clinical_model"]
+    truth = set(diagnoses(model))
+    selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
+    cited = set(submission["cited_evidence_ids"])
+    evidence = play["clinical"]["evidence"]
+    roles = {role for item in evidence if item["id"] in cited for role in respiratory_evidence_roles(item)}
+    pathways = {
+        "pneumonia": [("focal air-space opacity in the written chest radiograph report", {"focal_opacity"}),
+                      ("compatible respiratory history or focal crackles", {"compatible_respiratory_history", "focal_crackles"})],
+        "asthma": [("reported previous episodic wheeze and chest tightness", {"prior_episodic_wheeze"}),
+                   ("current diffuse expiratory wheeze on examination", {"diffuse_wheeze"})],
+    }
+    supported = {diagnosis for diagnosis, checks in pathways.items()
+                 if all(roles & alternatives for _, alternatives in checks)}
+    cited_findings, missing_findings = [], []
+    for diagnosis in sorted(selected):
+        if diagnosis not in pathways:
+            missing_findings.append(f"{DIAGNOSES[diagnosis]}: no modeled evidence pathway in this case family.")
+            continue
+        for description, alternatives in pathways[diagnosis]:
+            target = cited_findings if roles & alternatives else missing_findings
+            target.append(f"{DIAGNOSES[diagnosis]}: {description}.")
+    ordered = {o["test_id"] for o in play["clinical"]["orders"].values()}
+    released = {o["test_id"] for o in play["clinical"]["orders"].values() if o["status"] == "released"}
+    required = {"abg", "chest_xray"} | ({"cbc", "crp"} if model["infection"] else set())
+    status = "correct" if selected == truth else "partial" if selected & truth else "incorrect"
+    explanations = []
+    if model["infection"]:
+        explanations.append("The infectious impairment component contributes to the modeled ventilation/perfusion mismatch and inflammatory response.")
+    if model["asthma"]:
+        explanations.append("The obstruction component contributes to the modeled airflow limitation and gas-exchange impairment independently of ventilatory effort.")
+    return {
+        "rubric_version": RESPIRATORY_RUBRIC, "submitted_at_ms": submission["submitted_at_ms"],
+        "reference_diagnoses": [d for d in DIAGNOSES if d in truth], "reference_explanation": explanations,
+        "dimensions": {
+            "diagnostic_accuracy": {"status": status, "missed": sorted(truth - selected),
+                                    "outside_reference": sorted(selected - truth)},
+            "differential_quality": {"status": "covers_reference" if truth <=
+                (set(submission["differential"]) | set(submission["concurrent_diagnoses"])) else "partial",
+                "ranked": submission["differential"]},
+            "test_selection": {"status": "core_released" if required <= released else "incomplete",
+                               "required": sorted(required), "ordered": sorted(ordered), "released": sorted(released),
+                               "missing_released": sorted(required - released)},
+            "evidence_binding": {"status": "none_cited" if not cited else "supported" if selected <= supported
+                                 else "partial" if selected & supported else "insufficient",
+                                 "cited_count": len(cited), "supported_diagnoses": sorted(supported),
+                                 "missing_diagnoses": sorted(selected - supported),
+                                 "cited_findings": cited_findings, "missing_findings": missing_findings,
+                                 "interpretation": "These findings are illustrative teaching pathways, not validated diagnostic criteria. Blood gases describe the modeled respiratory disturbance, not its specific cause."},
+            "reasoning": {"status": "recorded_unassessed" if submission.get("reasoning") else "not_recorded"},
+        },
+        "key_evidence": [{"item_id": e["id"], "observation": e["label"],
+                          "cited": e["id"] in cited, "supports": e["supports"]} for e in evidence],
+        "uncertainty": {"scope": "Fictional, bounded teaching model. Free-text reasoning is not automatically assessed.",
+                        "cause": "The reference includes a latent obstructive asthma pattern, not definitive asthma confirmation. No organism or definitive airflow-variability test is modeled.",
+                        "interpretation": "Symptoms, examination and radiograph may disagree. Gas exchange and shared pulse are illustrative approximations, not patient-specific measurements."},
+        "sources": [{"title": "Mechanisms of abnormal gas exchange in pneumonia", "url": "https://pubmed.ncbi.nlm.nih.gov/1952203/"},
+                    {"title": "Airway obstruction and V/Q relationships in asthma", "url": "https://pubmed.ncbi.nlm.nih.gov/8442590/"},
+                    {"title": "Severinghaus, reference oxygen dissociation equation", "url": "https://pubmed.ncbi.nlm.nih.gov/35496/"}],
     }
 
 

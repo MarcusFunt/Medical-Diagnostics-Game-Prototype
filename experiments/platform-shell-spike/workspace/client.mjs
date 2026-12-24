@@ -210,7 +210,7 @@ export class WorkspaceClient {
     return status === "committed";
   }
   async start(caseId, providerConfiguration, pulseCondition) {
-    if (!this.canAct() || !(this.snapshot.catalog.includes(caseId) || (["new-clinical", "new-anaemia", "new-anaemia-varied", "new-metabolic", "new-multisystem"].includes(caseId)))) return false;
+    if (!this.canAct() || !(this.snapshot.catalog.includes(caseId) || (["new-clinical", "new-anaemia", "new-anaemia-varied", "new-metabolic", "new-multisystem", "new-respiratory"].includes(caseId)))) return false;
     if (pulseCondition && (providerConfiguration || !this.snapshot.pulseConditions.some(c => c.id === pulseCondition))) return false;
     return this.run(() => this.begin("/api/start", { case_id: caseId, command_id: this.uuid(),
       ...(providerConfiguration ? { provider_configuration: providerConfiguration } : {}),

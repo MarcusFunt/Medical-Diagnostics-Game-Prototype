@@ -74,6 +74,15 @@ class ClinicalBackendTest(unittest.TestCase):
         self.assertEqual(first["projection"]["data"]["clinical"]["presentation"]["model_version"],
                          "adult-multisystem-v7")
 
+    def test_respiratory_start_is_explicit_and_replayable(self):
+        request = {"op": "start", "case_id": "new-respiratory", "command_id": str(uuid.uuid4()),
+                   "database_id": self.db_id}
+        first, replay = backend.handle(request), backend.handle(request)
+        self.assertEqual(first["status"], "committed")
+        self.assertEqual(first["playthrough_id"], replay["playthrough_id"])
+        self.assertEqual(first["projection"]["data"]["clinical"]["presentation"]["model_version"],
+                         "adult-respiratory-v8")
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

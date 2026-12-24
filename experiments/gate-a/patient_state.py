@@ -13,6 +13,8 @@ import anaemia_population
 import acute_pathology
 import metabolic_population
 import multisystem_population
+import respiratory_population
+import respiratory_pathology
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
@@ -22,10 +24,11 @@ COMPOSED_MODEL = "adult-pathology-v4"
 VARIED_MODEL = "adult-pathology-v5"
 METABOLIC_MODEL = "adult-metabolic-v6"
 MULTISYSTEM_MODEL = "adult-multisystem-v7"
+RESPIRATORY_MODEL = "adult-respiratory-v8"
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
-SIGNAL_MODELS = {*ACUTE_MODELS, *COMPOSED_MODELS}
+SIGNAL_MODELS = {*ACUTE_MODELS, *COMPOSED_MODELS, RESPIRATORY_MODEL}
 SUPPORTED_MODELS = {MODEL, LAB_MODEL, *SIGNAL_MODELS}
 OWNER = "authored-case/1"
 MAX_TIME_MS = 2**31 - 1
@@ -38,7 +41,7 @@ UNITS = {
     "state.haemoglobin": "g/L", "state.mcv": "fL",
     "state.white_cells": "10*9/L", "state.ferritin": "ug/L",
     "state.crp": "mg/L", "state.iron_stores": None,
-    "state.iron_availability": None, "state.inflammation": None,
+    "state.iron_availability": None, "state.inflammation": None, "state.airway_wheeze": None, "state.radiographic_opacity": None,
     "state.focal_lung_finding": None, "state.pallor": None, "state.rhythm": None,
     "state.red_cells": "10*12/L", "state.haematocrit": "%", "state.mch": "pg",
     "state.mchc": "g/L", "state.platelets": "10*9/L",
@@ -58,6 +61,7 @@ CATEGORIES = {
     "state.iron_stores": {"reduced", "adequate"},
     "state.iron_availability": {"reduced", "adequate"},
     "state.inflammation": {"present", "absent"},
+    "state.airway_wheeze": {"present", "absent"}, "state.radiographic_opacity": {"present", "absent"},
     "state.focal_lung_finding": {"right_base", "none"},
     "state.pallor": {"present", "absent"},
     "state.rhythm": {"regular_sinus"},
@@ -83,6 +87,17 @@ def _check_model(model, time_ms):
     if model["version"] in ACUTE_MODELS and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
+    if model["version"] == RESPIRATORY_MODEL:
+        expected = respiratory_population.profile(model["seed"])
+        selection = expected["pathologies"]
+        if (model["iron_deficiency"] or type(model.get("asthma")) is not bool
+                or model["infection"] != (respiratory_pathology.INFECTION in selection)
+                or model["asthma"] != (respiratory_pathology.OBSTRUCTION in selection)
+                or not multisystem_population.pinned_equal(model.get("phenotype"), expected["phenotype"])
+                or not multisystem_population.pinned_equal(model.get("pathologies"), selection)
+                or any(not multisystem_population.pinned_equal(model.get(key), expected[key])
+                       for key in ("age", "sex", "variation"))):
+            raise ValueError("invalid pinned respiratory phenotype")
     if model["version"] == MULTISYSTEM_MODEL:
         expected = multisystem_population.profile(model["seed"])
         selection = expected["pathologies"]
@@ -176,9 +191,21 @@ def _multisystem_values(model, time_ms):
     return values
 
 
+def _respiratory_values(model, time_ms):
+    baseline = {**model, "version": MULTIMODAL_MODEL, "infection": False,
+                "iron_deficiency": False, "volume_depletion": False, "hyperglycemia": False}
+    values = values_at(baseline, 0)
+    for name, value in respiratory_population.trajectory(model, time_ms).items():
+        key = "state." + name
+        values[key] = {"value": value, "unit": UNITS[key], "owner": OWNER, "status": "known"}
+    return values
+
+
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    if model["version"] == RESPIRATORY_MODEL:
+        return _respiratory_values(model, time_ms)
     if model["version"] == MULTISYSTEM_MODEL:
         return _multisystem_values(model, time_ms)
     if model["version"] == METABOLIC_MODEL:
@@ -275,6 +302,13 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
+    if model["version"] == RESPIRATORY_MODEL:
+        baseline = {**model, "version": MULTIMODAL_MODEL, "infection": False,
+                    "iron_deficiency": False, "volume_depletion": False, "hyperglycemia": False}
+        reports = knowledge_for(baseline)
+        for topic, text in respiratory_population.symptom_report(model).items():
+            reports[topic] = {**reports[topic], "text": text}
+        return reports
     if model["version"] == MULTISYSTEM_MODEL:
         return _multisystem_knowledge(model)
     if model["version"] in COMPOSED_MODELS:
@@ -397,6 +431,8 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
                                    "hyperglycemia": model["hyperglycemia"]})
     if model["version"] in ANAEMIA_MODELS:
         body["conditions"]["anemia_of_inflammation"] = model["anemia_of_inflammation"]
+    if model["version"] == RESPIRATORY_MODEL:
+        body["conditions"]["asthma"] = model["asthma"]
     return {**body, "sha256": canonical_sha256(body)}
 
 

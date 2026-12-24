@@ -274,3 +274,84 @@ Gate A 274 run, 26 optional/native skips, no failures. Detailed results and
 specific integration acceptance are in RESPIRATORY-COMPOSITION.md. Next:
 wire the new profile to the shared patient, authored dialogue and a separate
 visible-evidence rubric, then verify the actual generation workflow.
+
+## 02:16 CET handoff: playable respiratory v8 candidate
+
+The new shared-state respiratory model is integrated, with explicit version,
+new generation route, version-scoped wheeze/history recognition, CRP managed
+capture, distinct written radiograph and exam, shared ABG/chemistry/ECG,
+and a new visible-evidence rubric. See RESPIRATORY-COMPOSITION.md for the
+model limits, source basis and integration scope. Seven focused Gate A case
+tests, 15 client tests, 7 player backend tests and the build passed. Red-first
+case and route tests failed on the previous code as expected. Actual browser
+workflow is extended to exercise v8 after v7 (including new route, history,
+ABG, chemistry, CRP, wrong diagnosis and reload).
+
+Full verifier 006 was launched at 02:15:49 CET, PID 1806896, logs in
+.local/overnight-verify-006. It is the same known-good supervisor as 005.
+Do not change source while it is running. On the next wake, inspect
+RESULT.txt, stdout.log and stderr.log. Expected Gate A native 281 tests (274 previous total plus 7 v8 integration tests; rely on actual logs), platform Python 26 and JS 58, player Python 22 and JS 42, workspace
+66, build and browser. If a browser timeout occurs, diagnose exact line;
+source unchanged since verifier launch, only docs added. Record actual test
+counts and outcome, explicitly stage only v8 source/test/docs, commit locally
+if verified. Original main remains the six unchanged pre-existing files; no
+push or deployment, normal database untouched. Current verified HEAD is
+f0f4c3b (profile only), v8 playable work is intentionally uncommitted pending
+verification. The latest Activity item is “Integrate respiratory clinical
+case family.”
+
+### Suggested next coherent milestone after v8 verification
+
+Turn the read-only public MIMIC demo arterial specimen coverage exploration
+into a reusable, testable aggregate audit tool so future physiology calibration
+can reason over matching measured panels instead of independently selected
+items. Study tools/mimic_iv/importer.py and its synthetic fixtures. Parameterize
+ICD-9/10 prefix cohorts and admission-hour window, require same admission,
+subject, specimen identity, explicitly arterial marker (52033 ART.), exact
+numeric units (pH 50820 units, pCO2 50818 and pO2 50821 mm Hg), complete
+triple. Fail closed on ambiguous duplicates, missing identity, conflicting
+specimen-type records and invalid value/units; do not impute normal values.
+Choose first valid complete arterial specimen per admission, count missing
+cohort admissions and distinct subjects, summarize results without any record
+IDs. Preserve context only from matched specimen: calculated bicarbonate
+50803 mEq/L, oxygen 50816 %, flow 50815 L/min, intubation field 50812 (presence
+is not intubation). Unknown support remains unknown; even 21% alone is not
+proof of no treatment. Explicitly document cohort coding vs actual disease,
+post-admission treatment, selection and small size. Test wrong units,
+venous samples, duplicate/conflicting events, sparse oxygen context,
+missing specimen and out-of-window results, synthetic fixtures only. Run
+against existing imported public demo read-only on canonical main path
+and compare with the manual exploratory summaries above; never copy raw
+patient records or database into the repo. No fitted clinical claims.
+
+Then use the proven data pipeline to select a next educational case family
+(e.g., acid-base disorders with lactate, ketones, bicarbonate, electrolyte
+and respiratory-compensation evidence) after a primary-source pass and clear
+scope. Preserve prior versions. Prioritize a complete playable workflow
+with coherent observations over adding many disconnected labels.
+
+Follow-up read-only MIMIC identity audit at 02:17 CET: 15 pneumonia-coded
+admissions from 15 distinct subjects; 24 asthma-coded admissions from only
+13 subjects, so admissions are not independent patients. Within the first
+24 h and matched admission/subject/specimen, selected relevant blood-gas
+events grouped into 26 / 40 specimens, of which 16 / 28 were explicitly
+arterial. All 16 / 28 had one recorded pH, CO2 and O2 item and one common
+chart time, with no duplicate triple items or conflicting specimen types in
+this narrow slice. This is an identity/coverage check only, not numeric/unit
+validation. It strengthens the case for preserving subject-level aggregation
+and first eligible specimen per admission, and for testing ambiguous cases
+with synthetic fixtures rather than assuming any cohort is clean.
+## 02:25 CET verified v8 checkpoint
+
+Verifier 006 native Gate A 281 tests (2 optional skips), platform Python 26
+and JS 58, player Python 22 and JS 42, production build and workspace JS 66
+passed. Browser run failed because the new test asked for ASCII PaCO2 rather
+than the existing PaCO₂ row and similarly needed CO₂ in the chemistry label.
+The two test selectors were corrected; the entire clinical browser rerun
+passed, including all earlier versions plus v8. The failed run is retained;
+production source was unchanged between full suite and passing browser rerun.
+The original six dirty main files were checked again against ebb052c and all
+matched; original main still 851e36e. No live patient/model or deployment.
+Next: build strict aggregate ABG audit using synthetic fixtures only (do not
+copy or use real patient rows in any test), then research/implement an
+additional well-scoped acid-base mechanism if time permits.

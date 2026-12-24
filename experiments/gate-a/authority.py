@@ -1939,7 +1939,7 @@ class SQLiteAuthority:
                     return Receipt("dialogue_blocked", command.target_id, play["revision"],
                                    {"cause": "invalid_model_output"}), False
             else:
-                topics = clinical.classify_many(question)
+                topics = clinical.classify_many(question, model["version"])
             refs, answer, supports, roles = clinical.answer_many(model, question, topics, play.get("shared_patient"))
             utterance = {"question": question, "answer": answer, "fact_refs": refs,
                          "subjective_report": True, "at_ms": now}

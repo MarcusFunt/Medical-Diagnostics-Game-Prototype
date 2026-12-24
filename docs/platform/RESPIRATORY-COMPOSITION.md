@@ -175,3 +175,40 @@ hypercapnic pneumonia and severe asthma are not modeled by the playable plan.
    timed repeat capture and reload. Add explicit backend/browser generation
    path and full native/contract/player/browser verifier. No live model or
    clinical validation claim.
+
+
+## Playable v8 candidate (verification pending)
+
+The new explicit **Generate respiratory assessment** action is now wired to
+`adult-respiratory-v8` and `adult-respiratory-rubric/1`. Old generation
+routes and model IDs are unchanged. Shared values project the same gas
+mechanism into ABG, total CO2, SpO2, pulse/ECG, temperature and inflammatory
+observations. The radiograph and auscultation are independently sourced
+observations; CRP is a managed capture with the existing acquisition binding.
+Ferritin is not offered in this narrow model because iron physiology is not
+modeled here. Other unrelated v3 baseline systems remain simplified. No
+clinical assessment of these fictional parameter ranges is implied.
+
+Version-scoped deterministic classification recognizes current wheeze vs
+prior episodic symptoms using the existing breath/history topics. Unrelated
+past conditions stay unknown, and the external model-gateway vocabulary
+has not changed. The new rubric separates accuracy, workup and cited evidence.
+For this teaching slice, focal opacity with compatible history or focal
+crackles is a suggestive pneumonia pathway; reported prior episodic wheeze
+and current diffuse expiratory wheeze are a suggestive obstruction pathway.
+Neither is a clinically validated diagnostic rule. Gas changes quantify
+modeled respiratory disturbance rather than establishing cause. Discordant
+findings can make a correct guess unsupported; the debrief discloses that
+no definitive asthma confirmation, organism identification or treatment
+is modeled. All clinical data remains fictional.
+
+Seven focused Gate A case tests passed: pinned profile, separate exam/x-ray
+flags, scoped history, timed ABG/chemistry/CRP and ECG, two-cause submission,
+wrong or gas-only evidence, repeated capture and discordant wheeze
+feedback, reload. Focused workspace client (15 tests), player backend
+(7 tests) and build passed. Full durable verifier 006 is RUNNING; no final
+approval or commit until the full suite and browser are confirmed.
+
+Verification completed: native Gate A 281 (2 skips), platform Python 26/JS
+58, player Python 22/JS 42, workspace 66 and build passed; real browser
+passed after correcting test-only Unicode CO2 selectors. See overnight log.

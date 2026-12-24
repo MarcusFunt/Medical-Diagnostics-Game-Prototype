@@ -234,6 +234,35 @@ try {
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByRole("heading", {name:"Case feedback"}).waitFor();
   assert.equal(page.url(), mixedUrl);
+  await page.getByRole("button", {name:"Generate respiratory assessment", exact:true}).click();
+  await page.waitForURL(url => url.href !== mixedUrl);
+  await page.getByText("Shortness of breath and cough", {exact:true}).waitFor();
+  const respiratoryUrl = page.url();
+  await page.getByRole("button", {name:"Interview", exact:true}).click();
+  await page.getByLabel("Question for the patient").fill("Have you noticed wheezing?");
+  await page.getByRole("button", {name:"Ask patient"}).click();
+  await page.getByText(/wheezing sound in my chest|without a whistling sound/).waitFor();
+  await page.getByRole("button", {name:"Investigations", exact:true}).click();
+  for (const label of ["Arterial blood gas", "Chemistry panel", "C-reactive protein", "Chest radiograph report"]) {
+    await page.getByRole("heading", {name:"Order investigations"}).locator("..")
+      .getByRole("listitem").filter({hasText:label}).getByRole("button", {name:"Order"}).click();
+  }
+  await page.getByRole("button", {name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader", {name:"PaCO₂", exact:true}).waitFor();
+  await page.getByRole("rowheader", {name:"Serum total CO₂", exact:true}).waitFor();
+  await page.getByRole("rowheader", {name:"CRP", exact:true}).waitFor();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("iron_deficiency_anemia");
+  await page.getByRole("checkbox", {name:/Cite Arterial blood gas/}).check();
+  await page.getByRole("button", {name:"Review submission"}).click();
+  await page.getByRole("button", {name:"Confirm submission"}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  await page.getByText("evidence binding details", {exact:true}).click();
+  await page.getByText(/Iron deficiency anaemia: no modeled evidence pathway/).waitFor();
+  await page.reload();
+  await page.getByRole("button", {name:"Reasoning", exact:true}).click();
+  await page.getByRole("heading", {name:"Case feedback"}).waitFor();
+  assert.equal(page.url(), respiratoryUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

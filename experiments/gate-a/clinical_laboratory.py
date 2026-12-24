@@ -73,7 +73,8 @@ def managed(panel, model_version):
     return ((model_version == patient_state.MODEL and panel == "cbc")
             or (model_version in {patient_state.LAB_MODEL, *patient_state.SIGNAL_MODELS} and panel in PANELS)
             or (model_version in patient_state.SIGNAL_MODELS and panel == "urinalysis")
-            or (model_version in patient_state.ANAEMIA_MODELS and panel in COMPOSED_PANELS))
+            or (model_version in patient_state.ANAEMIA_MODELS and panel in COMPOSED_PANELS)
+            or (model_version == patient_state.RESPIRATORY_MODEL and panel == "crp"))
 
 
 def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_state.LAB_MODEL):
