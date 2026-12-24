@@ -1,0 +1,148 @@
+{
+  "schema": "fictional-workspace-performance/1",
+  "scope": "Disposable fictional backend; deterministic route/seed; no model or native provider calls",
+  "profile": "short",
+  "repeats": 10,
+  "rows": [
+    {
+      "sessions": 25,
+      "completed": 12,
+      "bootstrap": {
+        "samples": 10,
+        "median_ms": 303.14,
+        "min_ms": 263.88,
+        "max_ms": 378.01
+      },
+      "db_bytes": 1089536,
+      "response_bytes": 31443,
+      "load_calls": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "sessions": 50,
+      "completed": 25,
+      "bootstrap": {
+        "samples": 10,
+        "median_ms": 455.78,
+        "min_ms": 395.42,
+        "max_ms": 530.26
+      },
+      "db_bytes": 2093056,
+      "response_bytes": 44149,
+      "load_calls": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "sessions": 75,
+      "completed": 37,
+      "bootstrap": {
+        "samples": 10,
+        "median_ms": 691.87,
+        "min_ms": 657.68,
+        "max_ms": 757.09
+      },
+      "db_bytes": 3104768,
+      "response_bytes": 46467,
+      "load_calls": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "sessions": 100,
+      "completed": 50,
+      "bootstrap": {
+        "samples": 10,
+        "median_ms": 832.18,
+        "min_ms": 770.34,
+        "max_ms": 908.05
+      },
+      "db_bytes": 4112384,
+      "response_bytes": 58967,
+      "load_calls": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "command_timings": {
+    "ask_patient": {
+      "samples": 100,
+      "median_ms": 115.99,
+      "min_ms": 31.87,
+      "max_ms": 212.26
+    },
+    "clinical_examine": {
+      "samples": 100,
+      "median_ms": 117.38,
+      "min_ms": 25.45,
+      "max_ms": 237.06
+    },
+    "order_clinical_investigation": {
+      "samples": 100,
+      "median_ms": 114.36,
+      "min_ms": 27.43,
+      "max_ms": 227.65
+    },
+    "start": {
+      "samples": 100,
+      "median_ms": 133.17,
+      "min_ms": 19.59,
+      "max_ms": 248.89
+    },
+    "submit_diagnosis": {
+      "samples": 50,
+      "median_ms": 125.61,
+      "min_ms": 31.34,
+      "max_ms": 228.12
+    },
+    "wait": {
+      "samples": 100,
+      "median_ms": 125.22,
+      "min_ms": 32.6,
+      "max_ms": 289.88
+    }
+  },
+  "limitations": [
+    "In-process local timings; no network, browser rendering, or native waveform generation.",
+    "Bounded synthetic history and authored cases; not clinical performance.",
+    "Timing varies with machine load; exact snapshot and session checks are invariant.",
+    "DB bytes describe the main SQLite file, not any transient sidecar files."
+  ]
+}

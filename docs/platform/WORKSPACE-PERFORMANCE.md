@@ -33,3 +33,22 @@ Reports: short SHA-256 `f1180162b80d47a086bf60e9361727b001c9294aed2dcf5f9eb1ba0d
 ## Architecture recommendation
 
 Retain the one-snapshot authority read and its ownership and continuation validation. The measured response sizes and latencies do not justify weakening restoration checks or rewriting the SQLite storage architecture now. If larger or artifact-heavy collections become slow, first benchmark cold boot, network round-trips, native traces and profile per-phase CPU cost; then consider paginated *validated* summaries or an explicitly invalidated projection cache. Do not assume a selected-session-only read is equivalent to validating the entire learning aggregate. Preserve the current corruption and authorization behavior when evaluating future optimizations.
+
+## Final 100-encounter scaling exercise (19:10 CET, ae99eb6)
+
+The identical benchmark was run on the verified overnight revision with 100 saved fictional encounters per profile. Ten steady-state bootstrap samples at each of four checkpoints, 80 samples total, each loaded exactly one authority snapshot and preserved database identity, selected revision and completion counts. Both completed without invariant findings. No application database, network, external model, native provider or real clinical data.
+
+| Profile | Saved/completed | Median (ms) | Min-max (ms) | Main DB bytes | Response bytes |
+|---|---:|---:|---:|---:|---:|
+| Short | 25/12 | 303.14 | 263.88-378.01 | 1,089,536 | 31,443 |
+| Short | 50/25 | 455.78 | 395.42-530.26 | 2,093,056 | 44,149 |
+| Short | 75/37 | 691.87 | 657.68-757.09 | 3,104,768 | 46,467 |
+| Short | 100/50 | 832.18 | 770.34-908.05 | 4,112,384 | 58,967 |
+| Long | 25/12 | 429.87 | 365.19-525.66 | 1,802,240 | 36,147 |
+| Long | 50/25 | 591.68 | 519.06-664.86 | 3,518,464 | 53,232 |
+| Long | 75/37 | 834.83 | 796.02-955.62 | 5,242,880 | 51,143 |
+| Long | 100/50 | 1105.75 | 992.99-1286.92 | 6,975,488 | 68,055 |
+
+Short 550 sampled commands, long 1,490 sampled commands; maximum sampled command 369.47 ms. Increasing saved-workspace size raises bootstrap latency despite one state load. The roughly 1.1-second long-workload median at 100 saved cases suggests profiling validation and summary generation if the library grows further, not sacrificing current restore/ownership checks. Timings are local in-process, not user-perceived, network, browser render or clinical performance. Main SQLite size excludes sidecars. Do not extrapolate beyond the measured 100-case budget.
+
+Exact aggregate-only evidence: [short JSON](evidence/2026-12-24-workspace-scale-short.json) SHA-256 5b865ca110aeb2731fa43f280735cb4f336bb1d7e6c4559af3c0168a6eca2c7e; [long JSON](evidence/2026-12-24-workspace-scale-long.json) SHA-256 00718275f02367bf85bd2afcc57159c365b58e1d5fe2453ed3b1775afc15203e. Reproduce with the documented CLI using --checkpoints 25 50 75 100 --repeats 10 and a fresh output path.
