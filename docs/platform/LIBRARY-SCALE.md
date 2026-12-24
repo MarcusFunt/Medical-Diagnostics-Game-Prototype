@@ -1,0 +1,7 @@
+# Large case-library navigation
+
+The library indexes public case metadata once and searches the complete saved and published lists before taking a visible batch. Session search includes the exact playthrough ID, case ID/status and permitted public label/complaint. No private condition is searched or exposed. Initial lists show 20 matching entries each, with separate "show more" controls and actual counts; text search resets both windows, and saved-status filtering resets only the saved window. A saved case retains its exact stable session identity; unknown engineering entries remain labeled by their existing public case ID.
+
+The public projection validator rejects duplicate playable case IDs, preventing ambiguous duplicate start controls. Existing public clinical case/session identity checks remain unchanged. The frontend doesn't fabricate clinical metadata for engineering fixtures.
+
+Synthetic unit checks cover 105 entries, old results beyond the first batch, status filtering and identity. The actual disposable browser scale test creates 23 new fictional saved encounters and verifies 32 published cases including the nine initial fictional entries. It opens the oldest exact search result, reloads it and verifies mobile document width, without external requests. This bounds initial rendering only; it is not a server-side pagination or latency guarantee, nor a substitute for the prior actual 100-encounter performance audit.

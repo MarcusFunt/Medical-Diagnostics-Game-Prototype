@@ -387,7 +387,9 @@ try {
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
   await page.getByText("Mixed-case practice. The family is withheld until feedback; available tests remain model-specific.", {exact:true}).waitFor();
   await openCaseLibrary(page);
+  await page.getByLabel("Filter clinical cases").fill("Mixed clinical practice");
   await page.getByRole("button", {name:/^Play .*Mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Clear filter"}).click();
   const practiceUrl=page.url();
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByLabel("Leading diagnosis").selectOption("ketotic_acidosis");
@@ -642,7 +644,9 @@ try {
   const expandedUrl=page.url();
   await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
   await openCaseLibrary(page);
+  await page.getByLabel("Filter clinical cases").fill("Expanded mixed clinical practice");
   await page.getByRole("button",{name:/^Play .*Expanded mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Clear filter"}).click();
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
   // Simulate a committed clock action followed by a malformed authoritative
   // readback. The UI must retain the original journal and recover exactly once.
@@ -693,7 +697,9 @@ try {
   const comprehensiveUrl=page.url();
   await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
   await openCaseLibrary(page);
+  await page.getByLabel("Filter clinical cases").fill("Comprehensive mixed clinical practice");
   await page.getByRole("button",{name:/^Play .*Comprehensive mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Clear filter"}).click();
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
   const comprehensiveCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
   // Select an investigation from the actual public catalog, not hidden family truth.
@@ -762,7 +768,9 @@ try {
   const tenFamilyUrl=page.url();
   await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
   await openCaseLibrary(page);
+  await page.getByLabel("Filter clinical cases").fill("Ten-family mixed clinical practice");
   await page.getByRole("button",{name:/^Play .*Ten-family mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Clear filter"}).click();
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
   const tenFamilyCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
   let selected5Panel="";

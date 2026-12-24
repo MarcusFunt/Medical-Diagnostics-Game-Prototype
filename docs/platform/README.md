@@ -53,3 +53,4 @@ The capability matrix is generated from code: run `python experiments/gate-a/cli
 - [Exact observed sample comparison and authored time boundary](SAMPLE-COMPARISON.md)
 - [Completed-case longitudinal review and local study exports](STUDY-REVIEW.md)
 - [Patient-subject and exposure integrity](INTERVIEW-SUBJECT-SCOPE.md)
+- [Large case-library navigation and exact identity](LIBRARY-SCALE.md)

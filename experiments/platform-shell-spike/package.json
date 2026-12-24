@@ -26,6 +26,7 @@
     "test:study-export-browser": "node workspace/verify-study-export.mjs",
     "test:thirteen-family-browser": "node workspace/verify-thirteen-family.mjs",
     "test:focused-judgment-browser": "node workspace/verify-focused-judgment.mjs",
+    "test:library-scale-browser": "node workspace/verify-library-scale.mjs",
     "test:workspace-keyboard-browser": "node workspace/verify-workspace-keyboard.mjs && node workspace/verify-workspace-keyboard.mjs --shared"
   },
   "dependencies": {
