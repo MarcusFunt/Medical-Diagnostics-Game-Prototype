@@ -6,6 +6,8 @@ import { debriefView } from "./debrief-view.mjs";
 import { timelineEntries, timelineFilter, nextRelease } from "./clinical-timeline.mjs";
 import { filterInvestigations, investigationGroups } from "./investigation-search.mjs";
 import { EvidenceCitationToggle } from "./ClinicalCitationControls";
+import { StudyExportControls } from "./StudyExportControls";
+import { valueText, referenceText } from "./laboratory-display.mjs";
 
 export function clinicalTime(ms: number) {
   if (ms < 60000) return (ms / 1000).toFixed(1) + " s";
@@ -66,7 +68,7 @@ export function ClinicalEvidenceCard({ item, client, allowCitation=false }: { it
     {item.body.findings && <ul>{item.body.findings.map(f => <li key={f}>{f}</li>)}</ul>}
     {item.body.measurements && <table><thead><tr><th>Measurement</th><th>Result</th><th>{item.body.collection_context?.kind === "historical_chart" ? "Record" : "Reference"}</th></tr></thead>
       <tbody>{item.body.measurements.map(m => <tr key={m.name}><th scope="row">{m.name}</th>
-        <td>{m.value} {m.unit}</td><td>{m.reference}{item.body.collection_context?.kind === "historical_chart" ? "" : " " + m.unit}</td></tr>)}</tbody></table>}
+        <td>{valueText(m.value,m.unit)}</td><td>{referenceText(m.reference,m.unit,item.body.collection_context?.kind === "historical_chart")}</td></tr>)}</tbody></table>}
     {item.body.qualitative && <table><thead><tr><th>Test</th><th>Result</th><th>Reference</th></tr></thead>
       <tbody>{item.body.qualitative.map(m => <tr key={m.name}><th scope="row">{m.name}</th>
         <td>{m.value}</td><td>{m.reference}</td></tr>)}</tbody></table>}
@@ -281,6 +283,7 @@ export function ClinicalFeedback({ projection, client }: { projection: Projectio
       <h3>Limitations</h3>{Object.values(d.uncertainty).map(text => <p key={text}>{text}</p>)}
       <h3>Reference sources</h3><ul>{d.sources.filter(s => s.url.startsWith("https://")).map(s =>
         <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ul>
+      <StudyExportControls key={projection.target_id} projection={projection}/>
     </section>
     {projection.data.review && typeof projection.data.review === "object" &&
       (projection.data.review as { status?: string }).status === "prompted" &&
