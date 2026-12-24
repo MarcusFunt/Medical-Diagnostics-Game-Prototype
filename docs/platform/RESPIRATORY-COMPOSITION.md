@@ -101,3 +101,77 @@ any asthma distinction must depend on actual observations (not a label
 or gas value alone). Consider a prior documented variable-airflow history,
 not a forced respiratory test or clinical treatment. Establish a separate
 rubric and generation action, full recovery and negative-evidence tests.
+
+
+## Varied respiratory profile generator (separate checkpoint)
+
+`respiratory_population.py` pins a seeded fictional demographic, independent
+severity, ventilatory reserve, mismatch, response and history profile in three
+patterns: infectious impairment, obstruction, and coexistence. It uses the
+mechanism above over six illustrative hours. The exact profile is intended
+to be checked against the seed by the future authority adapter. It is not
+yet a playable version. Age/sex draws don't encode the pattern. Bounded
+rejection selects profiles with PaO2 >=64, pH 7.32–7.53 and PaCO2 <=49 at
+start, midpoint and end. The rejection margin is for a chosen non-extreme
+teaching slice, not a medical triage criterion. No concentration value is
+clamped to obtain it. The course then clips at six hours; small independent
+obstruction changes (including slight improvement without intervention)
+are artificial variation, not a clinical natural-history model.
+
+The symptom/exam/radiograph flags are independent draws conditional on the
+latent pattern and severity. Neither prior nor present wheezing is a perfect
+indicator of obstruction, infection-only can show wheezing, and some
+infection cases have no focal examination or radiographic opacity. The
+asthma-only slice has no modeled focal radiographic opacity. Subjective fever,
+phlegm and pleuritic symptoms are imperfect. CRP and white cells are
+independent baseline/response projections with overlap. No image, spirometry,
+bronchodilator response, bacterial cause, chronic asthma confirmation or
+actual patient trajectory has been generated. The report text describes
+symptoms rather than disclosing the reference diagnosis.
+
+1,200 profiles, 400/pattern, 25 time samples each (30,000 evaluations), all
+39 ages in each pattern, no violation of the broad gas envelope PaO2 >=60,
+pH 7.30–7.55, PaCO2 <=50. These are engineering checks, not observed patients.
+
+| Pattern | Initial PaO2 | Initial PaCO2 | Initial CRP | WBC | Temp (C) | Present wheeze | Prior wheeze | Focal exam | Opacity | PaO2 change (6h) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Infectious | 74.6–96.6 | 28.9–39.4 | 3.2–80.4 | 5.1–13.3 | 36.8–38.3 | 107 | 64 | 285 | 353 | -2.0 to +0.2 |
+| Obstructive | 71.7–96.0 | 33.4–44.3 | 0.4–8.0 | 4.9–10.5 | 36.5–37.1 | 319 | 291 | 0 | 0 | -3.0 to +1.1 |
+| Both | 64.3–96.3 | 27.9–40.1 | 3.1–77.3 | 5.6–14.5 | 36.7–38.4 | 294 | 304 | 303 | 339 | -2.1 to +0.6 |
+
+Unit: pressure mmHg, CRP mg/L, WBC 10^9/L. Counts are out of 400. These
+frequencies are deliberately chosen model stimuli, not a clinical incidence
+estimate. Narrow case acceptance limits CO2 retention in the sampled slice;
+hypercapnic pneumonia and severe asthma are not modeled by the playable plan.
+
+### Integration acceptance for next iteration
+
+1. New `adult-respiratory-v8` constant in SIGNAL_MODELS, new explicit
+   generation route, case ID and label. Preserve v1–v7 and historical
+   rubric versions. Snapshot includes pinned asthma flag and independent
+   `state.airway_wheeze` / `state.radiographic_opacity` categorical records;
+   retain focal exam separately, baseline other systems from normal v3.
+2. New shared-patient value projection uses the same captured blood gas,
+   CBC, chemistry, vitals, ECG and inflammatory state; make CRP a managed
+   lab for the new version. Release at existing capture/release boundaries.
+   Chest radiograph is a written report based on its own state, not the
+   auscultation flag. Respiratory exam uses both focal and diffuse findings.
+3. Patient history returns actual authored reports. Keep unrelated past
+   disease/family history unknown. Version-scope recognition of explicit
+   wheezing or chest tightness to the existing breath/history topics; do not
+   change historic topic IDs, previous replay or the model gateway allowlist.
+4. New visible-evidence rubric: focal opacity plus compatible respiratory
+   history supports pneumonia; prior episodic wheeze plus current diffuse
+   wheezing supports the obstructive asthma pattern. Both are model-specific
+   suggestive paths, not clinical diagnostic criteria. ABG/SpO2 are severity
+   evidence, not proof of cause. No disease-specific support from hidden truth.
+   Report ambiguity if discordant or incomplete findings; no forced
+   spirometry or medical advice. Wrong diagnosis must not borrow correct
+   disease's support. Distinguish correct guess, workup, cited support and
+   uncertainty independently. Explicitly acknowledge no definitive asthma
+   confirmation or organism evidence in this narrowed teaching slice.
+5. Test generation, pinned nested types, old replay, separate exam/x-ray
+   flags, history, ABG algebra/ECG capture time, feedback, wrong diagnoses,
+   timed repeat capture and reload. Add explicit backend/browser generation
+   path and full native/contract/player/browser verifier. No live model or
+   clinical validation claim.

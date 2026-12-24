@@ -263,3 +263,14 @@ remains unchanged; this foundation is not selectable in the game yet.
 Next: build pinned respiratory profiles with independently varied symptoms,
 exam/radiograph findings and bounded course; integrate as an explicit new
 case family only after focused tests and end-to-end verification.
+## 02:12 CET respiratory profile checkpoint
+
+Pinned, independently varied respiratory profiles now exist as a standalone
+module (not playable yet). 1,200 profiles and 25 time samples per profile
+(30,000 evaluations), all 39 ages in each pattern, no gas-envelope violations;
+independent exam, symptom and opacity flags and overlapping CRP/WBC. Four
+focused tests passed after red-first missing-module failure. Full non-native
+Gate A 274 run, 26 optional/native skips, no failures. Detailed results and
+specific integration acceptance are in RESPIRATORY-COMPOSITION.md. Next:
+wire the new profile to the shared patient, authored dialogue and a separate
+visible-evidence rubric, then verify the actual generation workflow.
