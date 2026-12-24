@@ -22,3 +22,13 @@ remains the production entry point. The shell spike is an isolated preview.
 
 - [Simulated reference data and measurement tools](ADR-008-reference-data-and-measurements.md)
 - [Reference data and measurement validation](VALIDATION-2026-12-21-reference-data.md)
+
+## Overnight development, 24 December 2026
+
+- [Summary and manual review boundary](OVERNIGHT-SUMMARY-20261224.md)
+- [Full checkpoint log](OVERNIGHT-DEVELOPMENT.md)
+- [Exact fictional case capabilities](CASE-CAPABILITY-MATRIX.md)
+- [Population audit](POPULATION-AUDIT-20261224.md) and [rubric audit](RUBRIC-AUDIT-JUDGMENT-20261224.md)
+- [Reproduction queue](RUBRIC-REPRODUCTION-20261224.md) and [ambiguity review](AMBIGUOUS-CASE-REVIEW-20261224.md)
+- [Fictional validation and aggregate comparison](FICTIONAL-VALIDATION.md)
+- [High-bound seed stress review](EXTREME-SEED-REVIEW.md)

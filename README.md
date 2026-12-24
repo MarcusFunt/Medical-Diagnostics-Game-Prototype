@@ -5,7 +5,9 @@ diagnostic game to be built on top of it. The user-directed priority is reusable
 clinical workspaces, simulation engines, diagnostic data generators, artifact
 viewers and a developer sandbox **before** publication of real medical cases.
 
-The existing playable case is an **engineering fixture, not a medical case**.
+The default root player remains an **engineering fixture, not a medical case**.
+The opt-in clinical workspace also offers bounded, versioned fictional
+diagnostic practice. It is not a validated clinical simulator.
 No clinical use, clinical validation, or treatment functionality is claimed.
 Diagnosis-only remains the gameplay scope unless explicitly revised.
 
@@ -60,7 +62,18 @@ The launcher defaults to the existing D:\pulse-stage1-20261124 installation,
 or accepts -DependencyRoot, -PythonPath, -PulseInstall and -PmeDir. Set
 -FixtureOnly to run the synthetic non-native fixture with ordinary Python 3.11
 and Node 24 (existing native encounters cannot advance in that mode).
-Use -BrowserTests with test to include the locally installed Playwright suites.
+Use -BrowserTests with game.ps1 test for the original native player browser
+suites. For the React workspace, run the separate verification launcher
+from the repository root (dependencies must already be installed):
+
+    powershell -NoProfile -File .\tools\verify-workspace.ps1
+    powershell -NoProfile -File .\tools\verify-workspace.ps1 -Native -BrowserTests
+
+The workspace launcher builds, runs JS tests and actual synthetic Python-to-JS
+projection checks, with optional browser suites on disposable databases.
+Native mode verifies the pinned installation; the browser command uses
+synthetic engineering/reference fixtures and excludes the optional recorded
+PTB-XL browser segment. No normal saved game is touched by these tests.
 
 A clean-machine native rebuild is not yet certified. See
 [dependency recovery and build notes](tools/pulse/README.md).
@@ -73,7 +86,11 @@ The configured native Pulse installation also enables six fixed engineering
 conditions, pressure and CO₂ traces, and a hemodynamics panel. See the
 [Pulse investigation decision and data-source review](docs/platform/ADR-007-pulse-condition-investigations.md).
 Build and test it using the [workspace guide](experiments/platform-shell-spike/workspace/README.md).
-The default player remains at the root URL.
+The default player remains at the root URL. The clinical workspace has a
+separate searchable case library, reviewed evidence selection, serial
+measurement comparison and learning progress. See the [current fictional
+capability matrix](docs/platform/CASE-CAPABILITY-MATRIX.md) and [overnight
+development handover](docs/platform/OVERNIGHT-SUMMARY-20261224.md).
 
 ## Development baseline
 

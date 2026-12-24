@@ -14,7 +14,17 @@ The interface owns navigation and drafts. Gate A owns clinical time, release, re
 
 ## Clinical cases
 
-Choose an **Adult acute assessment** case or **Generate new clinical case**. The
+Open **Case library**. The featured **Clinical judgment practice** route
+selects from ten modern fictional families with measured variation and an
+evidence-bound option to defer a specific diagnosis. Focused assessments,
+older practice formats, saved and published cases, and engineering fixtures
+remain accessible separately. The [exact capability matrix](../../../docs/platform/CASE-CAPABILITY-MATRIX.md)
+shows which observations each version can expose. Learning progress reports
+reference agreement, cited evidence and investigation completion separately;
+it is not a measure of clinical competence.
+
+For the original adult acute route, choose an **Adult acute assessment** case
+or **Generate new clinical case**. The
 starter cases and generated variations cover pneumonia, iron deficiency anaemia
 and their coexistence. Case labels and initial presentation do not disclose the
 underlying diagnosis.
@@ -47,7 +57,16 @@ gas. Their samples use the same patient state as the clinical case. Earlier
 saved cases retain their original definitions. See
 [clinical laboratory panels](../../../docs/platform/CLINICAL-LAB-PANELS.md).
 
-The desktop layout places navigation and saved encounters on the left. The main area shows the encounter clock, monitor and selected workspace. Narrow screens wrap navigation above the content. The monitor advances with committed clinical actions and does not run an independent clinical clock.
+The desktop layout places the navigation on the left; case generation,
+saved encounters and search are in the separate library. The main area shows
+the requested workspace and clinical time where appropriate. Restore-blocked
+readback hides an unconfirmed clock/monitor until recovery. Narrow screens
+use a compact three-column navigation with 44 px controls. In Reasoning,
+filter and expand recorded observations before citing them; filtering never
+removes citations. The UI prevents selecting a 65th citation, while removal
+remains available. The authority still validates the submission. The monitor
+advances with committed clinical actions and does not run an independent
+clinical clock.
 
 ## Run on Windows
 
@@ -66,6 +85,13 @@ powershell -NoProfile -File .\game.ps1 start -FixtureOnly
 Open [the workspace](http://127.0.0.1:8787/workspace/). The existing player remains at [the root](http://127.0.0.1:8787/). The browser test uses a new temporary database and an installed Chromium browser. Set `CHROME_PATH` or `GAME_TEST_PYTHON` if the defaults do not find them. For the optional native monitor, use the existing launcher without `-FixtureOnly` and its verified dependencies.
 
 The browser test can also verify the pinned native monitor. Set `WORKSPACE_TEST_NATIVE=1`, `GAME_PULSE_INSTALL`, `GAME_PME_DIR` and `GAME_TEST_PYTHON` to the verified installation paths. Set `WORKSPACE_EVIDENCE_DIR` to retain screenshots in a new subdirectory.
+
+For a reproducible comprehensive workspace run on Windows, from the project
+root use `powershell -NoProfile -File .\tools\verify-workspace.ps1 -Native -BrowserTests`.
+Omit `-Native -BrowserTests` for build/unit/projection checks only. The native
+launcher uses synthetic fixtures and does not rerun the recorded PTB-XL
+reference browser segment. Running the individual reference test remains
+separate.
 
 ## Next work
 

@@ -34,6 +34,6 @@ Compare distributions with reviewed source aggregates using exact measurement me
 
 ## Evidence files
 - [Interactive offline distribution report, 0 h](../../.local/overnight-final-audits/population-0h-mobile-refined.html)
-- [Interactive offline distribution report, 6 h](../../.local/overnight-final-audits/population-6h.html)
+- [Interactive offline distribution report, 6 h](../../.local/overnight-final-audits/population-6h-mobile-refined.html)
 - [Selected six-panel authored range plot](../../.local/overnight-final-audits/population-selected-panels.png)
 - Raw aggregate: `.local/overnight-final-audits/population-100-all.json`. These large local evidence artifacts are deliberately excluded from Git. The HTML has no external scripts or servers.
