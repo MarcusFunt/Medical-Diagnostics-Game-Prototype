@@ -9,6 +9,23 @@ const time = value => Number.isSafeInteger(value) && value >= 0;
 const finite = value => typeof value === "number" && Number.isFinite(value);
 const checksum = value => typeof value === "string" && value.length === 64 && /^[a-f0-9]{64}$/.test(value);
 const hidden = ["clinical_model","seed","pathologies","phenotype","_private_case","truth"];
+const hiddenKeys = new Set(hidden);
+// Known private field names must not occur in the public clinical subtree,
+// irrespective of depth. Do not inspect ordinary patient text as markup or
+// infer private truth from it. The server remains the real disclosure boundary.
+function noPrivateClinicalKeys(root) {
+  const pending=[root],seen=new Set();
+  while(pending.length) {
+    const value=pending.pop();
+    if(value===null||typeof value!=="object"||seen.has(value))continue;
+    seen.add(value);
+    for(const key of Object.keys(value)) {
+      if(hiddenKeys.has(key))return false;
+      if(value[key]!==null&&typeof value[key]==="object")pending.push(value[key]);
+    }
+  }
+  return true;
+}
 function check(condition,field) {
   if(!condition) throw Error("Invalid workspace projection: "+field+".");
 }
@@ -80,6 +97,7 @@ function clinicalProjection(p) {
   const c=p.data.clinical;
   check(object(c)&&object(c.presentation),"clinical presentation");
   check(!hidden.some(k=>own(p.data,k)||own(c,k)||own(c.presentation,k)),"private clinical fields");
+  check(noPrivateClinicalKeys(c),"nested private clinical fields");
   const presentation=c.presentation;
   check(time(presentation.age)&&presentation.age<=150&&text(presentation.sex)&&text(presentation.chief_complaint)
       &&text(presentation.setting)&&vitals(presentation.initial_vitals)&&vitals(c.current_vitals)
@@ -92,6 +110,7 @@ function clinicalProjection(p) {
   list(c.evidence,"released evidence",item=>releasedEvidence(item,p),"id");
   const investigations=new Map(c.investigations.map(x=>[x.id,x.label]));
   const evidence=new Map(c.evidence.map(x=>[x.id,x]));
+  const linked=new Set();
   list(c.orders,"clinical orders",order=>{
     if(!object(order)||!text(order.order_id)||!investigations.has(order.test_id)||
       !["ordered","processing","released","closed_at_submission","unavailable","cancelled"].includes(order.status)||
@@ -108,14 +127,18 @@ function clinicalProjection(p) {
        order.captured_at_ms>p.elapsed_ms||order.captured_at_ms>order.release_at_ms||
        !["processing","released","closed_at_submission"].includes(order.status)||
        !["historical_chart","laboratory_sample","investigation_capture"].includes(order.capture_kind)))return false;
+    if(order.status!=="released"&&own(order,"evidence_id"))return false;
     if(order.status==="released") {
+      if(linked.has(order.evidence_id))return false;
       const item=evidence.get(order.evidence_id);
       if(!item||item.kind!=="investigation"||item.label!==investigations.get(order.test_id)||
          item.at_ms!==order.release_at_ms||hasCapture&&(item.source_ms!==order.captured_at_ms||
           (order.capture_kind==="historical_chart")!==(item.body.collection_context?.kind==="historical_chart"))) return false;
+      linked.add(order.evidence_id);
     }
     return true;
   },"order_id");
+  check(c.evidence.every(item=>item.kind!=="investigation"||linked.has(item.id)),"orphan released investigation");
   if(own(c,"unavailable_modalities")) list(c.unavailable_modalities,"unavailable modalities",
     item=>object(item)&&text(item.label)&&text(item.reason));
   if(own(p.data,"dialogue_history")) list(p.data.dialogue_history,"dialogue history",

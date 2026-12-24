@@ -384,7 +384,7 @@ test("interrupted generated start keeps exact request identity when manifest cha
 });
 
 test("committed action with malformed or absent refreshed clinical projection retains exact pending request",async()=>{
-  for (const corruption of ["malformed","missing","stale","blocked","wrong-target"]) {
+  for (const corruption of ["malformed","missing","stale","blocked","wrong-target","orphan-report","nested-private-field"]) {
     const server=fixture(),store=storage();
     let mode="";
     const fetcher=async(path,options)=>{
@@ -395,6 +395,17 @@ test("committed action with malformed or absent refreshed clinical projection re
       if(path.startsWith("/api/bootstrap")&&mode&&state.projection){
         const p=state.projection;
         if(mode==="malformed") p.data.clinical={evidence:null};
+        if(mode==="orphan-report"||mode==="nested-private-field"){
+          const vitals={temperature_c:36.8,respiratory_rate:16,spo2_percent:98,heart_rate:80,blood_pressure:"115/74"};
+          const item={id:"synthetic-result",kind:"investigation",label:"Chemistry panel",source_ms:0,at_ms:0,
+            sha256:"a".repeat(64),body:{measurements:[{name:"Synthetic marker",value:1,unit:"1",reference:"illustrative"}]}};
+          p.data.clinical={presentation:{age:50,sex:"female",chief_complaint:"Tiredness",setting:"Fictional",initial_vitals:vitals},current_vitals:vitals,
+            exams:[],investigations:[{id:"chemistry",label:"Chemistry panel"}],diagnosis_catalog:[{id:"fictional-label",label:"Fictional conclusion"}],orders:[],evidence:[item]};
+          if(mode==="nested-private-field"){
+            p.data.clinical.orders=[{order_id:"order-1",test_id:"chemistry",status:"released",ordered_at_ms:0,release_at_ms:0,evidence_id:item.id}];
+            item.body.truth={marker:"private"};
+          }
+        }
         if(mode==="missing") state.projection=null;
         if(mode==="stale") p.revision--;
         if(mode==="blocked") state.projection={...p,status:"restore_blocked",data:{continuation_status:"restore_blocked"}};

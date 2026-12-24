@@ -96,3 +96,30 @@ test("new public capture metadata is optional for legacy projections but cannot 
  }
  const bad=structuredClone(s);delete bad.projection.data.clinical.orders[0].capture_kind;assert.throws(()=>assertWorkspaceProjection(bad),/invalid workspace projection/i);
 });
+
+test("unreleased clinical orders cannot carry released evidence or masquerade as observations",()=>{
+ for(const status of ["ordered","processing","closed_at_submission","unavailable"]){
+  const s=state(),c=s.projection.data.clinical;
+  c.orders[0].status=status;
+  assert.throws(()=>assertWorkspaceProjection(s),/invalid workspace projection/i,status);
+  delete c.orders[0].evidence_id;c.evidence=[];
+  assert.doesNotThrow(()=>assertWorkspaceProjection(s),status);
+ }
+});
+test("released investigations must have one matching order and cannot be duplicated or orphaned",()=>{
+ const s=state(),c=s.projection.data.clinical;
+ c.orders.push({...c.orders[0],order_id:"clinical-order-0002"});
+ assert.throws(()=>assertWorkspaceProjection(s),/invalid workspace projection/i,"duplicate release link");
+ c.orders.pop();c.evidence.push({...c.evidence[0],id:"orphan"});
+ assert.throws(()=>assertWorkspaceProjection(s),/invalid workspace projection/i,"orphan result");
+ c.evidence.pop();c.evidence.push({id:"history-1",kind:"interview",label:"Patient history",source_ms:0,at_ms:0,sha256:"b".repeat(64),body:{question:"How do you feel?",answer:"Tired."}});
+ assert.doesNotThrow(()=>assertWorkspaceProjection(s),"history is not a laboratory order");
+});
+test("known private fields nested in active clinical payload are rejected without inspecting ordinary text",()=>{
+ for(const attach of [c=>c.evidence[0].body.truth={diagnosis:"secret"},c=>c.orders[0].capture={seed:7},c=>c.current_vitals.phenotype={private:true}]){
+  const s=state();attach(s.projection.data.clinical);
+  assert.throws(()=>assertWorkspaceProjection(s),/invalid workspace projection/i);
+ }
+ const s=state();s.projection.data.clinical.evidence[0].body.notes=["The word truth in ordinary text is not a private field."];
+ assert.doesNotThrow(()=>assertWorkspaceProjection(s));
+});
