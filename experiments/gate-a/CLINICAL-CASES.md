@@ -153,3 +153,9 @@ the fictional rubric requires a near-contemporaneous pair. A limited
 version-scoped interview includes nausea, headache, confusion and fluid
 loss. No clinical SIADH diagnosis, endocrine testing, dosing or treatment
 simulation is implied.
+
+Mixed practice /5 adds the sodium/water-balance family (ten modern
+families in total) with bounded measured serum/urine variability. The
+calculated osmolarities are recomputed from the observed rounded
+primitives; observed pairing and provenance remain explicit. Previous
+formats are still available and their saved acquisitions are immutable.

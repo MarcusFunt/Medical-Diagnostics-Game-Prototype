@@ -575,6 +575,36 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),waterUrl);
+  console.log("Browser encounter: Start ten-family mixed-case practice");
+  await page.getByRole("button",{name:"Start ten-family mixed-case practice",exact:true}).click();
+  await page.waitForURL(url=>url.href!==waterUrl);
+  const tenFamilyUrl=page.url();
+  await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:/^Play .*Ten-family mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  const tenFamilyCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
+  let selected5Panel="";
+  for(const label of ["Full blood count","BNP","Liver enzymes","Sodium and osmolality panel"]){
+    const row=tenFamilyCard.getByRole("listitem").filter({hasText:label});
+    if(await row.count()===1){
+      await row.getByRole("button",{name:"Order"}).click();
+      selected5Panel=label;break;
+    }
+  }
+  assert.ok(selected5Panel);
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  await page.getByText(/^Sample lab-[0-9a-f]{24} . fictional-lab-variation\/1:(cbc|bnp|liver_enzymes|sodium_osmolality)$/).waitFor();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("hypotonic_sodium_imbalance_unspecified");
+  await page.getByRole("checkbox",{name:new RegExp("Cite "+selected5Panel)}).check();
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),tenFamilyUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

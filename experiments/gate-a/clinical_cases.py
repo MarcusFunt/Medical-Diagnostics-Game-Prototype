@@ -57,11 +57,13 @@ PRACTICE_VERSION = "mixed-practice/1"
 MEASURED_PRACTICE_VERSION = laboratory.MEASURED_PRACTICE_VERSION
 EXPANDED_PRACTICE_VERSION = laboratory.EXPANDED_PRACTICE_VERSION
 COMPREHENSIVE_PRACTICE_VERSION = laboratory.COMPREHENSIVE_PRACTICE_VERSION
-PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION, COMPREHENSIVE_PRACTICE_VERSION)
+TEN_FAMILY_PRACTICE_VERSION = laboratory.TEN_FAMILY_PRACTICE_VERSION
+PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION, COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION)
 PRACTICE_FAMILIES = (patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
                      patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL)
 EXPANDED_PRACTICE_FAMILIES = (*PRACTICE_FAMILIES, patient_state.RENAL_MODEL)
 COMPREHENSIVE_PRACTICE_FAMILIES = (*EXPANDED_PRACTICE_FAMILIES,patient_state.CARDIAC_MODEL,patient_state.HEPATIC_MODEL,patient_state.CARDIORENAL_MODEL)
+TEN_FAMILY_PRACTICE_FAMILIES = (*COMPREHENSIVE_PRACTICE_FAMILIES,patient_state.WATER_BALANCE_MODEL)
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
@@ -93,6 +95,9 @@ ACID_BASE_DIAGNOSES = {
 
 
 def diagnosis_catalog_for(model, practice=False):
+    if practice == TEN_FAMILY_PRACTICE_VERSION:
+        return {**DIAGNOSES,**ACID_BASE_DIAGNOSES,**renal_clinical.DIAGNOSES,**cardiac_clinical.DIAGNOSES,
+                **hepatic_clinical.DIAGNOSES,**cardiorenal_clinical.DIAGNOSES,**water_balance_clinical.DIAGNOSES}
     if practice == COMPREHENSIVE_PRACTICE_VERSION:
         return {**DIAGNOSES,**ACID_BASE_DIAGNOSES,**renal_clinical.DIAGNOSES,**cardiac_clinical.DIAGNOSES,
                 **hepatic_clinical.DIAGNOSES,**cardiorenal_clinical.DIAGNOSES}
@@ -416,13 +421,15 @@ def practice_families(version):
         return EXPANDED_PRACTICE_FAMILIES
     if version==COMPREHENSIVE_PRACTICE_VERSION:
         return COMPREHENSIVE_PRACTICE_FAMILIES
+    if version==TEN_FAMILY_PRACTICE_VERSION:
+        return TEN_FAMILY_PRACTICE_FAMILIES
     raise ValueError("invalid practice version")
 
 
 def make_practice_case(seed, version=PRACTICE_VERSION):
     if type(seed) is not int or not 0 <= seed <= 2**31 - 1 or version not in PRACTICE_VERSIONS:
         raise ValueError("invalid practice seed")
-    domain = version if version in (EXPANDED_PRACTICE_VERSION,COMPREHENSIVE_PRACTICE_VERSION) else PRACTICE_VERSION
+    domain = version if version in (EXPANDED_PRACTICE_VERSION,COMPREHENSIVE_PRACTICE_VERSION,TEN_FAMILY_PRACTICE_VERSION) else PRACTICE_VERSION
     families = practice_families(version)
     family = families[int(digest([domain, seed, "family"])[:16], 16) % len(families)]
     focused = make_case(seed, family)
@@ -962,7 +969,9 @@ def projection(play):
 
 def public_case(case):
     if case.get("practice_version") in PRACTICE_VERSIONS:
-        label = ("Comprehensive mixed clinical practice (measurement variation)"
+        label = ("Ten-family mixed clinical practice (measurement variation)"
+                 if case["practice_version"] == TEN_FAMILY_PRACTICE_VERSION else
+                 "Comprehensive mixed clinical practice (measurement variation)"
                  if case["practice_version"] == COMPREHENSIVE_PRACTICE_VERSION else
                  "Expanded mixed clinical practice (measurement variation)"
                  if case["practice_version"] == EXPANDED_PRACTICE_VERSION else
@@ -1136,7 +1145,7 @@ def grade(play, submission):
             or model["version"] == patient_state.WATER_BALANCE_MODEL and rubric != WATER_BALANCE_RUBRIC):
         raise ValueError("unsupported clinical rubric")
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
-        return water_balance_clinical.grade(play,submission,diagnosis_catalog_for(model))
+        return water_balance_clinical.grade(play,submission,diagnosis_catalog_for(model,play["_private_case"].get("practice_version") or False))
     if model["version"] == patient_state.CARDIORENAL_MODEL:
         return cardiorenal_clinical.grade(play,submission,diagnosis_catalog_for(model,play["_private_case"].get("practice_version") or False))
     if model["version"] == patient_state.HEPATIC_MODEL:

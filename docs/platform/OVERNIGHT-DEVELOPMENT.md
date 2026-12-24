@@ -1246,3 +1246,28 @@ JS contract 58, player Python 35 + JS 44, workspace 91, production build,
 scoped dialogue, labs, reasoning, submission and reload) PASS 05:50:28 CET.
 No real patient data, clinical validation, actual treatment, or external
 model calls.
+
+### Ten-family measured practice /5
+
+A new opt-in protocol draws among all ten modern authored case families,
+including sodium and water balance. Earlier /1–4 selection rules, case
+identities and acquisition fingerprints remain replayable unchanged.
+Bounded measurement variation now includes water-balance sodium,
+potassium, chloride, glucose, creatinine, urea, independent serum
+osmolality proxy and spot urine sodium/osmolality. Calculated effective
+and total osmolarity use actual rounded measured primitives. Pairing is
+based on source time and incompatible or unsupported results are not
+treated as normal.
+
+Across 1,800 deterministic seeds, family counts v5–v14:
+180/178/195/177/198/157/185/182/172/176. 1,056 newly measured panels
+(528 serum, 528 urine) changed under the protocol; measured derivations
+and bounds checked. Every earlier family's choice of an unrelated water
+balance diagnosis is safely graded, without borrowing reference support.
+Four focused red/green tests, eleven older capability/fingerprint checks
+and actual backend route/replay test passed.
+Native Gate A 410 (2 optional skips), Python platform 34, JS contract 58,
+player Python 36 + JS 44, workspace 91, build and 462 actual public
+synthetic projections. Full Chromium passed including measured result,
+cross-family choice, submission and reload. No clinical validation,
+external model call, or private patient data.
