@@ -862,3 +862,68 @@ frontend-only work. No point interpolation, clinical inference, false
 normal, or cross-encounter comparison. Next expand mixed-practice/3
 without changing the original protocols, and pin the v10 focused written
 report fingerprint 1f70068370cd8ff89da9c5b941e3b654eab7a4c0fbd09119ff1adb48a9ccc869.
+
+### Expanded mixed practice candidate (03:48 CET)
+
+Explicit mixed-practice/3 uses a new domain-separated family selection and
+distinct case identity, containing all six currently varied case families
+(v5-v10). The old mixed-practice/1 and /2 family list, identity, acquisition
+behavior and diagnosis catalog are preserved; their golden hashes match.
+The new practice catalog includes renal and acid-base labels across all
+families, and out-of-family choices produce truthful unsupported feedback,
+not a crash. Quantitative renal CBC/chemistry use the existing bounded
+fictional-lab-variation/1 protocol only inside the new version, with
+authoritative measured body for supports; prior records/sediment and other
+unmodeled/qualitative tests remain unchanged. Available tests remain
+family-specific, so this is not a blind examination environment.
+
+Four new authority tests pass; 1,200 synthetic case seeds distribute
+203 renal, 214 metabolic, 184 acid-base, 203 multisystem, 210 respiratory,
+186 anaemia. All six families safely grade cross-family choices. A
+synthetic renal case (seed 343) moved ideal creatinine 89.5 to released
+90.4, and only the recorded measured marker supported the relevant
+finding. 1,440 additional renal quantitative panels (240 profiles x
+three times x two panels) checked without exceptions. Seven existing
+measurement tests and five prior measured-practice tests passed.
+New focused-v10 golden includes its immutable snapshots, managed captures,
+written reports and metadata. Expanded v3 snapshot/acquisition golden
+for seeds 29,1,5,6,2,0 is
+c290accf3e079c6fbdecaf353aad3d31bac14ef4afa5d4a416c0b2c69ab8a8aa.
+Player and client explicit route test-first failures then passed; build
+passed. Full native/contract/platform/player/workspace and actual
+Chromium workflow will run in .local/overnight-verify-012; branch latest
+verified HEAD f6127dd until it passes. No real patient or live service used.
+
+Next: robust clinical projection validation before accepting a bootstrap
+or discarding pending request journals, then a new cardiopulmonary
+physiology case family (separate systolic and filling impairment, volumes,
+BNP with overlap, only explicitly modeled observations). Research
+leads: [PMID 12124404](https://pubmed.ncbi.nlm.nih.gov/12124404/) prospective
+BNP with dyspnea and wall stress; [PMID 12798574](https://pubmed.ncbi.nlm.nih.gov/12798574/)
+BNP in reduced and preserved systolic function; [PMID 12612980](https://pubmed.ncbi.nlm.nih.gov/12612980/)
+renal function influence, [PMID 16644321](https://pubmed.ncbi.nlm.nih.gov/16644321/)
+body-mass influence and [PMID 15940086](https://pubmed.ncbi.nlm.nih.gov/15940086/)
+elevated BNP without heart failure. [PMID 20543134](https://pubmed.ncbi.nlm.nih.gov/20543134/)
+resting normal markers in some exercise-limited HFpEF; [PMID 29788047](https://pubmed.ncbi.nlm.nih.gov/29788047/)
+exercise filling pressure and symptoms; [PMID 31609443](https://pubmed.ncbi.nlm.nih.gov/31609443/)
+some but not all HFpEF participants developed lung-water markers with
+exercise, and [PMID 37467924](https://pubmed.ncbi.nlm.nih.gov/37467924/)
+isolated filling pressure did not consistently explain hypoxemia. No
+direct fitting, medication/therapy or diagnosis of actual patients.
+If building cardiac model, preserve EDV/ESV/SV/EF/CO arithmetic, distinct
+systolic/filling drives that can coexist (not mutually exclusive EF
+categories), no forced desaturation or perfect BNP giveaway. Written
+echo measurements only unless real case-linked anatomy/sound acquisition
+exists; absent modalities remain unavailable.
+
+### Expanded mixed practice verified (03:56 CET)
+
+Verifier 012 completed at 03:56:52 CET. Native Gate A ran 343 tests with
+2 optional skips; generated contracts, platform Python 34 / JS 58, player
+Python 27 / JS 42, workspace 80 JS tests, production build and actual
+Chromium clinical workflow all passed, including expanded launch, released
+varied CBC, durable renal diagnosis choice in the union catalog, reviewed
+submission and reload. All previous focused and practice fingerprints
+remain exact. The new expanded practice is a separately versioned feature,
+not a migration. Next: clinical projection guard and durable committed
+request reconciliation before further new physiological mechanisms.

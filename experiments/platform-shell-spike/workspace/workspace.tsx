@@ -54,6 +54,7 @@ function Sidebar({ state, section, navigate, select, start }: {
     </nav>
     <div className="work-side-group"><a href="/models/">Open model lab</a></div>
     <div className="work-side-group"><h2>Case library</h2>
+      <button disabled={!enabled} onClick={() => start("new-practice-expanded")}><strong>Start expanded mixed-case practice</strong></button>
       <button disabled={!enabled} onClick={() => start("new-practice-measured")}><strong>Start mixed practice with lab variation</strong></button>
       <button disabled={!enabled} onClick={() => start("new-practice")}><strong>Start mixed-case practice</strong></button>
       <button disabled={!enabled} onClick={() => start("new-clinical")}>Generate new clinical case</button>

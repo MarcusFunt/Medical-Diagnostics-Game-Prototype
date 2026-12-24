@@ -109,7 +109,7 @@ class MeasurementUncertaintyTests(unittest.TestCase):
 
     def test_full_supported_families_sweep(self):
         versions = (patient.VARIED_MODEL, patient.METABOLIC_MODEL, patient.MULTISYSTEM_MODEL,
-                    patient.RESPIRATORY_MODEL, patient.ACID_BASE_MODEL)
+                    patient.RESPIRATORY_MODEL, patient.ACID_BASE_MODEL, patient.RENAL_MODEL)
         panels = ("cbc", "chemistry", "abg", "ferritin", "iron_studies", "crp",
                   "soluble_transferrin_receptor", "lactate", "beta_hydroxybutyrate")
         count=0

@@ -148,6 +148,20 @@ class ClinicalBackendTest(unittest.TestCase):
         e=restored["projection"]["data"]["clinical"]["evidence"][0]
         self.assertEqual(e["body"]["collection_context"]["kind"],"historical_chart")
 
+    def test_expanded_practice_start_has_new_union_and_stable_request(self):
+        request={"op":"start","case_id":"new-practice-expanded","command_id":str(uuid.uuid4()),"database_id":self.db_id}
+        first,replay=backend.handle(request),backend.handle(request)
+        self.assertEqual(first["status"],"committed")
+        self.assertEqual(first["playthrough_id"],replay["playthrough_id"])
+        clinical=first["projection"]["data"]["clinical"]
+        self.assertEqual(clinical["presentation"]["model_version"],"mixed-practice/3")
+        self.assertTrue({"renal_dysfunction_unspecified","acute_tubular_injury","ketotic_acidosis"} <=
+                        {x["id"] for x in clinical["diagnosis_catalog"]})
+        conflict=backend.handle({**request,"case_id":"new-practice-measured"})
+        self.assertNotEqual(conflict["status"],"committed")
+        restored=backend.handle({"op":"bootstrap","view":"workspace","playthrough_id":first["playthrough_id"]})
+        self.assertEqual(restored["projection"]["data"]["clinical"],clinical)
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

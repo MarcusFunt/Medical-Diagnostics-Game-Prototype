@@ -11,6 +11,8 @@ CBC_SCHEMA = "clinical-cbc-acquisition/1"
 LAB_SCHEMA = "clinical-lab-acquisition/2"
 VARIED_LAB_SCHEMA = "clinical-lab-acquisition/3"
 MEASURED_PRACTICE_VERSION = "mixed-practice/2"
+EXPANDED_PRACTICE_VERSION = "mixed-practice/3"
+VARIATION_PRACTICE_VERSIONS = (MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION)
 METHODS = {"cbc": "authored-cbc/2", "chemistry": "authored-chemistry/1", "abg": "authored-abg/1"}
 URINE_METHOD = "authored-urinalysis/1"
 ACID_BASE_METHODS = {"chemistry": "authored-acid-base-chemistry/1",
@@ -184,7 +186,7 @@ def evidence_roles(body, sex, panel="cbc"):
 
 def measurement_protocol(case, panel):
     """Select only from the authority's accepted private case, never user parameters."""
-    if (case.get("practice_version") == MEASURED_PRACTICE_VERSION
+    if (case.get("practice_version") in VARIATION_PRACTICE_VERSIONS
             and panel in noise.PANELS and managed(panel, case["clinical_model"]["version"])):
         return noise.PROTOCOL
     return None
@@ -200,7 +202,7 @@ def capture(patient, order_id, panel="cbc", *, protocol=None):
     body = measure(patient["values"], patient["profile"]["sex"], panel=panel, model_version=version)
     legacy = version == patient_state.MODEL
     expected_protocol = noise.PROTOCOL if (
-        patient["case_version_id"].endswith(":" + MEASURED_PRACTICE_VERSION)
+        any(patient["case_version_id"].endswith(":" + practice) for practice in VARIATION_PRACTICE_VERSIONS)
         and panel in noise.PANELS and version in noise.MODELS) else None
     if protocol != expected_protocol:
         raise ValueError("laboratory measurement protocol mismatch")

@@ -16,7 +16,7 @@ from acid_base_pathology import ALBUMIN_GAP_COEFFICIENT
 PROTOCOL = "fictional-lab-variation/1"
 MODELS = frozenset((patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
                    patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL,
-                   patient_state.ACID_BASE_MODEL))
+                   patient_state.ACID_BASE_MODEL, patient_state.RENAL_MODEL))
 PANELS = frozenset(("cbc", "chemistry", "abg", "ferritin", "iron_studies", "crp",
                    "soluble_transferrin_receptor", "lactate", "beta_hydroxybutyrate"))
 

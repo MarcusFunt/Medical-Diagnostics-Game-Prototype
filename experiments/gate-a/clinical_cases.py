@@ -39,9 +39,11 @@ ACID_BASE_RUBRIC = "adult-acid-base-rubric/1"
 RENAL_RUBRIC = renal_clinical.RUBRIC
 PRACTICE_VERSION = "mixed-practice/1"
 MEASURED_PRACTICE_VERSION = laboratory.MEASURED_PRACTICE_VERSION
-PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION)
+EXPANDED_PRACTICE_VERSION = laboratory.EXPANDED_PRACTICE_VERSION
+PRACTICE_VERSIONS = (PRACTICE_VERSION, MEASURED_PRACTICE_VERSION, EXPANDED_PRACTICE_VERSION)
 PRACTICE_FAMILIES = (patient_state.VARIED_MODEL, patient_state.METABOLIC_MODEL,
                      patient_state.MULTISYSTEM_MODEL, patient_state.RESPIRATORY_MODEL, patient_state.ACID_BASE_MODEL)
+EXPANDED_PRACTICE_FAMILIES = (*PRACTICE_FAMILIES, patient_state.RENAL_MODEL)
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
@@ -73,6 +75,8 @@ ACID_BASE_DIAGNOSES = {
 
 
 def diagnosis_catalog_for(model, practice=False):
+    if practice == EXPANDED_PRACTICE_VERSION:
+        return {**DIAGNOSES, **ACID_BASE_DIAGNOSES, **renal_clinical.DIAGNOSES}
     if model["version"] == patient_state.RENAL_MODEL:
         return {**DIAGNOSES, **renal_clinical.DIAGNOSES}
     return {**DIAGNOSES, **ACID_BASE_DIAGNOSES} if practice or model["version"] == patient_state.ACID_BASE_MODEL else DIAGNOSES
@@ -306,7 +310,9 @@ def make_case(seed, version=MODEL_VERSION):
 def make_practice_case(seed, version=PRACTICE_VERSION):
     if type(seed) is not int or not 0 <= seed <= 2**31 - 1 or version not in PRACTICE_VERSIONS:
         raise ValueError("invalid practice seed")
-    family = PRACTICE_FAMILIES[int(digest([PRACTICE_VERSION, seed, "family"])[:16], 16) % len(PRACTICE_FAMILIES)]
+    domain = EXPANDED_PRACTICE_VERSION if version == EXPANDED_PRACTICE_VERSION else PRACTICE_VERSION
+    families = EXPANDED_PRACTICE_FAMILIES if version == EXPANDED_PRACTICE_VERSION else PRACTICE_FAMILIES
+    family = families[int(digest([domain, seed, "family"])[:16], 16) % len(families)]
     focused = make_case(seed, family)
     # Preserve the family/latent profile between the two practice protocols.
     case_id = "practice-" + digest([version, seed, "case"])[:16]
@@ -626,7 +632,7 @@ def report(model, time_ms, test_id, patient=None, *, measured_body=None):
         raise ValueError("unsupported measured report")
     values = patient_state.values_for(model, time_ms, patient)
     if model["version"] == patient_state.RENAL_MODEL:
-        return renal_clinical.report(model,values,test_id,patient is not None)
+        return renal_clinical.report(model,values,test_id,patient is not None,measured_body=measured_body)
     s = patient_state.legacy_values(values)
     iron = values["state.iron_stores"]["value"] == "reduced"
     infection = s["focal_opacity"]
@@ -742,7 +748,7 @@ def projection(play):
         "presentation": presenting, "current_vitals": vitals(state_at(model, play["elapsed_ms"], play.get("shared_patient"))),
         "exams": [{"id": k, "label": v} for k, v in examinations_for(model).items()],
         "investigations": [{"id": k, "label": v["label"]} for k, v in investigations_for(model).items()],
-        "diagnosis_catalog": [{"id": k, "label": v} for k, v in diagnosis_catalog_for(model, practice).items()],
+        "diagnosis_catalog": [{"id": k, "label": v} for k, v in diagnosis_catalog_for(model, practice_version or False).items()],
         "orders": orders, "evidence": [public_evidence(e) for e in clinical["evidence"]],
     }
     if patient_state.case_capabilities(model["version"]).modality_gaps:
@@ -758,7 +764,9 @@ def projection(play):
 
 def public_case(case):
     if case.get("practice_version") in PRACTICE_VERSIONS:
-        label = ("Mixed clinical practice (measurement variation)"
+        label = ("Expanded mixed clinical practice (measurement variation)"
+                 if case["practice_version"] == EXPANDED_PRACTICE_VERSION else
+                 "Mixed clinical practice (measurement variation)"
                  if case["practice_version"] == MEASURED_PRACTICE_VERSION else "Mixed clinical practice")
         return {"id": case["case_id"], "label": label,
                 "complaint": presentation(case["clinical_model"])["chief_complaint"]}
@@ -784,7 +792,7 @@ def public_case(case):
 
 def validate_submission(play, payload):
     case = play["_private_case"]
-    catalog = diagnosis_catalog_for(case["clinical_model"], case.get("practice_version") in PRACTICE_VERSIONS)
+    catalog = diagnosis_catalog_for(case["clinical_model"], case.get("practice_version") or False)
     leading = payload.get("leading_diagnosis")
     differential = payload.get("differential")
     concurrent = payload.get("concurrent_diagnoses", [])
@@ -904,7 +912,7 @@ def grade(play, submission):
             or model["version"] == patient_state.RENAL_MODEL and rubric != RENAL_RUBRIC):
         raise ValueError("unsupported clinical rubric")
     if model["version"] == patient_state.RENAL_MODEL:
-        return renal_clinical.grade(play,submission,diagnosis_catalog_for(model))
+        return renal_clinical.grade(play,submission,diagnosis_catalog_for(model,play["_private_case"].get("practice_version") or False))
     if model["version"] == patient_state.ACID_BASE_MODEL:
         return grade_acid_base(play, submission)
     if model["version"] == patient_state.RESPIRATORY_MODEL:
@@ -1463,7 +1471,7 @@ def acid_base_evidence_roles(item):
 
 def grade_acid_base(play, submission):
     model = play["_private_case"]["clinical_model"]
-    catalog = diagnosis_catalog_for(model)
+    catalog = diagnosis_catalog_for(model,play["_private_case"].get("practice_version") or False)
     truth = set(diagnoses(model))
     selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
     cited = set(submission["cited_evidence_ids"])

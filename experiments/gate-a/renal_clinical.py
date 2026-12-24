@@ -57,9 +57,9 @@ def examine(values,exam_id):
     raise ValueError("unavailable renal examination")
 
 
-def report(model,values,panel,annotate):
+def report(model,values,panel,annotate,*,measured_body=None):
     if panel in ("cbc","chemistry"):
-        body=lab.measure(values,model["sex"],annotate=annotate,panel=panel,model_version=model["version"])
+        body=measured_body if measured_body is not None else lab.measure(values,model["sex"],annotate=annotate,panel=panel,model_version=model["version"])
         roles=lab.evidence_roles(body,model["sex"],panel)
         return body,["renal_dysfunction_unspecified"] if "raised_creatinine" in roles else []
     if panel=="prior_creatinine":

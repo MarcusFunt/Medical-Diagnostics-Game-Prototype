@@ -67,7 +67,7 @@ class MeasuredPracticeTest(unittest.TestCase):
             clinical.make_practice_case(1,"unknown")
 
     def test_measured_cbc_releases_reconstructs_and_repeats_in_all_families(self):
-        for version in sorted(noise.MODELS):
+        for version in sorted(clinical.PRACTICE_FAMILIES):
             with self.subTest(version=version):
                 self.open(self.find_seed(version))
                 self.assertEqual(self.view().data["clinical"]["presentation"]["practice_version"],NEW)

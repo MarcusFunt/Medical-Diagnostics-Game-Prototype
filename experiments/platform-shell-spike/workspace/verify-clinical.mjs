@@ -371,6 +371,27 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.equal(page.url(),renalUrl);
+  await page.getByRole("button",{name:"Start expanded mixed-case practice",exact:true}).click();
+  await page.waitForURL(url=>url.href!==renalUrl);
+  const expandedUrl=page.url();
+  await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:/^Play .*Expanded mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  await page.getByRole("heading",{name:"Order investigations"}).locator("..")
+    .getByRole("listitem").filter({hasText:"Full blood count"}).getByRole("button",{name:"Order"}).click();
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  await page.getByText(/fictional-lab-variation\/1:cbc/).waitFor();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByLabel("Leading diagnosis").selectOption("acute_tubular_injury");
+  await page.getByRole("checkbox",{name:/Cite Full blood count/}).check();
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  assert.equal(page.url(),expandedUrl);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {
