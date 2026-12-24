@@ -974,3 +974,16 @@ actual synthetic public projection checks passed; native 343 tests
 (2 skipped) from verifier 012 remain the most recent backend result.
 The original main and six dirty source hashes reconfirmed unchanged at
 04:00 CET. Next: cardiac systolic versus filling impairment foundation.
+
+### Cardiac physiology foundation verified (04:09 CET)
+
+Added independent fictional systolic-pump and filling-impairment drives.
+EDV, ESV, stroke volume, EF and output share algebraic identities; congestion,
+filling pressure, BNP, blood pressure and oxygenation are explicitly authored
+proxies, not diagnostic criteria or clinical predictions. Research leads are
+recorded in the preceding cardiac planning notes. Six focused tests and
+12,000 synthetic profiles passed; EF ranges (systolic/filling/both) were
+29.031–52.584%, 55–68%, and 29.072–52.624%. BNP overlapped mechanisms;
+51/217/1 profiles per 4,000 respectively fell below the illustrative 100
+threshold. No actual echo images, catheterization, ECG mechanism or
+treatment. Full nonnative Gate A: 349 tests, 26 optional skips, PASS.
