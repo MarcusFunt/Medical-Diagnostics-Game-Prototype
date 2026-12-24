@@ -32,3 +32,12 @@ remains the production entry point. The shell spike is an isolated preview.
 - [Reproduction queue](RUBRIC-REPRODUCTION-20261224.md) and [ambiguity review](AMBIGUOUS-CASE-REVIEW-20261224.md)
 - [Fictional validation and aggregate comparison](FICTIONAL-VALIDATION.md)
 - [High-bound seed stress review](EXTREME-SEED-REVIEW.md)
+
+## Christmas afternoon development, 24 December 2026
+
+- [Verified checkpoint log](CHRISTMAS-DEVELOPMENT.md)
+- [Adrenal assessment](ADRENAL-ASSESSMENT.md), [thyroid assessment](THYROID-ASSESSMENT.md), [nutritional assessment](NUTRITION-ASSESSMENT.md)
+- [Focused evidence-bound judgment](FOCUSED-JUDGMENT.md)
+- [Fictional workspace performance audit](WORKSPACE-PERFORMANCE.md)
+
+The capability matrix is generated from code: run `python experiments/gate-a/clinical_capability_matrix.py --check` from the repository root. Historical overnight counts remain historical; the Christmas log records subsequent exact verification.

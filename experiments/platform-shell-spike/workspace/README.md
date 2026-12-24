@@ -14,14 +14,24 @@ The interface owns navigation and drafts. Gate A owns clinical time, release, re
 
 ## Clinical cases
 
-Open **Case library**. The featured **Clinical judgment practice** route
-selects from ten modern fictional families with measured variation and an
-evidence-bound option to defer a specific diagnosis. Focused assessments,
-older practice formats, saved and published cases, and engineering fixtures
-remain accessible separately. The [exact capability matrix](../../../docs/platform/CASE-CAPABILITY-MATRIX.md)
+Open **Case library**. The featured **Thirteen-family shared clinical practice**
+route selects from thirteen fictional families, using a common initial menu
+of 25 investigations and six exams. Fictional measurement variation and
+evidence-bound deferral are supported. Focused judgment offers known adrenal,
+thyroid or nutritional families; older practice formats, saved and published
+cases and engineering fixtures remain accessible separately. The shared menu
+does not mean every investigation is available for every underlying case. The [exact capability matrix](../../../docs/platform/CASE-CAPABILITY-MATRIX.md)
 shows which observations each version can expose. Learning progress reports
 reference agreement, cited evidence and investigation completion separately;
 it is not a measure of clinical competence.
+
+Cite released history, exam or investigation evidence directly as you work.
+Pending investigations show actual collection timestamps when collected;
+only released results become evidence. Cancel an investigation before its
+collection cutoff, or use the next-report action to advance the clinical clock.
+Completed encounters can export local JSON evidence or Markdown study notes.
+These downloads do not include private case state or referenced waveform binaries.
+The feedback distinguishes missing cited workup from unsupported modeled conclusions.
 
 For the original adult acute route, choose an **Adult acute assessment** case
 or **Generate new clinical case**. The
@@ -98,7 +108,7 @@ separate.
 1. Exercise the preview with the native Pulse and PME configuration and verify monitor disposal when switching encounters.
 2. Extend the engineering viewer and catalog tests to additional artifact formats when those formats are available.
 3. Use the separate authorized developer sandbox for bounded edits, checkpoints and restore. See `docs/platform/DEVELOPER-SANDBOX-AND-PULSE-LAB.md`.
-4. Add keyboard and screen-reader walkthroughs, wider viewport checks and performance measurements before considering a default-player switch.
+4. The local keyboard and responsive-width regression exercises two fictional routes at 320, 390 and 1280 pixels; independent screen-reader, touch-device and extended usability checks remain outstanding. See the [performance audit](../../../docs/platform/WORKSPACE-PERFORMANCE.md).
 
 ## Reuse and licenses
 
