@@ -1,9 +1,9 @@
 import React from "react";
 import type { ClinicalEvidence, ClinicalVitals, Projection } from "./client.mjs";
 import { WorkspaceClient } from "./client.mjs";
-import { measurementHistory, scatterGeometry } from "./measurement-history.mjs";
+import { measurementHistory, scatterGeometry, defaultMeasurementPair, measurementChange } from "./measurement-history.mjs";
 import { debriefView } from "./debrief-view.mjs";
-import { timelineEntries, timelineFilter, nextRelease } from "./clinical-timeline.mjs";
+import { timelineEntries, timelineFilter, nextRelease, trajectoryAtHorizon } from "./clinical-timeline.mjs";
 import { filterInvestigations, investigationGroups } from "./investigation-search.mjs";
 import { EvidenceCitationToggle } from "./ClinicalCitationControls";
 import { StudyExportControls } from "./StudyExportControls";
@@ -130,8 +130,24 @@ export function ClinicalExaminations({ projection, client }: { projection: Proje
 function ClinicalMeasurementHistory({ projection }: { projection: Projection }) {
   const groups = measurementHistory(projection.data.clinical?.evidence, projection.elapsed_ms);
   const [selected, setSelected] = React.useState("");
+  const [sampleChoice,setSampleChoice]=React.useState({scope:"",baselineId:"",followupId:""});
   if (!groups.length) return null;
   const g = groups.find(x => x.key === selected) || groups[0];
+  const scope=JSON.stringify([projection.target_id,g.key]);
+  const available=(id:string)=>id===""||g.current.some(p=>p.evidenceId===id);
+  const pair=sampleChoice.scope===scope&&available(sampleChoice.baselineId)&&available(sampleChoice.followupId)
+    ? sampleChoice:defaultMeasurementPair(g);
+  const change=measurementChange(g,pair.baselineId,pair.followupId);
+  const changeReasons={
+    select_two_samples:"Choose two distinct current released samples.",
+    same_sample:"Select two different samples.",
+    same_acquisition:"These records refer to the same acquisition.",
+    identity_or_method_unknown:"The acquisition identity or reported method is unavailable.",
+    different_method_or_panel:"Choose two samples from the same reported panel and method.",
+    followup_not_later:"The follow-up must be collected after the baseline."
+  };
+  const sampleLabel=(p:typeof g.current[number])=>`${clinicalTime(p.sourceMs)} · ${p.value} ${g.unit} · ${p.label} · ${p.evidenceId}`;
+  const formatDelta=(value:number)=>`${value>0?"+":""}${Number(value.toPrecision(6))}`;
   const plot = scatterGeometry(g.current);
   const axis = (value: number) => Number(value.toPrecision(4)).toString();
   return <section className="work-card"><h2>Compare released measurements</h2>
@@ -159,6 +175,28 @@ function ClinicalMeasurementHistory({ projection }: { projection: Projection }) 
       </svg>
       <figcaption className="work-muted">Current encounter collection times only. Prior chart results, if available, are shown separately below.</figcaption>
     </figure> : <p className="work-muted">A time plot needs at least two distinct current collection times.</p>}
+    {g.current.length>=2&&<section className="work-lab-compare" aria-label="Observed sample change">
+      <h3>Observed sample change</h3>
+      <p className="work-muted">Select exact released acquisitions. Historical records and different methods are not used in this calculation.</p>
+      <div className="work-lab-pair work-form">
+        <label>Baseline sample<select value={pair.baselineId}
+          onChange={event=>setSampleChoice({scope,baselineId:event.target.value,followupId:pair.followupId})}>
+          <option value="">Choose sample</option>
+          {g.current.map(p=><option key={p.evidenceId} value={p.evidenceId}>{sampleLabel(p)}</option>)}
+        </select></label>
+        <label>Follow-up sample<select value={pair.followupId}
+          onChange={event=>setSampleChoice({scope,baselineId:pair.baselineId,followupId:event.target.value})}>
+          <option value="">Choose sample</option>
+          {g.current.map(p=><option key={p.evidenceId} value={p.evidenceId}>{sampleLabel(p)}</option>)}
+        </select></label>
+      </div>
+      {change.status==="comparable"?<>
+        <p><strong>Observed change:</strong> <output aria-label="Observed absolute change">{formatDelta(change.absoluteDelta)} {change.unit}</output>
+          {change.percentDelta!==null&&<span className="work-muted"> ({formatDelta(change.percentDelta)}%)</span>}</p>
+        <p className="work-muted">Collection gap: {clinicalTime(change.elapsedMs)} · {change.baseline.method}. Descriptive difference, not clinical significance.</p>
+        {trajectoryAtHorizon(change.followup.sourceMs)&&<p className="work-muted">Follow-up is at or beyond the six-hour authored model boundary. Later measured differences can reflect fictional variation without further modeled progression.</p>}
+      </>:<p className="work-muted" role="status">{changeReasons[change.reason]}</p>}
+    </section>}
     <div className="work-table-scroll"><table aria-label={`${g.name} released samples`}>
       <thead><tr><th>Collection time</th><th>Result</th><th>Method / source</th><th>Evidence</th></tr></thead>
       <tbody>

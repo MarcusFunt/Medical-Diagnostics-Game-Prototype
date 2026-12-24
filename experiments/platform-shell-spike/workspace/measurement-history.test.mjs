@@ -99,3 +99,53 @@ test("constant-value scatter keeps finite coordinates and contains all current s
   assert.equal(geo.points[0].y,geo.points[1].y);
   assert.equal(geo.startMs,0);assert.equal(geo.endMs,10);
 });
+
+test("selected comparison binds exact released acquisition identities and actual collection time",async()=>{
+ const model=await import("./measurement-history.mjs");
+ assert.equal(typeof model.measurementChange,"function");
+ const [g]=measurementHistory([
+  item("first",100,900,[measurement("Creatinine",80)]),
+  item("second",200,300,[measurement("Creatinine",100)])
+ ],900);
+ assert.deepEqual(model.defaultMeasurementPair(g),{baselineId:"first",followupId:"second"});
+ const delta=model.measurementChange(g,"first","second");
+ assert.equal(delta.status,"comparable");
+ assert.equal(delta.absoluteDelta,20);assert.equal(delta.percentDelta,25);assert.equal(delta.elapsedMs,100);
+ assert.equal(delta.baseline.evidenceId,"first");assert.equal(delta.followup.evidenceId,"second");
+ assert.equal(model.measurementChange(g,"second","first").reason,"followup_not_later");
+ assert.equal(model.measurementChange(g,"first","first").reason,"same_sample");
+ assert.equal(model.measurementChange(g,"missing","second").reason,"select_two_samples");
+});
+
+test("rejects unknown, duplicate acquisition IDs, mixed methods and same collection-time pairs",async()=>{
+ const model=await import("./measurement-history.mjs");
+ const [group]=measurementHistory([
+  item("a",100,900,[measurement("Creatinine",80)]),
+  item("b",100,900,[measurement("Creatinine",81)]),
+  item("c",200,900,[measurement("Creatinine",90)],{acquisition:{method:"different-method",acquisition_id:"c",source_ms:200}}),
+  item("d",300,900,[measurement("Creatinine",95)],{acquisition:{method:"authored-chemistry/1",acquisition_id:"a",source_ms:300}}),
+  item("e",400,900,[measurement("Creatinine",96)],{acquisition:undefined}),
+  item("f",500,900,[measurement("Creatinine",97)],{acquisition:{method:"authored-chemistry/1",acquisition_id:"f",source_ms:501}})
+ ],900);
+ assert.deepEqual(model.defaultMeasurementPair(group),{baselineId:"",followupId:""});
+ assert.equal(model.measurementChange(group,"a","b").reason,"followup_not_later");
+ assert.equal(model.measurementChange(group,"a","c").reason,"different_method_or_panel");
+ assert.equal(model.measurementChange(group,"a","d").reason,"same_acquisition");
+ assert.equal(model.measurementChange(group,"a","e").reason,"identity_or_method_unknown");
+ assert.equal(model.measurementChange(group,"a","f").reason,"identity_or_method_unknown");
+ const [history]=measurementHistory([historical("chart",100,150,80),item("current",200,300,[measurement("Creatinine",90)])],900);
+ assert.deepEqual(model.defaultMeasurementPair(history),{baselineId:"",followupId:""});
+ assert.equal(model.measurementChange(history,"chart","current").reason,"select_two_samples");
+});
+
+test("zero and negative baseline do not manufacture a percent change",async()=>{
+ const model=await import("./measurement-history.mjs");
+ const [g]=measurementHistory([
+  item("first",100,900,[measurement("Anion gap",0,"mmol/L")]),
+  item("second",200,900,[measurement("Anion gap",-1,"mmol/L")]),
+  item("third",300,900,[measurement("Anion gap",2,"mmol/L")])
+ ],900);
+ assert.equal(model.measurementChange(g,"first","third").percentDelta,null);
+ assert.equal(model.measurementChange(g,"second","third").absoluteDelta,3);
+ assert.equal(model.measurementChange(g,"second","third").percentDelta,null);
+});

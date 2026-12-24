@@ -3,3 +3,6 @@ export function timelineEntries(clinical:unknown,elapsedMs:number):TimelineEntry
 export function timelineFilter(rows:TimelineEntry[],category:string):TimelineEntry[];
 
 export function nextRelease(orders:unknown,elapsedMs:number):{atMs:number;durationMs:number;count:number}|null;
+
+export const FICTIONAL_TRAJECTORY_HORIZON_MS: number;
+export function trajectoryAtHorizon(elapsedMs: number): boolean;
