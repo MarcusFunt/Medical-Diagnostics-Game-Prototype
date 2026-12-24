@@ -216,3 +216,34 @@ h2 { font-size: 1.2rem; }
 .work-progress-table { border-collapse: collapse; width: 100%; margin-top: .5rem; text-align: left; font-variant-numeric: tabular-nums; }
 .work-progress-table th,.work-progress-table td { padding: .5rem; border-bottom: 1px solid var(--line); }
 .work-progress-table th[scope="row"] { text-transform: capitalize; }
+
+/* Keep navigation separate from the growing library and practice catalog. */
+.work-case-jump { display:flex; flex-wrap:wrap; gap:.4rem .8rem; margin:.8rem 0; }
+.work-case-jump a { color:var(--accent); font-weight:650; font-size:.9rem; }
+.work-card[id^="library-"] { scroll-margin-top:1rem; }
+.work-case-search { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.work-case-search > div { flex: 1 1 18rem; }
+.work-case-search > label { display: grid; flex: 1 1 15rem; gap: .25rem; font-weight: 650; }
+.work-case-search input, .work-case-filter select { min-width: 0; width: 100%; padding: .5rem; border: 1px solid var(--line); border-radius: .45rem; color: var(--ink); background: white; }
+.work-case-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: .75rem; margin-top: .9rem; }
+.work-case-card { min-width: 0; border: 1px solid var(--line); border-radius: .65rem; padding: 1rem; display: flex; flex-direction: column; gap: .5rem; }
+.work-case-card h3 { margin: 0; font-size: 1.08rem; text-transform: capitalize; }
+.work-case-card p { color: var(--muted); font-size: .9rem; flex: 1; }
+.work-case-card button { margin-top: .3rem; text-align: left; }
+.work-case-featured { border: 1.5px solid var(--accent); background: #eaf7f4; }
+.work-case-tag { align-self: flex-start; font-size: .78rem; font-weight: 700; color: #155950; }
+.work-case-saved li > div { min-width: 0; overflow-wrap: anywhere; }
+.work-case-filter { display: flex; align-items: center; gap: .45rem; white-space: nowrap; }
+.work-case-pulse { max-width: 26rem; margin-top: 1rem; display: grid; gap: .65rem; }
+.work-current-summary strong { font-size: .9rem; }
+@media (min-width:721px) {
+  .work-sidebar { position: sticky; top: 0; align-self: start; min-height: 100vh; max-height: 100vh; overflow-y: auto; }
+}
+@media (max-width:720px) {
+  .work-current-summary { display: none; }
+  .work-case-search > label { flex-basis: 100%; }
+  #library-saved .work-card-heading { flex-wrap:wrap; }
+  .work-case-filter { flex:1 1 100%; }
+  .work-case-filter select { width:auto; flex:1; }
+  .work-case-grid { grid-template-columns: minmax(0,1fr); }
+}

@@ -13,13 +13,15 @@ import { SpirometryViewer } from "./spirometry-viewer";
 import { DeveloperSandbox } from "./DeveloperSandbox";
 import { ClinicalOverview, ClinicalExaminations, ClinicalInvestigations, ClinicalFeedback, clinicalTime } from "./clinical-workspace";
 import { LearningProgress } from "./LearningProgress";
+import { CaseLibrary } from "./CaseLibrary";
 import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
 import type { Draft, DraftSnapshot } from "./drafts.mjs";
 import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
 import type { SubmissionReview } from "./submission-review.mjs";
 
-type Section = "overview" | "interview" | "examinations" | "investigations" | "reasoning" | "progress" | "data-sources" | "developer";
+type Section = "library" | "overview" | "interview" | "examinations" | "investigations" | "reasoning" | "progress" | "data-sources" | "developer";
 const sections: { id: Section; label: string }[] = [
+  { id: "library", label: "Case library" },
   { id: "overview", label: "Encounter" },
   { id: "interview", label: "Patient interview" },
   { id: "examinations", label: "Examinations" },
@@ -39,75 +41,34 @@ const client = new WorkspaceClient({
   uuid: () => crypto.randomUUID(),
 });
 
-function Sidebar({ state, section, navigate, select, start }: {
-  state: Snapshot; section: Section; navigate: (id: Section) => void; select: (id: string) => void;
-  start: (id: string, provider?: string, condition?: string) => void;
+function recoveryBlocked(state:Snapshot) {
+  return state.issue === "restore_blocked" || state.projection?.status === "restore_blocked" ||
+    state.projection?.data.continuation_status === "restore_blocked";
+}
+function encounterKind(state:Snapshot) {
+  return recoveryBlocked(state)?"Restore blocked":!state.projection?"No encounter selected":
+    state.projection.data.clinical?"Fictional clinical case":"Engineering fixture";
+}
+function Sidebar({ state, section, navigate }: {
+  state: Snapshot; section: Section; navigate: (id: Section) => void;
 }) {
-  const enabled = client.canAct();
-  const [condition, setCondition] = useState("");
   return <aside className="work-sidebar">
     <div className="work-brand"><span className="work-mark" aria-hidden="true">+</span>
       <div><strong>Medical Diagnostics</strong><small>Clinical workspace</small></div></div>
     <nav aria-label="Workspace sections" className="work-nav">
       {sections.map(s => <button key={s.id} aria-current={section === s.id ? "page" : undefined}
         disabled={state.busy || state.phase !== "ready" ||
-          (s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && s.id !== "progress" && !state.projection) ||
+          (s.id !== "library" && s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && s.id !== "progress" && !state.projection) ||
           (s.id === "examinations" && !state.projection?.data.clinical)} onClick={() => navigate(s.id)}>{s.label}</button>)}
     </nav>
+    <div className="work-side-group work-current-summary">
+      <h2>Current encounter</h2>
+      {state.projection ? <><strong>{encounterKind(state)}</strong>
+        <small>{recoveryBlocked(state)?"Recovery required":state.projection.status.replaceAll("_"," ")} · revision {state.projection.revision}</small></>
+        : <p>No encounter selected.</p>}
+      <p>{state.sessions.length} saved encounter{state.sessions.length!==1?"s":""}</p>
+    </div>
     <div className="work-side-group"><a href="/models/">Open model lab</a></div>
-    <div className="work-side-group"><h2>Case library</h2>
-      {state.generationRoutes.length===0 && <p className="work-muted">Case generation catalog unavailable; existing encounters remain accessible.</p>}
-      {(["practice","focused"] as const).map(group => {
-        const routes=state.generationRoutes.filter(route=>route.group===group);
-        return routes.length>0&&<div key={group} className="work-case-route-group">
-          <small>{group==="practice"?"Mixed practice":"Focused assessments"}</small>
-          {routes.map(route=><button key={route.id} disabled={!enabled} title={route.description}
-            onClick={()=>start(route.id)}>{group==="practice"?<strong>{route.label}</strong>:route.label}</button>)}
-        </div>;
-      })}
-      <small>Published cases</small>
-      {state.catalog.map(id => {
-        const clinical = state.clinicalCases?.find(item => item.id === id);
-        return <button key={id} disabled={!enabled} onClick={() => start(id)}>
-          {clinical ? `Play · ${clinical.label} · ${id.slice(-6)}` : `New play · ${id}`}</button>;
-      })}
-      {state.platformCatalog.length > 0 && state.catalog.includes("Fixture-A") &&
-        <button disabled={!enabled} onClick={() => {
-          start("Fixture-A", "waveform-1");
-        }}>New provider encounter · Fixture-A</button>}
-      {state.platformCatalog.some(item => item.configuration_id === "investigations-1") &&
-        <button disabled={!enabled} onClick={() => start("Fixture-A", "investigations-1")}>
-          New investigation fixture</button>}
-      {state.platformCatalog.some(item => item.configuration_id === "investigations-2") &&
-        <button disabled={!enabled} onClick={() => start("Fixture-A", "investigations-2")}>
-          New extended investigation fixture</button>}
-      {state.platformCatalog.some(item => item.configuration_id === "waveform-adapters-1") &&
-        <button disabled={!enabled} onClick={() => start("Fixture-A", "waveform-adapters-1")}>
-          New waveform adapter encounter</button>}
-      {state.platformCatalog.some(item => item.configuration_id === "ptb-xl-1") &&
-        <button disabled={!enabled} onClick={() => start("Fixture-A", "ptb-xl-1")}>
-          New PTB-XL reference encounter</button>}
-      {state.platformCatalog.some(item => item.configuration_id === "reference-data-1") &&
-        <button disabled={!enabled} onClick={() => start("Fixture-A", "reference-data-1")}>
-          New reference dataset encounter</button>}
-      {!!state.pulseConditions.length && <div className="work-field">
-        <label>Pulse engineering condition<select value={condition} onChange={event => setCondition(event.target.value)}>
-          <option value="">Select a condition</option>
-          {state.pulseConditions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select></label>
-        <button disabled={!enabled || !condition} onClick={() => start("Fixture-A", undefined, condition)}>
-          New Pulse condition encounter</button>
-      </div>}
-    </div>
-    <div className="work-side-group"><h2>Saved encounters</h2>
-      {state.sessions.length ? state.sessions.map((session, index) =>
-        <button key={session.playthrough_id} disabled={!enabled}
-          aria-current={state.projection?.target_id === session.playthrough_id ? "true" : undefined}
-          aria-label={`Open encounter ${index + 1}, ${session.case_id}, ${session.status}, ${formatTime(session.elapsed_ms)}`}
-          onClick={() => select(session.playthrough_id)}>
-          <strong>{session.case_id}</strong><small>{session.status} · {formatTime(session.elapsed_ms)}</small>
-        </button>) : <p>No saved encounters.</p>}
-    </div>
     <a className="work-legacy-link" href="/">Open existing player</a>
   </aside>;
 }
@@ -149,7 +110,8 @@ function Overview({ projection, navigate }: { projection: Projection | null; nav
   if (projection?.data.clinical) return <ClinicalOverview projection={projection} navigate={navigate} />;
   if (!projection) return <section className="work-card">
     <h2>Choose an encounter</h2>
-    <p>Start a fictional software fixture from the case library or open a saved encounter.</p>
+    <p>Open the case library to choose a fictional clinical assessment, engineering fixture or saved encounter.</p>
+    <div className="work-actions"><button onClick={()=>navigate("library")}>Browse case library</button></div>
   </section>;
   const orders = projection.data.platform
     ? projection.data.platform.orders.map(order => [order.investigation_id, order] as const)
@@ -620,7 +582,7 @@ function ReviewScreen({ review, current, busy, error, back, again, confirm, diag
 function App() {
   const state = useSyncExternalStore(client.subscribe, client.getSnapshot);
   const [signInResult] = useState(() => new URL(location.href).searchParams.get("signin"));
-  const [section, setSection] = useState<Section>(signInResult ? "interview" : "overview");
+  const [section, setSection] = useState<Section>(signInResult ? "interview" : location.hash.startsWith("#library-") ? "library" : new URL(location.href).searchParams.has("play") ? "overview" : "library");
   const [review, setReview] = useState<SubmissionReview | null>(null);
   const [reviewError, setReviewError] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
@@ -687,6 +649,9 @@ function App() {
   }, [play, state.phase]);
   function navigate(id: Section) {
     forgetReview(journal); setSection(id); setReview(null); setReviewError("");
+    if(id!=="library" && location.hash.startsWith("#library-")){
+      const url=new URL(location.href);url.hash="";history.replaceState(history.state,"",url);
+    }
     requestAnimationFrame(() => heading.current?.focus());
   }
   async function leaveDraft() {
@@ -737,14 +702,14 @@ function App() {
   }
   const title = sections.find(s => s.id === section)!.label;
   return <div className="work-shell">
-    <Sidebar state={state} section={section} navigate={navigate} select={id => void select(id)} start={(id, provider, condition) => void start(id, provider, condition)} />
+    <Sidebar state={state} section={section} navigate={navigate} />
     <main id="main-content" tabIndex={-1} className="work-main">
-      <div className="work-topline"><span>{section === "developer" ? "Local developer workspace" : "Local clinical workspace"}</span><span className="work-badge">{section === "progress" ? "Learning summary" : state.projection?.data.clinical ? "Fictional clinical case" : "Engineering fixture"}</span></div>
+      <div className="work-topline"><span>{section === "developer" ? "Local developer workspace" : "Local clinical workspace"}</span><span className="work-badge">{section === "library" ? "Fictional practice" : section === "progress" ? "Learning summary" : section === "developer" ? "Isolated engineering" : encounterKind(state)}</span></div>
       <header className="work-heading"><div><p className="work-eyebrow">{section === "developer" ? "Developer workspace" : "Clinical workspace"}</p>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         <p className="work-muted">{section === "developer" ? "Isolated engineering model state" :
-          section === "progress" ? "Validated fictional practice history" : state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
-      </div>{section !== "developer" && section !== "progress" && <div className="work-clock"><span>Clinical time</span><strong>{state.projection?.data.clinical ? clinicalTime(state.projection.elapsed_ms) : formatTime(state.projection?.elapsed_ms)}</strong></div>}</header>
+          section === "library" ? "Choose an assessment or return to an existing encounter" : section === "progress" ? "Validated fictional practice history" : state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
+      </div>{section !== "developer" && section !== "progress" && section !== "library" && state.projection && !recoveryBlocked(state) && <div className="work-clock"><span>Clinical time</span><strong>{state.projection?.data.clinical ? clinicalTime(state.projection.elapsed_ms) : formatTime(state.projection?.elapsed_ms)}</strong></div>}</header>
       {section !== "developer" && <div className="work-notice" role="status" aria-live="polite">{state.message}</div>}
       {section !== "developer" && (state.projection?.status === "restore_blocked" ||
         state.projection?.data.continuation_status === "restore_blocked") &&
@@ -755,7 +720,7 @@ function App() {
         <button onClick={() => client.discard()}>Discard saved request after checking</button>}
       {(state.phase === "error" || state.issue === "storage_unavailable") &&
         <button onClick={() => location.reload()}>Reload workspace</button>}
-      {state.projection && !state.projection.data.clinical && section !== "developer" && section !== "progress" && <section className="work-card"><h2>Patient monitor</h2>
+      {state.projection && !state.projection.data.clinical && section !== "developer" && section !== "progress" && section !== "library" && !recoveryBlocked(state) && <section className="work-card"><h2>Patient monitor</h2>
         <p className="work-muted">Committed readings are shown when a Pulse-backed encounter is available.
           The PME illustration uses synthetic sinus timing. The native preview uses Pulse model signals.</p>
         <Monitor key={state.projection.target_id} projection={state.projection} />
@@ -764,6 +729,7 @@ function App() {
       </section>}
       {signInResult === "failed" && section === "interview" &&
         <p className="work-recovery" role="alert">Sign-in did not complete. You can try again.</p>}
+      {section === "library" && <CaseLibrary state={state} enabled={client.canAct()} select={id=>void select(id)} start={(id,provider,condition)=>void start(id,provider,condition)} />}
       {section === "overview" && <Overview projection={state.projection} navigate={navigate} />}
       {section === "data-sources" && <DataSources state={state} />}
       {section === "progress" && <LearningProgress summary={state.clinicalProgress} refresh={() => void client.refresh()} canRefresh={client.canAct()} />}

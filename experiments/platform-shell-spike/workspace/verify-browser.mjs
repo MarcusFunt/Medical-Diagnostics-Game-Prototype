@@ -8,6 +8,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+async function openCaseLibrary(page) {
+  const title=page.getByRole("heading",{name:"Case library",exact:true});
+  if(!await title.isVisible())await page.getByRole("button",{name:"Case library",exact:true}).click();
+  await title.waitFor();
+}
+
 
 const chrome = [process.env.CHROME_PATH, "/usr/bin/chromium", "/usr/bin/google-chrome",
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -70,10 +76,12 @@ try {
   const response = await page.goto(origin + "/workspace/");
   assert.equal(response.status(), 200);
   assert.match(response.headers()["content-security-policy"], /script-src 'self'/);
+  await openCaseLibrary(page);
   await page.getByRole("button", { name: "New play · Fixture-A" }).waitFor();
   await page.keyboard.press("Tab");
   assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Skip to workspace");
   if (!pulseOnly) {
+  await openCaseLibrary(page);
   await page.getByRole("button", { name: "New play · Fixture-A" }).click();
   await page.getByRole("heading", { name: "Patient monitor" }).waitFor();
   if (native) await page.waitForFunction(() =>
@@ -111,6 +119,7 @@ try {
   await page.getByText("Post-case review:", { exact: false }).waitFor();
   // The provider-backed route uses the same durable command protocol.
   const providerStart = page.waitForResponse(response => response.url().endsWith("/api/start") && response.request().method() === "POST");
+  await openCaseLibrary(page);
   await page.getByRole("button", { name: "New provider encounter · Fixture-A" }).click();
   assert.equal((await (await providerStart).json()).status, "committed");
   await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();
@@ -130,6 +139,9 @@ try {
   }), { times: 1 });
   await page.getByRole("button", { name: "Retry same request" }).click();
   await page.getByText(/may already have committed/).waitFor();
+  assert.equal(await page.locator(".work-badge").innerText(),"Restore blocked");
+  assert.equal(await page.locator(".work-clock").count(),0);
+  assert.equal(await page.getByRole("heading",{name:"Patient monitor",exact:true}).count(),0);
   assert.equal(await page.evaluate(() => sessionStorage.getItem("medical-game.pending.v1")), saved);
   await page.getByRole("button", { name: "Retry same request" }).click();
   await page.getByRole("button", { name: "Investigations", exact: true }).click();
@@ -158,6 +170,7 @@ try {
     assert.equal((await result.json()).status, "committed");
     await route.abort("failed");
   }, { times: 1 });
+  await openCaseLibrary(page);
   await page.getByRole("button", { name: "New waveform adapter encounter" }).click();
   await page.getByRole("button", { name: "Retry same request" }).waitFor();
   const adapterStart = await page.evaluate(() => JSON.parse(sessionStorage.getItem("medical-game.pending.v1")));
@@ -195,6 +208,7 @@ try {
   if (process.env.GAME_WFDB_PYTHON)
     await page.getByText("Released waveform · engineering_recorded_leads", { exact: true }).waitFor();
   // New modalities share release, recovery and submission evidence.
+  await openCaseLibrary(page);
   await page.getByRole("button", { name: "New investigation fixture" }).click();
   await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();
   await page.getByRole("button", { name: "Investigations", exact: true }).click();
@@ -239,6 +253,7 @@ try {
   await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
   await page.getByText("Released volume · engineering_image_stack", { exact: true }).waitFor();
   // Extended fixtures use the same release and submission boundaries.
+  await openCaseLibrary(page);
   await page.getByRole("button", { name: "New extended investigation fixture" }).click();
   await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();
   await page.getByRole("button", { name: "Investigations", exact: true }).click();
@@ -283,6 +298,7 @@ try {
   await page.getByRole("button", { name: "Data sources", exact: true }).click();
   await page.getByRole("heading", { name: "Biomedical data sources" }).waitFor();
   await page.getByText("FECGSYNDB", { exact: true }).waitFor();
+  await openCaseLibrary(page);
   await page.getByRole("button", { name: "New reference dataset encounter" }).click();
   await page.getByRole("button", { name: "Investigations", exact: true }).click();
   await page.getByRole("button", { name: "Order reference_fecgsyn" }).click();
@@ -313,7 +329,9 @@ try {
   if (native) {
     // New native presets are available through the same bounded workspace.
     for (const condition of ["fibrosis", "renal-stenosis"]) {
+      await openCaseLibrary(page);
       await page.getByLabel("Pulse engineering condition").selectOption(condition);
+      await openCaseLibrary(page);
       await page.getByRole("button", { name: "New Pulse condition encounter" }).click();
       await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();
       await page.getByRole("button", { name: "Investigations", exact: true }).click();
@@ -325,12 +343,14 @@ try {
       await page.getByRole("button", { name: "Place B at maximum" }).click();
     }
     // A native condition survives a lost start response, trace release and reload.
+    await openCaseLibrary(page);
     await page.getByLabel("Pulse engineering condition").selectOption("copd");
     await page.route("**/api/start", async route => {
       const result = await route.fetch();
       assert.equal((await result.json()).status, "committed");
       await route.abort("failed");
     }, { times: 1 });
+    await openCaseLibrary(page);
     await page.getByRole("button", { name: "New Pulse condition encounter" }).click();
     await page.getByRole("button", { name: "Retry same request" }).waitFor();
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("medical-game.pending.v1")).body.pulse_condition), "copd");

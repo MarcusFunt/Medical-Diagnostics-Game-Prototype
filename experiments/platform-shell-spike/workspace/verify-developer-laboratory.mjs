@@ -8,6 +8,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+async function openCaseLibrary(page) {
+  const title=page.getByRole("heading",{name:"Case library",exact:true});
+  if(!await title.isVisible())await page.getByRole("button",{name:"Case library",exact:true}).click();
+  await title.waitFor();
+}
+
 
 const chrome = [process.env.CHROME_PATH, "/usr/bin/chromium", "/usr/bin/google-chrome",
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -54,6 +60,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(origin + "/workspace/");
+  await openCaseLibrary(page);
   await page.getByRole("button", { name: "New play · Fixture-A" }).click();
   await page.waitForFunction(() => new URL(location.href).searchParams.has("play"));
   await page.getByRole("heading", { name: "Encounter", exact: true }).waitFor();

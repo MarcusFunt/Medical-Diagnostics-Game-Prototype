@@ -7,6 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+async function openCaseLibrary(page) {
+  const title=page.getByRole("heading",{name:"Case library",exact:true});
+  if(!await title.isVisible())await page.getByRole("button",{name:"Case library",exact:true}).click();
+  await title.waitFor();
+}
+
 
 const chrome = [process.env.CHROME_PATH, "/usr/bin/chromium", "/usr/bin/google-chrome",
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -87,6 +93,7 @@ try {
     return route.fulfill({ status: 200, json: result });
   });
   await page.goto(origin + "/workspace/");
+  await openCaseLibrary(page);
   await page.getByRole("button", { name: "New play · Fixture-A" }).click();
   await page.waitForFunction(() => new URL(location.href).searchParams.has("play"));
   const encounterUrl = page.url();
@@ -144,7 +151,9 @@ try {
   console.log("Interview browser verification passed.");
 } finally {
   await browser?.close();
-  server.kill();
-  await new Promise(resolve => server.exitCode !== null ? resolve() : server.once("exit", resolve));
+  if(server.exitCode===null&&server.signalCode===null){
+    const closed=new Promise(resolve=>server.once("close",resolve));
+    server.kill(); await closed;
+  }
   await rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

@@ -1395,3 +1395,42 @@ old mobile sidebar is still too long; dedicated case library is the next
 checkpoint. Removed only the single exact disposable failed-test database
 and empty directory, after confirming path/contents. No normal saves or
 running service were modified.
+
+
+## Dedicated case library, recovery-aware navigation (07:10 CET)
+
+Separated the growing set of generation routes from the navigation sidebar.
+The case library opens when no encounter is selected; existing play URLs
+continue to reopen the encounter. Search focused, mixed and published
+fictional cases, jump by category, filter saved encounters by status and
+see their existing public presenting complaint. The newest judgment format
+is featured; earlier routes and engineering/reference fixtures stay available
+and separated. No change to authority generation, model identity, draft
+persistence or replay. Restore-blocked receipt/readback explicitly shows
+recovery rather than mislabeling a stale projection as an active engineering
+fixture; unconfirmed clock/monitor hidden until exact retry resolves. The
+engineering/developer badges distinguish different states. Category hash is
+removed when navigating away, so reload remains intentional.
+
+Actual full verifier025 PASS at 07:10:23 CET: native Gate A443 (2 optional
+skips), platform34+58, player42+44, workspace95, production build and 522
+public synthetic projections. Full Chromium clinical workflow includes
+library search/clear, 390px mobile width, category jump, all generation
+routes, saved-status filter, reopen/feedback, progress and no external page
+requests. Desktop and mobile library screenshots and restored progress
+view manually inspected. Five expanded browser suites all PASS:
+workspace/provider/native/legacy exact request recovery and 320px layout
+(07:08:33), draft reload/stale review/cross-tab conflict/database identity
+(07:09:28), mock interview recovery (07:09:50), synthetic native synchronized
+physiology (07:10:16), developer authorization, isolation, checkpoints,
+restore, cross-tab and native laboratory acquisition/review (07:10:51).
+Recorded PTB-XL browser portion and optional recorded waveform-adapter path
+explicitly excluded from this synthetic proof, default separate tests
+preserved. Existing root player and live game database untouched.
+
+Actual benchmark on preceding verified dashboard checkpoint (same backend):
+5 warm in-process bootstrap reads each, 10/30/60 lightweight fictional
+encounters, half completed with one CBC. Median 110.57/165.38/265.01 ms;
+exact active/completed aggregate, one authority state load per read.
+Directional local measurements only, not web/network or artifact-heavy
+performance. Local evidence `.local/overnight-final-audits/workspace-final-benchmark.json`.

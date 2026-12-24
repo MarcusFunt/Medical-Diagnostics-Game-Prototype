@@ -7,12 +7,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+async function openCaseLibrary(page) {
+  const title=page.getByRole("heading",{name:"Case library",exact:true});
+  if(!await title.isVisible())await page.getByRole("button",{name:"Case library",exact:true}).click();
+  await title.waitFor();
+}
+
 
 const chrome = [process.env.CHROME_PATH, "/usr/bin/chromium", "/usr/bin/google-chrome",
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].filter(Boolean).find(existsSync);
 if (!chrome) throw Error("Set CHROME_PATH to an installed Chromium browser.");
 const native = process.env.WORKSPACE_TEST_NATIVE === "1";
+const syntheticOnly=process.env.WORKSPACE_TEST_SYNTHETIC_ONLY==="1";
+if(syntheticOnly&&!native)throw Error("Synthetic-only physiology verification requires the native fixture.");
 if (native && (!process.env.GAME_PULSE_INSTALL || !process.env.GAME_PME_DIR))
   throw Error("Native tests require the pinned Pulse and PME paths.");
 const python = process.env.GAME_TEST_PYTHON || process.env.PYTHON || "python";
@@ -49,6 +57,8 @@ try {
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(origin + "/workspace/");
+  if(!syntheticOnly){
+  await openCaseLibrary(page);
   await page.getByRole("button", { name: "New PTB-XL reference encounter" }).click();
   await page.getByRole("button", { name: "Investigations", exact: true }).click();
   await page.getByRole("button", { name: "Order ptb_xl_00001_lr" }).click();
@@ -78,8 +88,11 @@ try {
   await page.getByRole("heading", { name: "Encounter debrief" }).waitFor();
   await page.getByText("Released waveform · ptb_xl_00001_lr", { exact: true }).waitFor();
 
+  }
   if (native) {
+    await openCaseLibrary(page);
     await page.getByLabel("Pulse engineering condition").selectOption("copd");
+    await openCaseLibrary(page);
     await page.getByRole("button", { name: "New Pulse condition encounter" }).click();
     const response = page.waitForResponse(r => r.url().endsWith("/api/monitor-preview"));
     await page.getByRole("button", { name: "Preview native cardiovascular signals" }).click();
@@ -102,10 +115,12 @@ try {
     await page.getByText("Released waveform · pulse-cardio-synchronized-v1", { exact: true }).waitFor();
   }
   assert.deepEqual(errors, []);
-  console.log("PTB-XL browser workflow passed" + (native ? "; native synchronized workflow passed" : ""));
+  console.log(syntheticOnly?"Native synthetic synchronized workflow passed":"PTB-XL browser workflow passed" + (native ? "; native synchronized workflow passed" : ""));
 } finally {
   if (browser) await browser.close();
-  server.kill();
-  await new Promise(resolve => server.exitCode !== null ? resolve() : server.once("exit", resolve));
+  if(server.exitCode===null&&server.signalCode===null){
+    const closed=new Promise(resolve=>server.once("close",resolve));
+    server.kill(); await closed;
+  }
   await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
