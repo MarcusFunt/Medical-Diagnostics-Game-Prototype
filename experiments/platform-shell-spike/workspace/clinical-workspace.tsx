@@ -3,7 +3,7 @@ import type { ClinicalEvidence, ClinicalVitals, Projection } from "./client.mjs"
 import { WorkspaceClient } from "./client.mjs";
 import { measurementHistory, scatterGeometry } from "./measurement-history.mjs";
 import { debriefView } from "./debrief-view.mjs";
-import { timelineEntries, timelineFilter } from "./clinical-timeline.mjs";
+import { timelineEntries, timelineFilter, nextRelease } from "./clinical-timeline.mjs";
 import { filterInvestigations, investigationGroups } from "./investigation-search.mjs";
 import { EvidenceCitationToggle } from "./ClinicalCitationControls";
 
@@ -77,7 +77,7 @@ export function ClinicalEvidenceCard({ item, client, allowCitation=false }: { it
   </article>;
 }
 
-const timelineNames={order:"Investigation ordered",collection:"Sample collected",chart_review:"Historical chart checked",cancellation:"Investigation cancelled",release:"Report released",interview:"Patient interview",examination:"Examination recorded"};
+const timelineNames={order:"Investigation ordered",collection:"Sample collected",chart_review:"Historical chart checked",capture:"Investigation captured",cancellation:"Investigation cancelled",release:"Report released",interview:"Patient interview",examination:"Examination recorded"};
 function ClinicalTimeline({projection}:{projection:Projection}) {
   const c=projection.data.clinical!;
   const [category,setCategory]=React.useState("all"),[limit,setLimit]=React.useState(10);
@@ -85,7 +85,7 @@ function ClinicalTimeline({projection}:{projection:Projection}) {
   const rows=timelineEntries(c,projection.elapsed_ms),filtered=timelineFilter(rows,category);
   const evidence=new Map(c.evidence.map(e=>[e.id,e]));
   return <section className="work-card"><h2>Encounter timeline</h2>
-    <p className="work-muted">Recorded activity, most recent first. Collection times are shown only when supported by a released report; pending estimates are not completed samples.</p>
+    <p className="work-muted">Recorded activity, most recent first. Actual capture events may be shown before release, but withheld results cannot be reviewed or cited. Expected times are not completed events.</p>
     <div className="work-form"><label>Timeline category<select value={category} onChange={event=>{setCategory(event.target.value);setLimit(10);}}>
       <option value="all">All activity</option><option value="interview">Patient interview</option>
       <option value="examination">Examinations</option><option value="investigation">Investigations</option>
@@ -178,6 +178,7 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
   React.useEffect(()=>{setQuery("");setCategory("all");},[projection.target_id]);
   const groups=investigationGroups(c.investigations),activeCategory=groups.some(g=>g.id===category)?category:"all";
   const filtered=filterInvestigations(c.investigations,query,activeCategory);
+  const next=nextRelease(c.orders,projection.elapsed_ms);
   function jump(id:string){const heading=document.getElementById(id);heading?.scrollIntoView({block:"start"});heading?.focus({preventScroll:true});}
   return <>
     <section className="work-card"><h2>Order investigations</h2>
@@ -204,7 +205,13 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
         {[["5 min", 300000], ["15 min", 900000], ["1 h", 3600000]].map(([label, duration]) =>
           <button key={label} className="work-secondary" disabled={disabled}
             onClick={() => void client.command("wait", { duration_ms: duration })}>Advance {label}</button>)}
+        {next&&<button className="work-secondary" disabled={disabled} onClick={()=>{
+          const latest=client.getSnapshot().projection;
+          if(latest?.target_id!==projection.target_id||latest.revision!==projection.revision)return;
+          void client.command("wait",{duration_ms:next.durationMs});
+        }}>Advance to next expected report ({clinicalTime(next.durationMs)})</button>}
       </div>
+      {next&&<p className="work-muted">{next.count} pending report{next.count===1?"":"s"} expected at {clinicalTime(next.atMs)}. Other scheduled activity may occur; no report is guaranteed until released.</p>}
     </section>
     <section className="work-card"><h2 id="clinical-orders" tabIndex={-1}>Investigation orders</h2>
       {c.orders.length ? <ul className="work-list">{c.orders.map(order => {

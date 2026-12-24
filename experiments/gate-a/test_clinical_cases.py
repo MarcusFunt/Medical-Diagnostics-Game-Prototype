@@ -96,7 +96,14 @@ class ClinicalCasesTest(unittest.TestCase):
         view = self.projection(play)
         self.assertEqual(view.data["clinical"]["orders"][0]["status"], "processing")
         self.assertEqual(view.data["clinical"]["evidence"], [])
-        self.assertNotIn("capture", json.dumps(view.data["clinical"]))
+        # The public committed timestamp is not the private capture payload.
+        public_order=view.data["clinical"]["orders"][0]
+        self.assertEqual(public_order["captured_at_ms"],300000)
+        self.assertEqual(public_order["capture_kind"],"laboratory_sample")
+        self.assertNotIn("capture",public_order)
+        self.assertNotIn("body",public_order)
+        self.assertNotIn("acquisition",public_order)
+        self.assertNotIn("evidence_id",public_order)
         self.authority = SQLiteAuthority(self.db, luna=self.model, player_safe=True)
         self.assertEqual(self.projection(play).revision, view.revision)
         self.act(play, "wait", {"duration_ms": 600000})

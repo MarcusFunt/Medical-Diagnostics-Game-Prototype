@@ -88,3 +88,11 @@ test("cancelled clinical order requires actual pre-collection cancellation time 
  const bad=structuredClone(s);delete bad.projection.data.clinical.orders[0].cancelled_at_ms;
  assert.throws(()=>assertWorkspaceProjection(bad),/invalid workspace projection/i);
 });
+
+test("new public capture metadata is optional for legacy projections but cannot claim future or withheld evidence",()=>{
+ const s=state(),order=s.projection.data.clinical.orders[0];Object.assign(order,{captured_at_ms:300000,capture_kind:"laboratory_sample"});assert.doesNotThrow(()=>assertWorkspaceProjection(s));
+ for(const changed of [{captured_at_ms:900001},{captured_at_ms:0},{capture_kind:"fake"},{status:"ordered"}]){
+  const bad=structuredClone(s);Object.assign(bad.projection.data.clinical.orders[0],changed);assert.throws(()=>assertWorkspaceProjection(bad),/invalid workspace projection/i);
+ }
+ const bad=structuredClone(s);delete bad.projection.data.clinical.orders[0].capture_kind;assert.throws(()=>assertWorkspaceProjection(bad),/invalid workspace projection/i);
+});

@@ -53,7 +53,7 @@ export interface ClinicalProjection {
   current_vitals: ClinicalVitals;
   exams: { id: string; label: string }[]; investigations: { id: string; label: string }[];
   diagnosis_catalog: { id: string; label: string }[];
-  orders: { order_id: string; test_id: string; status: string; ordered_at_ms: number; release_at_ms: number; evidence_id?: string; cancelled_at_ms?: number; cancel_available?: boolean }[];
+  orders: { order_id: string; test_id: string; status: string; ordered_at_ms: number; release_at_ms: number; evidence_id?: string; cancelled_at_ms?: number; cancel_available?: boolean; captured_at_ms?:number; capture_kind?:"historical_chart"|"laboratory_sample"|"investigation_capture" }[];
   evidence: ClinicalEvidence[];
   unavailable_modalities?: { label: string; reason: string }[];
 }

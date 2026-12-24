@@ -1063,8 +1063,24 @@ def projection(play):
     practice_version = case.get("practice_version")
     practice = practice_version in PRACTICE_VERSIONS
     clinical = play["clinical"]
-    orders = [{**{k: order[k] for k in ("order_id", "test_id", "status", "ordered_at_ms", "release_at_ms", "evidence_id", "cancelled_at_ms")
-               if k in order},"cancel_available":clinical_cancel_available(play,order)} for order in clinical["orders"].values()]
+    # Only an actual committed capture event may appear before the result.
+    # Its timestamp and public modality are not an observation or evidence ID.
+    captured_events={}
+    for event in play["events"]:
+        if event["kind"]=="clinical_investigation_captured":
+            captured_events.setdefault(event["subject_id"],[]).append(event)
+    orders=[]
+    for order in clinical["orders"].values():
+        public={**{k:order[k] for k in ("order_id","test_id","status","ordered_at_ms","release_at_ms","evidence_id","cancelled_at_ms") if k in order},
+                "cancel_available":clinical_cancel_available(play,order)}
+        events=captured_events.get(order["order_id"],[])
+        if (order["status"] in {"processing","released","closed_at_submission"} and "capture" in order and len(events)==1
+                and events[0]["clinical_time_ms"]==order["capture_at_ms"]<=play["elapsed_ms"]
+                and events[0]["payload"].get("test_id")==order["test_id"]):
+            kind=("historical_chart" if order["test_id"]=="prior_creatinine" else
+                  "laboratory_sample" if laboratory.managed(order["test_id"],model["version"]) else "investigation_capture")
+            public.update(captured_at_ms=order["capture_at_ms"],capture_kind=kind)
+        orders.append(public)
     presenting = presentation(model)
     if practice:
         presenting["practice_version"] = practice_version

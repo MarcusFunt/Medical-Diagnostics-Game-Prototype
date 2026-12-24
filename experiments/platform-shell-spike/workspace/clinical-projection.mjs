@@ -103,10 +103,16 @@ function clinicalProjection(p) {
       if(!time(order.cancelled_at_ms)||order.cancelled_at_ms<order.ordered_at_ms||order.cancelled_at_ms>=order.ordered_at_ms+300000||
          order.cancelled_at_ms>p.elapsed_ms||own(order,"evidence_id")||order.cancel_available===true)return false;
     }else if(own(order,"cancelled_at_ms"))return false;
+    const hasCapture=own(order,"captured_at_ms")||own(order,"capture_kind");
+    if(hasCapture&&(!time(order.captured_at_ms)||order.captured_at_ms!==order.ordered_at_ms+300000||
+       order.captured_at_ms>p.elapsed_ms||order.captured_at_ms>order.release_at_ms||
+       !["processing","released","closed_at_submission"].includes(order.status)||
+       !["historical_chart","laboratory_sample","investigation_capture"].includes(order.capture_kind)))return false;
     if(order.status==="released") {
       const item=evidence.get(order.evidence_id);
       if(!item||item.kind!=="investigation"||item.label!==investigations.get(order.test_id)||
-         item.at_ms!==order.release_at_ms) return false;
+         item.at_ms!==order.release_at_ms||hasCapture&&(item.source_ms!==order.captured_at_ms||
+          (order.capture_kind==="historical_chart")!==(item.body.collection_context?.kind==="historical_chart"))) return false;
     }
     return true;
   },"order_id");

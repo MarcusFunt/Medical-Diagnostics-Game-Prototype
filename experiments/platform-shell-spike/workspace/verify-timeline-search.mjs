@@ -63,8 +63,9 @@ try {
  await page.getByText("No reports have been released.",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Encounter",exact:true}).click();
  const timeline=page.getByRole("heading",{name:"Encounter timeline"}).locator("..");
- await timeline.getByText("Showing 3 of 3 recorded events.",{exact:true}).waitFor();
- assert.equal(await timeline.getByText("Sample collected",{exact:true}).count(),0);
+ await timeline.getByText("Showing 6 of 6 recorded events.",{exact:true}).waitFor();
+ assert.equal(await timeline.getByText("Sample collected",{exact:true}).count(),3);
+ assert.equal(await timeline.getByText("Review recorded observation",{exact:true}).count(),0);
  await timeline.getByText(/Current status: processing.*Expected/).first().waitFor();
  await page.getByRole("button",{name:"Investigations",exact:true}).click();
  await page.getByRole("button",{name:"Advance 1 h"}).click();
