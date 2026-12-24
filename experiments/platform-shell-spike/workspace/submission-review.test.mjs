@@ -119,3 +119,21 @@ test("review binds Pulse traces and hemodynamics and rejects private traces", ()
   p.data.pulse_investigations.orders[0].status = "processing";
   assert.throws(() => makeReview(db, p, draft), /evidence/i);
 });
+
+test("clinical review distinguishes historical chart retrieval from sample collection",()=>{
+  const p={target_id:"renal-play",revision:4,elapsed_ms:900000,status:"active",data:{clinical:{
+    diagnosis_catalog:[{id:"renal_dysfunction_unspecified"}],orders:[],evidence:[
+      {id:"prior",kind:"investigation",label:"Prior creatinine record",source_ms:300000,at_ms:900000,
+        sha256:"f".repeat(64),body:{collection_context:{kind:"historical_chart",days_before_encounter:42}}}
+    ]}}};
+  const d={leading:"renal_dysfunction_unspecified",alternative:"",reasoning:"Compare to prior record.",cited:["prior"]};
+  let r=makeReview(db,p,d);
+  assert.equal(r.evidence[0].historicalDaysBefore,42);
+  assert.equal(r.evidence[0].acquiredAt,300000); // source time is chart check, not historical sample time
+  assert.deepEqual(r.payload.evidence_ids,["prior"]);
+  p.data.clinical.evidence[0].body.collection_context.days_before_encounter=null;
+  r=makeReview(db,p,d);
+  assert.equal(r.evidence[0].historicalDaysBefore,null);
+  p.data.clinical.evidence[0].body.collection_context.days_before_encounter=-1;
+  assert.throws(()=>makeReview(db,p,d),/historical/i);
+});

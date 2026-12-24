@@ -1,3 +1,10 @@
 .work-clinical-evidence { border-top: 1px solid var(--work-border, #d2dbe3); padding: 1rem 0; }
 .work-clinical-evidence table { border-collapse: collapse; width: 100%; margin: .75rem 0; }
 .work-clinical-evidence th, .work-clinical-evidence td { text-align: left; padding: .5rem; border-bottom: 1px solid #d2dbe3; }
+
+.work-lab-plot { margin: .8rem 0; max-width: 42rem; }
+.work-lab-plot svg { width: 100%; display: block; color: var(--ink); background: #f7fafb; border: 1px solid var(--line); border-radius: .5rem; }
+.work-lab-plot text { font-size: 11px; fill: currentColor; }
+.work-lab-axis { stroke: var(--muted); stroke-width: 1; }
+.work-lab-point { fill: var(--accent); stroke: white; stroke-width: 1; }
+.work-lab-reference { display: block; }

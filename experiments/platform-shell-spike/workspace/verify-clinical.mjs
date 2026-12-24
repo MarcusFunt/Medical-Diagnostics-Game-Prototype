@@ -326,6 +326,17 @@ try {
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
   await page.getByText(/fictional-lab-variation\/1:cbc/).waitFor();
   assert.equal(page.url(),measuredUrl);
+  await page.getByRole("heading",{name:"Order investigations"}).locator("..")
+    .getByRole("listitem").filter({hasText:"Full blood count"}).getByRole("button",{name:"Order"}).click();
+  await page.getByRole("button",{name:"Advance 1 h"}).click();
+  const comparison=page.getByRole("heading",{name:"Compare released measurements"}).locator("..");
+  await comparison.waitFor();
+  await comparison.getByLabel("Measurement to compare").selectOption({label:"Haemoglobin (g/L)"});
+  assert.equal(await comparison.getByRole("table").getByRole("row").count(),3);
+  await comparison.getByRole("img").waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Investigations",exact:true}).click();
+  await page.getByRole("heading",{name:"Compare released measurements"}).waitFor();
   await page.getByRole("button",{name:"Generate renal assessment",exact:true}).click();
   await page.waitForURL(url=>url.href!==measuredUrl);
   const renalUrl=page.url();
@@ -345,12 +356,15 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByLabel("Leading diagnosis").selectOption("renal_dysfunction_unspecified");
   await page.getByRole("checkbox",{name:/Cite Chemistry panel/}).check();
+  await page.getByRole("checkbox",{name:/Cite Prior creatinine record/}).check();
   await page.getByText("Draft saved",{exact:true}).waitFor();
   await page.reload();
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByText("Draft saved",{exact:true}).waitFor();
   assert.equal(await page.getByLabel("Leading diagnosis").inputValue(),"renal_dysfunction_unspecified");
+  assert.equal(await page.getByRole("checkbox",{name:/Cite Prior creatinine record/}).isChecked(),true);
   await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByText(/Chart checked/).waitFor();
   await page.getByRole("button",{name:"Confirm submission"}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   await page.reload();

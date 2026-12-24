@@ -1,6 +1,7 @@
 import React from "react";
 import type { ClinicalEvidence, ClinicalVitals, Projection } from "./client.mjs";
 import { WorkspaceClient } from "./client.mjs";
+import { measurementHistory, scatterGeometry } from "./measurement-history.mjs";
 
 export function clinicalTime(ms: number) {
   if (ms < 60000) return (ms / 1000).toFixed(1) + " s";
@@ -84,6 +85,56 @@ export function ClinicalExaminations({ projection, client }: { projection: Proje
   </>;
 }
 
+function ClinicalMeasurementHistory({ projection }: { projection: Projection }) {
+  const groups = measurementHistory(projection.data.clinical?.evidence, projection.elapsed_ms);
+  const [selected, setSelected] = React.useState("");
+  if (!groups.length) return null;
+  const g = groups.find(x => x.key === selected) || groups[0];
+  const plot = scatterGeometry(g.current);
+  const axis = (value: number) => Number(value.toPrecision(4)).toString();
+  return <section className="work-card"><h2>Compare released measurements</h2>
+    <p className="work-muted">Only released numeric results in this encounter are compared. Points show individual collected samples, not interpolated values or diagnostic conclusions.</p>
+    <div className="work-form"><label>Measurement to compare
+      <select value={g.key} onChange={event => setSelected(event.target.value)}>
+        {groups.map(x => <option key={x.key} value={x.key}>{x.name} ({x.unit})</option>)}
+      </select>
+    </label></div>
+    {g.mixedMethods && <p className="work-muted">These samples have different reported methods. Interpret differences in context.</p>}
+    {g.distinctTimes < g.current.length && <p className="work-muted">Some readings share a collection time; points may overlap. The table retains each source.</p>}
+    {plot ? <figure className="work-lab-plot">
+      <svg viewBox={`0 0 ${plot.width} ${plot.height}`} role="img"
+           aria-label={`Released ${g.name} samples in ${g.unit} by collection time`}>
+        <title>{g.name} collected sample values ({g.unit})</title>
+        <line x1={plot.left} y1={plot.top} x2={plot.left} y2={plot.height-plot.bottom} className="work-lab-axis" />
+        <line x1={plot.left} y1={plot.height-plot.bottom} x2={plot.width-plot.right} y2={plot.height-plot.bottom} className="work-lab-axis" />
+        <text x={plot.left-7} y={plot.top+4} textAnchor="end">{axis(plot.maximum)}</text>
+        <text x={plot.left-7} y={plot.height-plot.bottom+4} textAnchor="end">{axis(plot.minimum)}</text>
+        <text x={plot.left} y={plot.height-20} textAnchor="start">{clinicalTime(plot.startMs)}</text>
+        <text x={plot.width-plot.right} y={plot.height-20} textAnchor="end">{clinicalTime(plot.endMs)}</text>
+        {plot.points.map(p => <circle key={p.evidenceId} cx={p.x} cy={p.y} r="4.5" className="work-lab-point">
+          <title>{clinicalTime(p.sourceMs)}: {p.value} {g.unit}</title>
+        </circle>)}
+      </svg>
+      <figcaption className="work-muted">Current encounter collection times only. Prior chart results, if available, are shown separately below.</figcaption>
+    </figure> : <p className="work-muted">A time plot needs at least two distinct current collection times.</p>}
+    <div className="work-table-scroll"><table aria-label={`${g.name} released samples`}>
+      <thead><tr><th>Collection time</th><th>Result</th><th>Method / source</th><th>Evidence</th></tr></thead>
+      <tbody>
+        {g.historical.map(h => <tr key={h.evidenceIds.join(",")}>
+          <th scope="row">Prior chart: {h.daysBefore} days before encounter</th>
+          <td>{h.value} {g.unit}</td><td>Historical record</td><td>{h.evidenceIds.join(", ")}</td>
+        </tr>)}
+        {g.current.map(p => <tr key={p.evidenceId}>
+          <th scope="row">{clinicalTime(p.sourceMs)}</th>
+          <td>{p.value} {g.unit}<small className="work-muted work-lab-reference">{p.reference}</small></td>
+          <td>{p.label}<small className="work-muted work-lab-reference">{p.method}</small></td>
+          <td>{p.evidenceId}</td>
+        </tr>)}
+      </tbody>
+    </table></div>
+  </section>;
+}
+
 export function ClinicalInvestigations({ projection, client }: { projection: Projection; client: WorkspaceClient }) {
   const c = projection.data.clinical!, disabled = !client.canAct() || projection.status !== "active";
   return <>
@@ -106,6 +157,7 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
         <li key={order.order_id}><div><strong>{c.investigations.find(t => t.id === order.test_id)?.label || order.test_id}</strong>
           <small>{order.status} · expected {clinicalTime(order.release_at_ms)}</small></div></li>)}</ul> : <p>No orders.</p>}
     </section>
+    <ClinicalMeasurementHistory projection={projection} />
     <section className="work-card"><h2>Released reports</h2>
       {c.evidence.some(e => e.kind === "investigation")
         ? c.evidence.filter(e => e.kind === "investigation").map(e => <ClinicalEvidenceCard key={e.id} item={e} client={client} />)

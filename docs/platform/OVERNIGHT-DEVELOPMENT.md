@@ -825,3 +825,40 @@ tests and build passed, then full browser retry passed. All old replay
 fingerprints remain exact. The complete renal v10 family and draft
 architecture fix can now be checkpointed locally. Next: read-only
 longitudinal measurement comparison and historical review provenance.
+
+### Longitudinal comparison candidate (03:43 CET)
+
+Frontend-only: group released numeric observations in the current encounter
+by exact analyte and unit, sorted by actual collection time. Reject
+invalid, future, ambiguous duplicate results; retain valid zero/negative
+values. Plot unconnected current sample points on real source-time axes
+only when at least two distinct collection times exist; preserve every
+sample and method/evidence identity in a table. Explicit historical
+creatinine mapping keeps prior charts separate from the encounter axis
+and coalesces repeated retrieval of the same record; no unit conversion or
+unobserved values. Reviewed submissions now preserve historical context
+and say chart checked rather than acquired, while the payload and binding
+stay unchanged. No diagnosis or inferred trajectory is presented.
+
+Red-first tests reproduced missing history module and lost prior-record
+review context. Fourteen focused tests passed (including the existing
+review regression tests); all 79 workspace JS tests and production
+TypeScript/contracts/Vite build passed. Full Chromium clinical workflow
+with repeated measured CBC, scatter/table, reload, and historical chart
+citation/review is running in .local/overnight-verify-011-browser. Backend
+unchanged from renal 010 native pass. Do not commit until browser passes.
+Verified branch HEAD 4d88347. Next: expanded versioned mixed practice
+including renal and prior-v10 golden contribution; see 03:38 plan.
+
+### Longitudinal comparison verified (03:45 CET)
+
+The full Chromium clinical workflow passed at 03:45:26 CET, including
+repeat measured CBC, explicit haemoglobin selection, two current sample
+rows and scatter plot, reload with retained comparison, historical
+chart citation and correct chart-checked wording in reviewed submission.
+Workspace 79 JS tests and production build passed; latest backend native
+338 tests (2 optional skips) remain from renal 010, unchanged by this
+frontend-only work. No point interpolation, clinical inference, false
+normal, or cross-encounter comparison. Next expand mixed-practice/3
+without changing the original protocols, and pin the v10 focused written
+report fingerprint 1f70068370cd8ff89da9c5b941e3b654eab7a4c0fbd09119ff1adb48a9ccc869.

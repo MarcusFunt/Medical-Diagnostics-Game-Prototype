@@ -4,7 +4,7 @@ export interface SubmissionReview {
   binding: ReviewBinding;
   elapsedMs: number;
   draft: Draft;
-  evidence: { id: string; label: string; acquiredAt: number | null; releasedAt: number | null; checksum: string | null }[];
+  evidence: { id: string; label: string; acquiredAt: number | null; releasedAt: number | null; checksum: string | null; historicalDaysBefore?: number | null }[];
   automaticEvidence: { id: string; releasedAt: unknown }[];
   laboratoryEvidence: { id: string; sourceAt: number; releasedAt: number; checksum: string }[];
   outstanding: { id: string; label: string; status: string }[];

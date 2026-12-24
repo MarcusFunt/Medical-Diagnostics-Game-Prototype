@@ -48,7 +48,13 @@ export function makeReview(databaseId, projection, draft) {
             !Number.isSafeInteger(item.source_ms) || item.source_ms < 0 ||
             !Number.isSafeInteger(item.at_ms) || item.at_ms < item.source_ms || item.at_ms > projection.elapsed_ms)
           throw Error("A selected clinical evidence item is no longer available.");
-        evidence.push({ id, label: item.label, acquiredAt: item.source_ms, releasedAt: item.at_ms, checksum: item.sha256 });
+        const context=item.body?.collection_context;
+        if (context !== undefined && (!context || context.kind !== "historical_chart" ||
+            (context.days_before_encounter !== null &&
+             (!Number.isSafeInteger(context.days_before_encounter) || context.days_before_encounter <= 0))))
+          throw Error("The historical evidence context is invalid.");
+        evidence.push({ id, label: item.label, acquiredAt: item.source_ms, releasedAt: item.at_ms, checksum: item.sha256,
+          ...(context === undefined ? {} : {historicalDaysBefore: context.days_before_encounter}) });
         continue;
       }
       const trace = pulse?.orders?.find(item => item.status === "released" && item.artifact?.artifact_id === id);

@@ -582,7 +582,9 @@ function ReviewScreen({ review, current, busy, error, back, again, confirm, diag
     <h3>Evidence to cite</h3>
     {review.evidence.length ? <ul className="work-list">{review.evidence.map(item =>
       <li key={item.id}><div><strong>{item.label}</strong><small>{item.id}</small>
-        <small>Acquired {item.acquiredAt === null ? "unknown" : formatTime(item.acquiredAt)} · Released {item.releasedAt === null ? "unknown" : formatTime(item.releasedAt)}</small>
+        <small>{item.historicalDaysBefore === undefined ? "Acquired " : "Chart checked "}{item.acquiredAt === null ? "unknown" : formatTime(item.acquiredAt)} · Released {item.releasedAt === null ? "unknown" : formatTime(item.releasedAt)}</small>
+        {item.historicalDaysBefore !== undefined && <small>{item.historicalDaysBefore === null
+          ? "Prior result unavailable." : `Historical sample ${item.historicalDaysBefore} days before this encounter.`}</small>}
         {item.checksum && <small className="work-checksum">SHA-256 {item.checksum}</small>}</div></li>)}</ul> : <p>No artifact selected.</p>}
     {!!review.automaticEvidence.length && <><h3>Released fixture results</h3>
       <p>These results are included automatically by the authority.</p>
