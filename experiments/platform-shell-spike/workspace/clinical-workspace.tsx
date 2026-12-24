@@ -82,12 +82,19 @@ export function ClinicalEvidenceCard({ item, client, allowCitation=false }: { it
   </article>;
 }
 
+function reviewCutoff(projection:Projection) {
+  if(projection.status!=="encounter_complete")return projection.elapsed_ms;
+  const submission=projection.data.submission as {evidence_cutoff_ms?:unknown;submitted_at_ms?:unknown}|undefined;
+  const cutoff=submission?.evidence_cutoff_ms;
+  return typeof cutoff==="number"&&Number.isSafeInteger(cutoff)&&cutoff>=0&&cutoff===submission?.submitted_at_ms&&cutoff<=projection.elapsed_ms?cutoff:-1;
+}
 const timelineNames={order:"Investigation ordered",collection:"Sample collected",chart_review:"Historical chart checked",capture:"Investigation captured",cancellation:"Investigation cancelled",release:"Report released",interview:"Patient interview",examination:"Examination recorded"};
 function ClinicalTimeline({projection}:{projection:Projection}) {
   const c=projection.data.clinical!;
   const [category,setCategory]=React.useState("all"),[limit,setLimit]=React.useState(10);
   React.useEffect(()=>{setCategory("all");setLimit(10);},[projection.target_id]);
-  const rows=timelineEntries(c,projection.elapsed_ms),filtered=timelineFilter(rows,category);
+  const cutoff=reviewCutoff(projection);
+  const rows=timelineEntries(c,cutoff),filtered=timelineFilter(rows,category);
   const evidence=new Map(c.evidence.map(e=>[e.id,e]));
   return <section className="work-card"><h2>Encounter timeline</h2>
     <p className="work-muted">Recorded activity, most recent first. Actual capture events may be shown before release, but withheld results cannot be reviewed or cited. Expected times are not completed events.</p>
@@ -103,7 +110,7 @@ function ClinicalTimeline({projection}:{projection:Projection}) {
         <strong>{row.label}</strong>{row.preview&&<p>{row.preview}</p>}
         {!!row.status&&<p className="work-muted">Current status: {row.status.replaceAll("_"," ")}{row.expectedAtMs!==undefined?` · Expected ${clinicalTime(row.expectedAtMs)}`:""}</p>}
         {row.historicalDaysBefore!==undefined&&<p className="work-muted">Prior sample: {row.historicalDaysBefore} days before encounter.</p>}
-        {item&&<details><summary>Review recorded observation</summary><ClinicalEvidenceCard item={item} allowCitation/></details>}
+        {item&&<details><summary>Review recorded observation</summary><ClinicalEvidenceCard item={item} allowCitation={projection.status==="active"}/></details>}
       </div></li>;
     })}</ol>:<p>No recorded events in this view.</p>}
     {filtered.length>limit&&<button className="work-secondary" onClick={()=>setLimit(n=>n+10)}>Show earlier events</button>}
@@ -128,7 +135,8 @@ export function ClinicalExaminations({ projection, client }: { projection: Proje
 }
 
 function ClinicalMeasurementHistory({ projection }: { projection: Projection }) {
-  const groups = measurementHistory(projection.data.clinical?.evidence, projection.elapsed_ms);
+  const cutoff=reviewCutoff(projection);
+  const groups = measurementHistory(projection.data.clinical?.evidence, cutoff);
   const [selected, setSelected] = React.useState("");
   const [sampleChoice,setSampleChoice]=React.useState({scope:"",baselineId:"",followupId:""});
   if (!groups.length) return null;
@@ -147,7 +155,7 @@ function ClinicalMeasurementHistory({ projection }: { projection: Projection }) 
     followup_not_later:"The follow-up must be collected after the baseline."
   };
   const sampleLabel=(p:typeof g.current[number])=>`${clinicalTime(p.sourceMs)} · ${p.value} ${g.unit} · ${p.label} · ${p.evidenceId}`;
-  const formatDelta=(value:number)=>`${value>0?"+":""}${Number(value.toPrecision(6))}`;
+  const formatDelta=(value:number,precision=6)=>`${value>0?"+":""}${Number(value.toPrecision(precision))}`;
   const plot = scatterGeometry(g.current);
   const axis = (value: number) => Number(value.toPrecision(4)).toString();
   return <section className="work-card"><h2>Compare released measurements</h2>
@@ -192,7 +200,7 @@ function ClinicalMeasurementHistory({ projection }: { projection: Projection }) 
       </div>
       {change.status==="comparable"?<>
         <p><strong>Observed change:</strong> <output aria-label="Observed absolute change">{formatDelta(change.absoluteDelta)} {change.unit}</output>
-          {change.percentDelta!==null&&<span className="work-muted"> ({formatDelta(change.percentDelta)}%)</span>}</p>
+          {change.percentDelta!==null&&<span className="work-muted"> ({formatDelta(change.percentDelta,3)}%)</span>}</p>
         <p className="work-muted">Collection gap: {clinicalTime(change.elapsedMs)} · {change.baseline.method}. Descriptive difference, not clinical significance.</p>
         {trajectoryAtHorizon(change.followup.sourceMs)&&<p className="work-muted">Follow-up is at or beyond the six-hour authored model boundary. Later measured differences can reflect fictional variation without further modeled progression.</p>}
       </>:<p className="work-muted" role="status">{changeReasons[change.reason]}</p>}
@@ -337,6 +345,11 @@ export function ClinicalFeedback({ projection, client }: { projection: Projectio
         <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ul>
       <StudyExportControls key={projection.target_id} projection={projection}/>
     </section>
+    <section className="work-card"><details><summary>Review the completed encounter timeline and samples</summary>
+      <p className="work-muted">Read-only review of recorded observations at the saved submission cutoff. Sample changes are descriptive only.</p>
+      <ClinicalTimeline projection={projection}/>
+      <ClinicalMeasurementHistory projection={projection}/>
+    </details></section>
     {projection.data.review && typeof projection.data.review === "object" &&
       (projection.data.review as { status?: string }).status === "prompted" &&
       <section className="work-card"><h2>Review the case</h2>

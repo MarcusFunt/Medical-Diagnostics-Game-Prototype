@@ -51,3 +51,4 @@ The capability matrix is generated from code: run `python experiments/gate-a/cli
 - [Source-backed serial laboratory coverage](SERIAL-LAB-AUDIT.md)
 - [Fictional trajectory and measurement-variation audit](FICTIONAL-TRAJECTORY-AUDIT.md)
 - [Exact observed sample comparison and authored time boundary](SAMPLE-COMPARISON.md)
+- [Completed-case longitudinal review and local study exports](STUDY-REVIEW.md)
