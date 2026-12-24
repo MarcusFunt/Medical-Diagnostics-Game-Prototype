@@ -17,6 +17,7 @@ import clinical_ecg
 
 MODEL_VERSION = patient_state.MULTIMODAL_MODEL
 RUBRIC_VERSION = "adult-dyspnoea-rubric-v1"
+ACUTE_RUBRIC = "adult-acute-rubric-v3"
 SOURCES = [
     {"title": "NICE NG250, pneumonia diagnosis and management",
      "url": "https://www.nice.org.uk/guidance/NG250/chapter/recommendations"},
@@ -162,6 +163,8 @@ def model_topics(question, results, include_unknown=False):
     for result in results:
         if not isinstance(result, dict) or result.get("status") != "success":
             return {"status": (result.get("status", "error") if isinstance(result, dict) else "error")}
+        if set(result) not in ({"status", "topic_id"}, {"status", "topic_ids"}):
+            return {"status": "invalid_model_output"}
         values = result.get("topic_ids") if "topic_ids" in result else [result.get("topic_id")]
         try:
             topics.extend(ordered_topics(question, values))
@@ -257,6 +260,37 @@ def classify(question):
 def topic_ids():
     return [name for name, _ in TOPICS] + ["unknown"]
 
+_JOINT_HISTORY = re.compile(r"\b(?:joint(?:s| pain| stiffness)?|morning stiffness|stiff hands)\b", re.I)
+_LEGACY_HISTORY = re.compile(r"\b(?:asthma|heart disease)\b", re.I)
+_FAMILY_HISTORY = re.compile(r"\b(?:family|mother|father|parent|sibling|brother|sister|grandparent)\b", re.I)
+_BROAD_HISTORY = re.compile(
+    r"(?:(?:what(?:'s| is) your|do you have(?: any)?|have you had(?: any)?|any)\s+)?"
+    r"(?:past medical history|medical history|past history|previous conditions|prior conditions|medical conditions)", re.I)
+
+
+def history_report(model, question, answers):
+    """Return only the history facts actually requested, with uncertainty for other parts."""
+    parts = interview_parts(question)
+    composed = model["version"] == patient_state.COMPOSED_MODEL
+    known, unknown = False, False
+    for part in parts:
+        if _FAMILY_HISTORY.search(part):
+            unknown = True
+        elif (_JOINT_HISTORY if composed else _LEGACY_HISTORY).search(part):
+            known = True
+        elif not composed and _BROAD_HISTORY.fullmatch(part):
+            known = True
+        elif classify(part) in ("history", "unknown"):
+            unknown = True
+    if not known:
+        return answers["unknown"], []
+    support = (["anemia_of_inflammation"] if composed and model["anemia_of_inflammation"] else [])
+    text = answers["history"]
+    if unknown:
+        text += " " + answers["unknown"]
+    return text, support
+
+
 def answer(model, question, topic=None, patient=None):
     if topic is None:
         topic = classify(question)
@@ -268,20 +302,13 @@ def answer(model, question, topic=None, patient=None):
     infection, iron = model["infection"], model["iron_deficiency"]
     answers = {key: fact["text"] for key, fact in knowledge.items()}
     support = []
-    joint_question = bool(re.search(r"\b(?:joint(?:s| pain| stiffness)?|morning stiffness|stiff hands)\b", question, re.I))
-    specific_history = bool(re.search(r"\b(?:asthma|heart disease)\b", question, re.I))
-    if topic == "history" and joint_question and model["version"] != patient_state.COMPOSED_MODEL:
-        return topic, answers["unknown"], support
+    if topic == "history":
+        text, support = history_report(model, question, answers)
+        return topic, text, support
     if model["version"] == patient_state.COMPOSED_MODEL:
-        if topic == "history" and specific_history and not joint_question:
-            return topic, answers["unknown"], support
-        if model["anemia_of_inflammation"] and topic == "history" and (joint_question or not specific_history):
-            support.append("anemia_of_inflammation")
         if iron and model["sex"] == "female" and topic == "blood_loss":
             support.append("iron_deficiency_anemia")
         text = answers.get(topic, answers["unknown"])
-        if topic == "history" and joint_question and specific_history:
-            text += " " + answers["unknown"]
         return topic, text, support
     if infection and topic in ("cough", "sputum", "fever", "chest_pain", "breath", "onset", "presenting"):
         support.append("pneumonia")
@@ -303,7 +330,8 @@ def answer_many(model, question, topics, patient=None):
     answers, refs, supports, roles = [], [], [], []
     for topic in topics:
         _, text, evidence = answer(model, question, topic, patient)
-        if text not in answers:
+        if text not in answers and not (
+                text == knowledge["unknown"]["text"] and any(text in answer for answer in answers)):
             answers.append(text)
         if topic != "unknown" and text != knowledge["unknown"]["text"]:
             refs.append(topic)
@@ -474,22 +502,69 @@ def validate_submission(play, payload):
         "cited_evidence_ids": list(cited),
         "evidence_snapshot": [public_evidence(e) for e in play["clinical"]["evidence"]],
         "submitted_at_ms": play["elapsed_ms"], "evidence_cutoff_ms": play["elapsed_ms"],
+        **({"rubric_version": ACUTE_RUBRIC}
+           if play["_private_case"]["clinical_model"]["version"] == patient_state.MULTIMODAL_MODEL else {}),
     }
+
+
+def acute_evidence_roles(item, sex):
+    """Derive v3 rubric roles from the observations the learner can see."""
+    body = item["body"]
+    if item["kind"] == "investigation":
+        label = item["label"]
+        for panel in ("cbc", "chemistry", "urinalysis", "ferritin"):
+            if label == INVESTIGATIONS[panel]["label"]:
+                try:
+                    roles = laboratory.evidence_roles(body, sex, panel)
+                except (KeyError, StopIteration, TypeError, ValueError):
+                    # Incomplete or incompatible observations cannot establish a finding.
+                    return set()
+                return {"low_iron_stores" if r == "low_ferritin" else r for r in roles}
+        if label == INVESTIGATIONS["chest_xray"]["label"]:
+            return {"focal_opacity"} if "Right lower-zone air-space opacity." in body.get("findings", []) else set()
+        return set()
+    if item["kind"] == "examination":
+        findings = body.get("findings", [])
+        roles = set()
+        if "Focal inspiratory crackles at the right base." in findings:
+            roles.add("focal_chest_signs")
+        if "Mucous membranes appear dry." in findings:
+            roles.add("dry_mucosa")
+        if "febrile_respiratory" in item["roles"] and "Appears unwell and mildly breathless." in findings:
+            roles.add("febrile_respiratory")
+        return roles
+    if item["kind"] == "interview":
+        roles = set(item["roles"]) & {"respiratory_history"}
+        answer = body.get("answer", "").lower()
+        if "trouble keeping up with fluids" in answer or "haven't been drinking enough" in answer:
+            roles.add("volume_history")
+        return roles
+    return set()
+
 
 def grade(play, submission):
     model = play["_private_case"]["clinical_model"]
+    rubric = submission.get("rubric_version")
+    if rubric is not None and (rubric != ACUTE_RUBRIC or model["version"] != patient_state.MULTIMODAL_MODEL):
+        raise ValueError("unsupported clinical rubric")
     if model["version"] == patient_state.COMPOSED_MODEL:
         return grade_composed(play, submission)
     truth = set(diagnoses(model))
     selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
     cited = set(submission["cited_evidence_ids"])
     evidence = play["clinical"]["evidence"]
-    roles = {role for item in evidence if item["id"] in cited for role in item["roles"]}
+    if rubric == ACUTE_RUBRIC:
+        roles = {role for item in evidence if item["id"] in cited
+                 for role in acute_evidence_roles(item, model["sex"])}
+    else:
+        roles = {role for item in evidence if item["id"] in cited for role in item["roles"]}
     supported = set()
     if "focal_opacity" in roles and roles.intersection({"respiratory_history", "focal_chest_signs", "febrile_respiratory"}):
         supported.add("pneumonia")
     if {"low_haemoglobin", "low_iron_stores"}.issubset(roles):
         supported.add("iron_deficiency_anemia")
+    if rubric == ACUTE_RUBRIC and "low_haemoglobin" in roles:
+        supported.add("anemia_unspecified")
     if {"high_glucose", "glycosuria"}.issubset(roles):
         supported.add("hyperglycemia")
     if "raised_creatinine" in roles and roles.intersection({"volume_history", "dry_mucosa"}):
@@ -502,8 +577,21 @@ def grade(play, submission):
     ordered = {o["test_id"] for o in orders}
     released = {o["test_id"] for o in orders if o["status"] == "released"}
     status = "correct" if selected == truth else "partial" if selected & truth else "incorrect"
+    if (rubric == ACUTE_RUBRIC and selected == {"anemia_unspecified"}
+            and truth == {"iron_deficiency_anemia"} and "anemia_unspecified" in supported
+            and "iron_deficiency_anemia" not in supported):
+        status = "appropriate_uncertainty"
+    if rubric == ACUTE_RUBRIC:
+        binding_status = ("none_cited" if not cited else "supported" if selected <= supported
+                          else "partial" if selected & supported else "insufficient")
+        missing_evidence = selected - supported
+    else:
+        # Completed encounters retain the rubric used when they were submitted.
+        binding_status = "none_cited" if not cited else "supported" if truth <= supported else "partial"
+        missing_evidence = truth - supported
     return {
-        "rubric_version": ("adult-acute-rubric-v2" if model["version"] == patient_state.MULTIMODAL_MODEL
+        "rubric_version": (ACUTE_RUBRIC if rubric == ACUTE_RUBRIC else
+                           "adult-acute-rubric-v2" if model["version"] == patient_state.MULTIMODAL_MODEL
                            else RUBRIC_VERSION), "submitted_at_ms": submission["submitted_at_ms"],
         "reference_diagnoses": [d for d in DIAGNOSES if d in truth],
         "reference_explanation": ([ "The acute respiratory illness and focal air-space opacity support pneumonia." ]
@@ -523,9 +611,9 @@ def grade(play, submission):
             "test_selection": {"status": "core_released" if required.issubset(released) else "incomplete",
                                "required": sorted(required), "ordered": sorted(ordered),
                                "released": sorted(released), "missing_released": sorted(required - released)},
-            "evidence_binding": {"status": "none_cited" if not cited else "supported" if truth.issubset(supported) else "partial",
+            "evidence_binding": {"status": binding_status,
                                  "cited_count": len(cited), "supported_diagnoses": sorted(supported),
-                                 "missing_diagnoses": sorted(truth - supported)},
+                                 "missing_diagnoses": sorted(missing_evidence)},
             "reasoning": {"status": "recorded_unassessed" if submission.get("reasoning") else "not_recorded"},
         },
         "key_evidence": [{"item_id": e["id"], "observation": e["label"],
