@@ -46,6 +46,16 @@ class ClinicalBackendTest(unittest.TestCase):
         rejected = backend.handle({**request, "database_id": "0" * 32})
         self.assertEqual(rejected["status"], "database_mismatch")
 
+    def test_varied_anaemia_start_is_recoverable_without_retargeting_legacy(self):
+        for route, version in (("new-anaemia", "adult-pathology-v4"),
+                               ("new-anaemia-varied", "adult-pathology-v5")):
+            request = {"op": "start", "case_id": route, "command_id": str(uuid.uuid4()),
+                       "database_id": self.db_id}
+            first, replay = backend.handle(request), backend.handle(request)
+            self.assertEqual(first["status"], "committed")
+            self.assertEqual(first["playthrough_id"], replay["playthrough_id"])
+            self.assertEqual(first["projection"]["data"]["clinical"]["presentation"]["model_version"], version)
+
     def test_pending_question_and_release_restore(self):
         case_id = self.boot["catalog"]["data"]["clinical_cases"][0]["id"]
         start = backend.handle({"op": "start", "case_id": case_id, "command_id": str(uuid.uuid4()),

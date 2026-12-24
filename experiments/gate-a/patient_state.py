@@ -9,14 +9,17 @@ import math
 
 from contracts.platform_v1 import canonical_sha256
 import anaemia_pathology
+import anaemia_population
 
 SCHEMA = "shared-patient/1"
 MODEL = "adult-dyspnoea-v1"
 LAB_MODEL = "adult-dyspnoea-v2"
 MULTIMODAL_MODEL = "adult-acute-v3"
 COMPOSED_MODEL = "adult-pathology-v4"
-SIGNAL_MODELS = {MULTIMODAL_MODEL, COMPOSED_MODEL}
-SUPPORTED_MODELS = {MODEL, LAB_MODEL, MULTIMODAL_MODEL, COMPOSED_MODEL}
+VARIED_MODEL = "adult-pathology-v5"
+COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
+SIGNAL_MODELS = {MULTIMODAL_MODEL, *COMPOSED_MODELS}
+SUPPORTED_MODELS = {MODEL, LAB_MODEL, *SIGNAL_MODELS}
 OWNER = "authored-case/1"
 MAX_TIME_MS = 2**31 - 1
 
@@ -73,7 +76,7 @@ def _check_model(model, time_ms):
     if model["version"] == MULTIMODAL_MODEL and any(
             type(model.get(key)) is not bool for key in ("volume_depletion", "hyperglycemia")):
         raise ValueError("invalid renal and metabolic input")
-    if model["version"] == COMPOSED_MODEL:
+    if model["version"] in COMPOSED_MODELS:
         selection = model.get("pathologies")
         anaemia_pathology.evaluate(selection)
         if (type(model.get("anemia_of_inflammation")) is not bool
@@ -82,6 +85,18 @@ def _check_model(model, time_ms):
                 or model["infection"] or model.get("volume_depletion", False)
                 or model.get("hyperglycemia", False)):
             raise ValueError("inconsistent composed pathology input")
+        if model["version"] == VARIED_MODEL:
+            demographic = anaemia_population.demographics(model["seed"])
+            if (model["age"] != demographic["age"] or model["sex"] != demographic["sex"]
+                    or model["variation"] != (model["seed"] // 3) % 5):
+                raise ValueError("invalid pinned varied demographics")
+            expected = anaemia_population.profile(model["seed"], model["sex"])
+            phenotype = model.get("phenotype")
+            if (not isinstance(phenotype, dict) or phenotype != expected["phenotype"]
+                    or selection != expected["pathologies"]
+                    or any(type(phenotype[key]) is not type(value)
+                           for key, value in expected["phenotype"].items())):
+                raise ValueError("invalid pinned varied phenotype")
 
 
 def _composed_values(model, time_ms):
@@ -89,7 +104,10 @@ def _composed_values(model, time_ms):
     baseline = {**model, "version": MULTIMODAL_MODEL, "infection": False,
                 "iron_deficiency": False, "volume_depletion": False, "hyperglycemia": False}
     values = values_at(baseline, time_ms)
-    for name, value in anaemia_pathology.observations(model["pathologies"], model["sex"], model["variation"]).items():
+    observations = (anaemia_population.observations(model["pathologies"], model["phenotype"], model["sex"])
+                    if model["version"] == VARIED_MODEL else
+                    anaemia_pathology.observations(model["pathologies"], model["sex"], model["variation"]))
+    for name, value in observations.items():
         key = "state." + name
         values[key] = {"value": value, "unit": UNITS[key], "owner": OWNER, "status": "known"}
     return values
@@ -98,7 +116,7 @@ def _composed_values(model, time_ms):
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
-    if model["version"] == COMPOSED_MODEL:
+    if model["version"] in COMPOSED_MODELS:
         return _composed_values(model, time_ms)
     infection, iron, v = model["infection"], model["iron_deficiency"], model["variation"]
     step = min(time_ms // 7200000, 3) if infection else 0
@@ -190,7 +208,7 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
-    if model["version"] == COMPOSED_MODEL:
+    if model["version"] in COMPOSED_MODELS:
         return _composed_knowledge(model)
     infection, iron = model["infection"], model["iron_deficiency"]
     reports = {
@@ -264,6 +282,13 @@ def _composed_knowledge(model):
         "history": ("I've had painful, stiff joints for several months, especially in the mornings."
                     if inflamed else "I haven't had persistent joint pain or morning stiffness."),
     }
+    if model["version"] == VARIED_MODEL:
+        phenotype = model["phenotype"]
+        updates["history"] = ("I've had painful, stiff joints for several months, especially in the mornings."
+                              if phenotype["joint_history"] else "I haven't had persistent joint pain or morning stiffness.")
+        updates["blood_loss"] = ("My periods have been heavier than usual. I haven't noticed blood in my stools."
+                                 if phenotype["heavy_periods"] else
+                                 "I haven't noticed blood in my stools or urine, or other unusual bleeding.")
     for topic, text in updates.items():
         reports[topic] = {"text": text, "source": "patient_report",
                           "kind": "recollection" if topic in ("blood_loss", "history") else "experience",
@@ -287,7 +312,7 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
     if model["version"] == MULTIMODAL_MODEL:
         body["conditions"].update({"volume_depletion": model["volume_depletion"],
                                    "hyperglycemia": model["hyperglycemia"]})
-    if model["version"] == COMPOSED_MODEL:
+    if model["version"] in COMPOSED_MODELS:
         body["conditions"]["anemia_of_inflammation"] = model["anemia_of_inflammation"]
     return {**body, "sha256": canonical_sha256(body)}
 

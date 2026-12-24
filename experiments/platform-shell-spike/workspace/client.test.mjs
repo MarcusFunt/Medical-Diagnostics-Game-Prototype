@@ -228,3 +228,11 @@ test("new anaemia assessments use the same recoverable start flow", async () => 
   assert.equal(server.requests[0].body.case_id, "new-anaemia");
   assert.equal(await client.start("unrecognized-case"), false);
 });
+
+test("varied anaemia uses an explicit recoverable start route", async () => {
+  const server = fixture(), client = make(server, storage());
+  await client.initialize();
+  assert.equal(await client.start("new-anaemia-varied"), true);
+  assert.equal(server.requests[0].path, "/api/start");
+  assert.equal(server.requests[0].body.case_id, "new-anaemia-varied");
+});

@@ -150,6 +150,27 @@ try {
     .filter({hasText:"supported"}).waitFor();
   await page.getByRole("button", {name:"Generate anaemia assessment"}).click();
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
+  const priorAnaemiaUrl = page.url();
+  await page.getByRole("button", {name:"Generate varied anaemia assessment", exact:true}).click();
+  await page.waitForURL(url => url.href !== priorAnaemiaUrl);
+  await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
+  assert.notEqual(page.url(), priorAnaemiaUrl);
+  const variedUrl = page.url();
+  await page.getByRole("button", {name:"Investigations", exact:true}).click();
+  for (const label of ["Full blood count", "Iron studies"]) {
+    await page.getByRole("heading", {name:"Order investigations"}).locator("..")
+      .getByRole("listitem").filter({hasText:label}).getByRole("button", {name:"Order"}).click();
+  }
+  await page.getByRole("button", {name:"Advance 1 h"}).click();
+  await page.getByRole("rowheader", {name:"Transferrin saturation", exact:true}).waitFor();
+  const priorSaturation = await page.getByRole("rowheader", {name:"Transferrin saturation", exact:true})
+    .locator("..").innerText();
+  await page.reload();
+  await page.getByRole("button", {name:"Investigations", exact:true}).click();
+  await page.getByRole("rowheader", {name:"Transferrin saturation", exact:true}).waitFor();
+  assert.equal(page.url(), variedUrl);
+  assert.equal(await page.getByRole("rowheader", {name:"Transferrin saturation", exact:true})
+    .locator("..").innerText(), priorSaturation);
   assert.deepEqual(pageErrors, []);
   console.log("Clinical browser workflow passed.");
 } finally {

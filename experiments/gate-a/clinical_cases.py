@@ -13,6 +13,7 @@ import textwrap
 
 import patient_state
 import anaemia_pathology as anaemia
+import anaemia_population
 import clinical_laboratory as laboratory
 import clinical_ecg
 
@@ -205,13 +206,18 @@ def make_case(seed, version=MODEL_VERSION):
     if version == patient_state.MULTIMODAL_MODEL:
         model.update({"volume_depletion": seed % 6 in (3, 5),
                       "hyperglycemia": seed % 6 in (4, 5)})
-    if version == patient_state.COMPOSED_MODEL:
-        selection = anaemia.profile(seed)
+    if version in patient_state.COMPOSED_MODELS:
+        demographic = anaemia_population.demographics(seed) if version == patient_state.VARIED_MODEL else None
+        varied = anaemia_population.profile(seed, demographic["sex"]) if demographic is not None else None
+        selection = varied["pathologies"] if varied is not None else anaemia.profile(seed)
         model.update({"infection": False, "iron_deficiency": anaemia.IRON in selection,
                       "anemia_of_inflammation": anaemia.INFLAMMATION in selection,
                       "volume_depletion": False, "hyperglycemia": False,
                       "pathologies": selection, "variation": (seed // 3) % 5,
                       "sex": "female" if seed % 2 == 0 else "male"})
+        if varied is not None:
+            model.update(demographic)
+            model["phenotype"] = varied["phenotype"]
     case_id = "clinical-" + digest([version, seed])[:16]
     return {
         "case_id": case_id, "case_version_id": case_id + ":" + version,
@@ -220,7 +226,7 @@ def make_case(seed, version=MODEL_VERSION):
     }
 
 def diagnoses(model):
-    if model["version"] == patient_state.COMPOSED_MODEL:
+    if model["version"] in patient_state.COMPOSED_MODELS:
         return [key for key, present in (("iron_deficiency_anemia", model["iron_deficiency"]),
                 ("anemia_of_inflammation", model["anemia_of_inflammation"])) if present]
     return [key for key, present in (("pneumonia", model["infection"]),
@@ -238,7 +244,7 @@ def vitals(state):
             "blood_pressure": state["blood_pressure"]}
 
 def presentation(model):
-    if model["version"] == patient_state.COMPOSED_MODEL:
+    if model["version"] in patient_state.COMPOSED_MODELS:
         return {"age": model["age"], "sex": model["sex"], "chief_complaint": "Tiredness and reduced exercise tolerance",
                 "setting": "Adult assessment unit", "initial_vitals": vitals(state_at(model, 0)),
                 "model_version": model["version"]}
@@ -273,7 +279,7 @@ _BROAD_HISTORY = re.compile(
 def history_report(model, question, answers):
     """Return only the history facts actually requested, with uncertainty for other parts."""
     parts = interview_parts(question)
-    composed = model["version"] == patient_state.COMPOSED_MODEL
+    composed = model["version"] in patient_state.COMPOSED_MODELS
     known, unknown = False, False
     for part in parts:
         if _FAMILY_HISTORY.search(part):
@@ -288,6 +294,9 @@ def history_report(model, question, answers):
         return answers["unknown"], []
     support = (["anemia_of_inflammation"] if composed and model["anemia_of_inflammation"] else [])
     text = answers["history"]
+    if model["version"] == patient_state.VARIED_MODEL:
+        # Positive symptoms are suggestive evidence, not proof of hidden cause.
+        support = (["anemia_of_inflammation"] if model["phenotype"]["joint_history"] else [])
     if unknown:
         text += " " + answers["unknown"]
     return text, support
@@ -307,8 +316,9 @@ def answer(model, question, topic=None, patient=None):
     if topic == "history":
         text, support = history_report(model, question, answers)
         return topic, text, support
-    if model["version"] == patient_state.COMPOSED_MODEL:
-        if iron and model["sex"] == "female" and topic == "blood_loss":
+    if model["version"] in patient_state.COMPOSED_MODELS:
+        if (iron and model["sex"] == "female" and topic == "blood_loss"
+                and (model["version"] != patient_state.VARIED_MODEL or model["phenotype"]["heavy_periods"])):
             support.append("iron_deficiency_anemia")
         text = answers.get(topic, answers["unknown"])
         return topic, text, support
@@ -367,7 +377,7 @@ def exam(model, time_ms, exam_id, patient=None):
     if exam_id == "general" and model.get("volume_depletion"):
         findings[-1] = "Mucous membranes appear dry."
     support = []
-    if model["version"] == patient_state.COMPOSED_MODEL:
+    if model["version"] in patient_state.COMPOSED_MODELS:
         if values["state.pallor"]["value"] == "present" and exam_id in ("general", "pallor"):
             support.append("anemia_unspecified")
         return {"findings": findings, **({"vitals": vitals(s)} if exam_id == "general" else {})}, support
@@ -419,7 +429,7 @@ def report(model, time_ms, test_id, patient=None):
     else:
         raise ValueError("unavailable investigation")
     support = []
-    if model["version"] == patient_state.COMPOSED_MODEL:
+    if model["version"] in patient_state.COMPOSED_MODELS:
         if laboratory.managed(test_id, model["version"]):
             roles = laboratory.evidence_roles(body, model["sex"], test_id)
             if set(roles) & {"low_ferritin", "raised_soluble_transferrin_receptor"}:
@@ -473,8 +483,10 @@ def projection(play):
 
 def public_case(case):
     label = "Adult acute assessment"
-    if case["clinical_model"]["version"] == patient_state.COMPOSED_MODEL:
+    if case["clinical_model"]["version"] in patient_state.COMPOSED_MODELS:
         label = "Adult assessment · fatigue"
+    if case["clinical_model"]["version"] == patient_state.VARIED_MODEL:
+        label += " (varied)"
     if case["clinical_model"]["version"] == patient_state.MODEL:
         label += " (earlier model)"
     return {"id": case["case_id"], "label": label,
@@ -507,7 +519,7 @@ def validate_submission(play, payload):
         **({"rubric_version": ACUTE_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.MULTIMODAL_MODEL else
            {"rubric_version": COMPOSED_RUBRIC}
-           if play["_private_case"]["clinical_model"]["version"] == patient_state.COMPOSED_MODEL else {}),
+           if play["_private_case"]["clinical_model"]["version"] in patient_state.COMPOSED_MODELS else {}),
     }
 
 
@@ -550,10 +562,11 @@ def grade(play, submission):
     model = play["_private_case"]["clinical_model"]
     rubric = submission.get("rubric_version")
     expected_rubric = {patient_state.MULTIMODAL_MODEL: ACUTE_RUBRIC,
-                       patient_state.COMPOSED_MODEL: COMPOSED_RUBRIC}.get(model["version"])
+                       patient_state.COMPOSED_MODEL: COMPOSED_RUBRIC,
+                       patient_state.VARIED_MODEL: COMPOSED_RUBRIC}.get(model["version"])
     if rubric is not None and rubric != expected_rubric:
         raise ValueError("unsupported clinical rubric")
-    if model["version"] == patient_state.COMPOSED_MODEL:
+    if model["version"] in patient_state.COMPOSED_MODELS:
         return grade_composed(play, submission)
     truth = set(diagnoses(model))
     selected = {submission["leading_diagnosis"], *submission["concurrent_diagnoses"]}
