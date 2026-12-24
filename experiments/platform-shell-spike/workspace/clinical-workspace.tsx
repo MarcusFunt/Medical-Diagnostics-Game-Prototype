@@ -39,10 +39,12 @@ export function ClinicalOverview({ projection, navigate }: {
       {c.presentation.practice_version && projection.status === "active" &&
         <p className="work-muted">{focusedJudgment
           ? "Focused judgment practice. The broad assessment family is known; the underlying fictional findings and conclusion are not."
-          : ["mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "")
+          : ["mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "")
           ? "Mixed-case practice. The family is withheld until feedback; the assessment menu is shared. Some requests may not be modeled."
           : "Mixed-case practice. The family is withheld until feedback; available tests remain model-specific."}</p>}
-      {(focusedJudgment || ["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "")) &&
+      {c.presentation.practice_version==="mixed-practice/10"&&projection.status==="active"&&
+        <p className="work-muted">In this targeted fictional practice, some authored reference causes cannot be established from the available observations alone. The rubric separates reference matching, cited support and justified uncertainty.</p>}
+      {(focusedJudgment || ["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "")) &&
         <p className="work-muted">Laboratory variation is fictional and bounded; repeat results may differ.</p>}
     </section>
     <section className="work-card"><h2>Assess the patient</h2>
@@ -123,7 +125,7 @@ export function ClinicalExaminations({ projection, client }: { projection: Proje
   return <>
     <section className="work-card"><h2>Physical examination</h2>
       <p>Choose an examination to record the findings at the current clinical time.</p>
-      {["mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. An unmodeled examination records no findings.</p>}
+      {["mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. An unmodeled examination records no findings.</p>}
       <ul className="work-list">{c.exams.map(exam => <li key={exam.id}><strong>{exam.label}</strong>
         <button disabled={disabled} onClick={() => void client.command("clinical_examine", { exam_id: exam.id })}>Examine</button>
       </li>)}</ul>
@@ -234,7 +236,7 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
   return <>
     <section className="work-card"><h2>Order investigations</h2>
       <p>Results are collected and released on the clinical clock. Advance time to receive them.</p>
-      {["mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. Unmodeled requests return no observation and must not be interpreted as normal results.</p>}
+      {["mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. Unmodeled requests return no observation and must not be interpreted as normal results.</p>}
       <div className="work-investigation-filter work-form">
         <label>Search investigations<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="e.g. CBC, cortisol, ECG"/></label>
         <label>Investigation category<select value={activeCategory} onChange={event=>setCategory(event.target.value)}>

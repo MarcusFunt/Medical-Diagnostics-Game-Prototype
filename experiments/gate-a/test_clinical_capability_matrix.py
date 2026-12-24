@@ -17,5 +17,6 @@ class ClinicalCapabilityMatrixTest(unittest.TestCase):
         rows = [line.split("|") for line in render().splitlines() if line.startswith("|")]
         by_id = {row[1].strip(): [part.strip() for part in row[1:-1]] for row in rows}
         self.assertEqual(by_id["mixed-practice/9"][1:], ["13", "`new-practice-thirteen`", "Yes", "25/6", "Yes"])
+        self.assertEqual(by_id["mixed-practice/10"][1:], ["7", "`new-practice-overlap`", "Yes", "25/6", "Yes"])
         self.assertEqual(by_id["focused-judgment/thyroid/1"][1:], ["1", "`new-judgment-thyroid`", "Yes", "No", "Yes"])
         self.assertEqual(by_id["adult-acute-v3"][1], "`new-clinical`")

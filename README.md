@@ -87,7 +87,7 @@ conditions, pressure and CO₂ traces, and a hemodynamics panel. See the
 [Pulse investigation decision and data-source review](docs/platform/ADR-007-pulse-condition-investigations.md).
 Build and test it using the [workspace guide](experiments/platform-shell-spike/workspace/README.md).
 The default player remains at the root URL. The clinical workspace has a
-separate searchable case library, shared-menu thirteen-family practice,
+separate searchable case library, shared-menu thirteen-family and targeted seven-family overlap practice,
 known-family judgment practice, direct released-evidence citations, explicit
 collection/release history, serial measurement comparison, learning progress
 and completed-encounter study downloads. See the [generated fictional

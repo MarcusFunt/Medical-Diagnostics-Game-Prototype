@@ -33,6 +33,8 @@ Completed encounters can export local JSON evidence or Markdown study notes.
 These downloads do not include private case state or referenced waveform binaries.
 The feedback distinguishes missing cited workup from unsupported modeled conclusions.
 
+Choose **Start seven-family metabolic and endocrine practice** for a narrower fictional training mix of existing metabolic, mixed-system, acid-base, water-balance, adrenal, thyroid and nutritional mechanisms. The same full menu is shown for every selected family; some authored reference causes cannot be established from the available observations. Deferral and evidence support remain separate from reference matching.
+
 For the original adult acute route, choose an **Adult acute assessment** case
 or **Generate new clinical case**. The
 starter cases and generated variations cover pneumonia, iron deficiency anaemia

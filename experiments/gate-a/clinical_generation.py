@@ -48,6 +48,8 @@ _ENTRIES=(
                     "Known nutritional family, fictional measurement variation, and evidence-bound deferral.",practice_version="focused-judgment/nutrition/1"),
     GenerationRoute("new-practice-thirteen","Start thirteen-family shared practice","practice",
                     "Thirteen fictional families, including thyroid and nutritional neurological assessment; shared menu, bounded measurement variation and evidence-aware deferral.",practice_version=clinical.THIRTEEN_FAMILY_PRACTICE_VERSION),
+    GenerationRoute("new-practice-overlap","Start seven-family metabolic and endocrine practice","practice",
+                    "Seven fictional metabolic, mixed-system, acid-base, water-balance, adrenal, thyroid and nutritional families. Shared menu and measurement variation; some reference causes cannot be established from the available observations.",practice_version=clinical.OVERLAP_PRACTICE_VERSION),
     GenerationRoute("new-practice-eleven","Start eleven-family shared practice","practice",
                     "Eleven fictional families including adrenal-axis patterns, shared assessment menu, bounded measurement variation and evidence-aware deferral.",practice_version=clinical.ELEVEN_FAMILY_PRACTICE_VERSION),
     GenerationRoute("new-practice-shared","Start shared-catalog practice","practice",

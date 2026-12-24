@@ -41,6 +41,7 @@ Managed panels have versioned patient-state captures. Other offered items may be
 | mixed-practice/7 | 10 | `new-practice-shared` | Yes | 21/5 | Yes |
 | mixed-practice/8 | 11 | `new-practice-eleven` | Yes | 22/5 | Yes |
 | mixed-practice/9 | 13 | `new-practice-thirteen` | Yes | 25/6 | Yes |
+| mixed-practice/10 | 7 | `new-practice-overlap` | Yes | 25/6 | Yes |
 | focused-judgment/adrenal/1 | 1 | `new-judgment-adrenal` | Yes | No | Yes |
 | focused-judgment/nutrition/1 | 1 | `new-judgment-nutrition` | Yes | No | Yes |
 | focused-judgment/thyroid/1 | 1 | `new-judgment-thyroid` | Yes | No | Yes |
