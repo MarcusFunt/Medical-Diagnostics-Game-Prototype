@@ -172,6 +172,11 @@ EXAMS = {
     "abdomen": "Abdominal examination",
 }
 # Collection and release are simulated times measured from the order.
+if set(EXAMS)&set(extensions.EXAM_LABELS):raise ValueError("marker extension exam collides with legacy catalog")
+EXAMS.update(extensions.EXAM_LABELS)
+if any(not set(family.exams)<=set(EXAMS) for family in extensions.FAMILIES.values()):raise ValueError("unregistered family exam")
+
+
 INVESTIGATIONS = {
     "cbc": {"label": "Full blood count", "delay_ms": 900000},
     "chemistry": {"label": "Chemistry panel", "delay_ms": 1800000},
@@ -194,6 +199,7 @@ INVESTIGATIONS = {
     "basal_adrenal_markers":adrenal_clinical.PANELS["basal_adrenal_markers"],
 }
 if set(INVESTIGATIONS)&set(extensions.PANELS):raise ValueError("marker extension panel collides with legacy catalog")
+if any(INVESTIGATIONS.get(key)!=spec for key,spec in extensions.REUSED_PANELS.items()):raise ValueError("shared panel metadata differs from pinned public catalog")
 INVESTIGATIONS.update(extensions.PANELS)
 # Pinned /7 adult-assessment menu: availability is not an advance clue to
 # the latent family. These identifiers do not expand model capabilities.

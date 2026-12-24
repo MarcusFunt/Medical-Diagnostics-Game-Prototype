@@ -9,6 +9,7 @@ import hepatic_evidence
 import water_balance_evidence
 import adrenal_evidence
 import clinical_family_registry as extensions
+from clinical_shared_panels import CBC, FERRITIN
 
 CBC_METHOD = "authored-cbc/1"
 CBC_SCHEMA = "clinical-cbc-acquisition/1"
@@ -38,16 +39,6 @@ COMPOSED_METHODS = {"iron_studies": "authored-iron-studies/1", "ferritin": "auth
 HAEMOGLOBIN_REFERENCE = {"female": ("120–160", 120), "male": ("130–170", 130)}
 
 # Teaching intervals are illustrative. They are not laboratory-validated ranges.
-CBC = (
-    ("haemoglobin", "Haemoglobin", "g/L", None),
-    ("mcv", "MCV", "fL", "80–100"),
-    ("white_cells", "White cell count", "×10⁹/L", "4–11"),
-    ("red_cells", "Red cell count", "10¹²/L", {"female": "3.8–5.2", "male": "4.3–5.7"}),
-    ("haematocrit", "Haematocrit", "%", {"female": "36–46", "male": "40–50"}),
-    ("mch", "MCH", "pg", "27–33"),
-    ("mchc", "MCHC", "g/L", "320–360"),
-    ("platelets", "Platelet count", "×10⁹/L", "150–400"),
-)
 CHEMISTRY = (
     ("sodium", "Sodium", "mmol/L", "135–145"),
     ("potassium", "Potassium", "mmol/L", "3.5–5.1"),
@@ -107,7 +98,7 @@ URINALYSIS = (
 )
 # Separate from the general panels so older model versions keep their contract.
 COMPOSED_PANELS = {
-    "ferritin": (("ferritin", "Ferritin", "µg/L", "15–150"),),
+    "ferritin": FERRITIN,
     "crp": (("crp", "CRP", "mg/L", "0–5"),),
     "iron_studies": (
         ("ferritin", "Ferritin", "µg/L", "15–150"),
@@ -214,7 +205,7 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
 def evidence_roles(body, sex, panel="cbc"):
     """Derive evidence roles from released values without asserting a diagnosis."""
     family=extensions.family_for_panel(panel)
-    if family:return sorted(family.evidence.evidence_roles([{"kind":"investigation","source_ms":0,"label":family.clinical.PANELS[panel]["label"],"body":body}]))
+    if family:return sorted(family.evidence.evidence_roles([{"kind":"investigation","source_ms":0,"label":family.clinical.PANELS[panel]["label"],"body":body}],sex))
     if panel == "basal_adrenal_markers":
         return sorted(adrenal_evidence.evidence_roles([{"kind":"investigation","source_ms":0,"label":adrenal_evidence.HORMONE_LABEL,"body":body}]))
     if panel in WATER_BALANCE_PANELS:

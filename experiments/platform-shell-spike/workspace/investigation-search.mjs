@@ -8,6 +8,7 @@ const GROUPS=[
  {id:"renal",label:"Kidney and urine"},
  {id:"hepatic",label:"Liver and bilirubin"},
  {id:"endocrine",label:"Hormone markers"},
+ {id:"nutrition",label:"Vitamin and metabolic markers"},
  {id:"other",label:"Other"}
 ];
 const definitions={
@@ -22,7 +23,9 @@ const definitions={
  renal_function:["renal","kidney renal function creatinine urea potassium"],urine_osmolality_sodium:["renal","spot urine sodium osmolality"],
  liver_enzymes:["hepatic","liver enzymes alt ast ggt alp"],bilirubin_fractionation:["hepatic","bilirubin direct indirect"],
  basal_adrenal_markers:["endocrine","cortisol acth adrenal hormone basal"],
- thyroid_function:["endocrine","thyroid tsh free t4 free t3 thyrotropin thyroxine triiodothyronine"]
+ thyroid_function:["endocrine","thyroid tsh free t4 free t3 thyrotropin thyroxine triiodothyronine"],
+ nutritional_vitamin_markers:["nutrition","b12 cobalamin folate folic acid vitamin"],
+ nutritional_functional_markers:["nutrition","mma methylmalonic acid homocysteine creatinine functional vitamin"]
 };
 const normalize=value=>value.normalize("NFKD").replace(/\p{Diacritic}/gu,"").toLocaleLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const valid=menu=>{

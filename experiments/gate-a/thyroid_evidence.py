@@ -21,7 +21,7 @@ def marker_pair(body):
     return values
 
 
-def evidence_roles(items):
+def evidence_roles(items,sex=None):
     roles=set()
     for item in items:
         body=item.get('body')

@@ -30,3 +30,10 @@ test("thyroid marker aliases remain scoped to an offered endocrine panel",()=>{
  assert.deepEqual(filterInvestigations([thyroid],"TSH free T4","endocrine"),[thyroid]);
  assert.deepEqual(filterInvestigations(menu,"TSH","endocrine"),[]);
 });
+
+test("nutritional panel aliases find only public vitamin and functional marker choices",()=>{
+ const vitamins={id:"nutritional_vitamin_markers",label:"Vitamin B12 and folate"},functional={id:"nutritional_functional_markers",label:"Functional vitamin markers and creatinine"};
+ assert.deepEqual(filterInvestigations([vitamins,functional],"B12","nutrition"),[vitamins]);
+ assert.deepEqual(filterInvestigations([vitamins,functional],"MMA homocysteine","nutrition"),[functional]);
+ assert.deepEqual(filterInvestigations(menu,"MMA","nutrition"),[]);
+});

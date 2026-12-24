@@ -122,5 +122,29 @@
     "sleep_change",
     "intercurrent_illness",
     "unknown"
+  ],
+  "adult-nutrition-v17": [
+    "blood_loss",
+    "urination",
+    "thirst",
+    "fluid_intake",
+    "diet",
+    "sputum",
+    "cough",
+    "fever",
+    "chest_pain",
+    "breath",
+    "fatigue",
+    "medication",
+    "smoking",
+    "history",
+    "exposure",
+    "onset",
+    "presenting",
+    "paresthesia",
+    "imbalance",
+    "concentration",
+    "tongue_discomfort",
+    "unknown"
   ]
 }
