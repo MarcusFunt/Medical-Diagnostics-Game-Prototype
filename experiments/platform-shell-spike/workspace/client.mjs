@@ -229,7 +229,8 @@ export class WorkspaceClient {
     this.update({ pending: false, issue: null,
       ...(!starting && request.body.kind === "ask_patient" ? { interviewIssue } : {}),
       message: status === "committed" ? "Change saved." : status === "not_modeled"
-        ? "This option is not modeled in this fictional encounter; no result was recorded." : "No change: " + status + "." });
+        ? "This option is not modeled in this fictional encounter; no result was recorded." : status === "cancellation_closed"
+        ? "Collection has begun or the order is no longer cancellable. No change was made." : "No change: " + status + "." });
     return status === "committed";
   }
   async start(caseId, providerConfiguration, pulseCondition) {

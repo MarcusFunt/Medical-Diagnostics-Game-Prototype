@@ -47,7 +47,7 @@ try {
             if(Test-Path -LiteralPath $EvidenceDir){throw "Evidence directory already exists: $EvidenceDir"}
             New-Item -ItemType Directory $EvidenceDir | Out-Null
             $env:WORKSPACE_EVIDENCE_DIR=$EvidenceDir;$env:GAME_PROOF_DIR=$EvidenceDir
-            $checks=@('test:clinical-browser','test:workspace-browser','test:drafts-browser','test:interview-browser','test:developer-lab-browser','test:citation-limit-browser','test:timeline-search-browser')
+            $checks=@('test:clinical-browser','test:workspace-browser','test:drafts-browser','test:interview-browser','test:developer-lab-browser','test:citation-limit-browser','test:timeline-search-browser','test:clinical-cancellation-browser')
             if($Native){$checks+=@('test:physiology-browser')}
             $results=@()
             foreach($test in $checks){

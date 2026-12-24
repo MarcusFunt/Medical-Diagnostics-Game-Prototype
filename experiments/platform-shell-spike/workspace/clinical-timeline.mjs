@@ -3,8 +3,8 @@
 const time = value => Number.isSafeInteger(value) && value>=0;
 const text = value => typeof value==="string" && value.trim().length>0;
 const object = value => value!==null && typeof value==="object" && !Array.isArray(value);
-const rank={release:0,collection:1,chart_review:2,order:3,examination:4,interview:5};
-const statuses=new Set(["ordered","processing","released","closed_at_submission","unavailable"]);
+const rank={release:0,collection:1,chart_review:2,cancellation:3,order:4,examination:5,interview:6};
+const statuses=new Set(["ordered","processing","released","closed_at_submission","unavailable","cancelled"]);
 const unique=(rows,key)=>{
   const counts=new Map();for(const row of rows)if(object(row)&&text(row[key]))counts.set(row[key],(counts.get(row[key])||0)+1);
   return rows.filter(row=>object(row)&&text(row[key])&&counts.get(row[key])===1);
@@ -24,8 +24,11 @@ export function timelineEntries(clinical, elapsedMs) {
     const result=byId.get(order.evidence_id);
     // Never claim an observed release when an inconsistent projection lacks it.
     const status=order.status==="released"&&(!result||result.kind!=="investigation"||result.at_ms!==order.release_at_ms||result.label!==labels.get(order.test_id))?"unverified":order.status;
-    rows.push({id:`order:${order.order_id}`,kind:"order",atMs:order.ordered_at_ms,label:labels.get(order.test_id)||order.test_id,status,
+    if(status==="cancelled"&&(!time(order.cancelled_at_ms)||order.cancelled_at_ms<order.ordered_at_ms||order.cancelled_at_ms>=order.ordered_at_ms+300000||order.cancelled_at_ms>elapsedMs||order.evidence_id!==undefined))continue;
+    const label=labels.get(order.test_id)||order.test_id;
+    rows.push({id:`order:${order.order_id}`,kind:"order",atMs:order.ordered_at_ms,label,status,
       ...(["ordered","processing"].includes(status)?{expectedAtMs:order.release_at_ms}:{})});
+    if(status==="cancelled")rows.push({id:`cancellation:${order.order_id}`,kind:"cancellation",atMs:order.cancelled_at_ms,label});
   }
   for(const e of evidence){
     if(e.kind!=="investigation"){
@@ -49,7 +52,7 @@ export function timelineEntries(clinical, elapsedMs) {
 export function timelineFilter(rows, category) {
   if(!Array.isArray(rows))return [];
   if(category==="all")return rows.slice();
-  if(category==="investigation")return rows.filter(r=>["order","collection","chart_review","release"].includes(r.kind));
+  if(category==="investigation")return rows.filter(r=>["order","collection","chart_review","release","cancellation"].includes(r.kind));
   if(category==="interview"||category==="examination")return rows.filter(r=>r.kind===category);
   return [];
 }

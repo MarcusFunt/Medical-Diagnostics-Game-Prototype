@@ -94,9 +94,15 @@ function clinicalProjection(p) {
   const evidence=new Map(c.evidence.map(x=>[x.id,x]));
   list(c.orders,"clinical orders",order=>{
     if(!object(order)||!text(order.order_id)||!investigations.has(order.test_id)||
-      !["ordered","processing","released","closed_at_submission","unavailable"].includes(order.status)||
+      !["ordered","processing","released","closed_at_submission","unavailable","cancelled"].includes(order.status)||
       !time(order.ordered_at_ms)||!time(order.release_at_ms)||order.ordered_at_ms>p.elapsed_ms||
       order.release_at_ms<order.ordered_at_ms) return false;
+    if(own(order,"cancel_available")&&(typeof order.cancel_available!=="boolean"||order.cancel_available&&
+       (p.status!=="active"||order.status!=="ordered"||p.elapsed_ms>=order.ordered_at_ms+300000)))return false;
+    if(order.status==="cancelled"){
+      if(!time(order.cancelled_at_ms)||order.cancelled_at_ms<order.ordered_at_ms||order.cancelled_at_ms>=order.ordered_at_ms+300000||
+         order.cancelled_at_ms>p.elapsed_ms||own(order,"evidence_id")||order.cancel_available===true)return false;
+    }else if(own(order,"cancelled_at_ms"))return false;
     if(order.status==="released") {
       const item=evidence.get(order.evidence_id);
       if(!item||item.kind!=="investigation"||item.label!==investigations.get(order.test_id)||

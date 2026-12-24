@@ -75,7 +75,7 @@ export function ClinicalEvidenceCard({ item, client }: { item: ClinicalEvidence;
   </article>;
 }
 
-const timelineNames={order:"Investigation ordered",collection:"Sample collected",chart_review:"Historical chart checked",release:"Report released",interview:"Patient interview",examination:"Examination recorded"};
+const timelineNames={order:"Investigation ordered",collection:"Sample collected",chart_review:"Historical chart checked",cancellation:"Investigation cancelled",release:"Report released",interview:"Patient interview",examination:"Examination recorded"};
 function ClinicalTimeline({projection}:{projection:Projection}) {
   const c=projection.data.clinical!;
   const [category,setCategory]=React.useState("all"),[limit,setLimit]=React.useState(10);
@@ -207,9 +207,10 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
     <section className="work-card"><h2 id="clinical-orders" tabIndex={-1}>Investigation orders</h2>
       {c.orders.length ? <ul className="work-list">{c.orders.map(order => {
         const report=c.evidence.find(e=>e.id===order.evidence_id&&e.kind==="investigation");
-        const timing=order.status==="released"&&report?` · released at ${clinicalTime(report.at_ms)}`:["ordered","processing"].includes(order.status)?` · expected ${clinicalTime(order.release_at_ms)}`:"";
+        const statusText=order.status==="released"&&report?`Released at ${clinicalTime(report.at_ms)}`:order.status==="cancelled"&&order.cancelled_at_ms!==undefined?`Cancelled at ${clinicalTime(order.cancelled_at_ms)}`:["ordered","processing"].includes(order.status)?`${order.status} · expected ${clinicalTime(order.release_at_ms)}`:order.status.replaceAll("_"," ");
         return <li key={order.order_id}><div><strong>{c.investigations.find(t => t.id === order.test_id)?.label || order.test_id}</strong>
-          <small>{order.status.replaceAll("_"," ")}{timing}</small></div></li>;})}</ul> : <p>No orders.</p>}
+          <small>{statusText}</small></div>{order.cancel_available&&<button className="work-secondary" disabled={disabled}
+            onClick={()=>void client.command("cancel_clinical_investigation",{order_id:order.order_id})}>Cancel before collection</button>}</li>;})}</ul> : <p>No orders.</p>}
     </section>
     <ClinicalMeasurementHistory projection={projection} />
     <section className="work-card"><h2 id="clinical-released" tabIndex={-1}>Released reports</h2>

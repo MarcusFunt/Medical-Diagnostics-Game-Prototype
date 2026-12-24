@@ -60,3 +60,10 @@ test("Pulse condition and trace requests retain their identities across reload",
   const action = { ...body, kind: "order_pulse_trace", payload: { order_id: "trace-1", trace_id: "pulse-capnography-v1" } };
   assert.deepEqual(parsePending(encodePending(db, "/api/action", action)).body, { ...action, database_id: db });
 });
+
+
+test("clinical cancellation preserves its exact pending command on reload",()=>{
+ const action={...body,kind:"cancel_clinical_investigation",payload:{order_id:"clinical-order-0001"}};
+ const restored=parsePending(encodePending(db,"/api/action",action));
+ assert.deepEqual(restored.body,{...action,database_id:db});
+});

@@ -301,7 +301,7 @@ def handle(request):
     kind = request.get("kind")
     allowed = {"order_tests", "order_platform_investigation", "order_pulse_laboratory", "order_pulse_trace", "open_platform_artifact", "wait", "ask_patient", "open_artifact",
                "request_interpretation", "submit_diagnosis", "review_case", "skip_review",
-               "clinical_examine", "order_clinical_investigation"}
+               "clinical_examine", "order_clinical_investigation", "cancel_clinical_investigation"}
     if kind not in allowed:
         return {"status": "unsupported_command"}
     data = request.get("payload", {})

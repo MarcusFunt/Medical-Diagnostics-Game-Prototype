@@ -75,3 +75,16 @@ test("completed clinical feedback is validated instead of rendering malformed re
   s.projection.data.debrief.dimensions.evidence_binding.status=null;
   assert.throws(()=>assertWorkspaceProjection(s),/invalid workspace projection/i);
 });
+
+
+test("cancelled clinical order requires actual pre-collection cancellation time and no attachment",()=>{
+ const s=state(),c=s.projection.data.clinical;
+ c.evidence=[];c.orders=[{order_id:"clinical-order-0001",test_id:"chemistry",status:"cancelled",ordered_at_ms:0,release_at_ms:900000,cancelled_at_ms:500,cancel_available:false}];
+ assert.doesNotThrow(()=>assertWorkspaceProjection(s));
+ for(const changed of [{cancelled_at_ms:300000},{cancelled_at_ms:-1},{cancelled_at_ms:900001},{cancel_available:true},{evidence_id:"fake"}]){
+  const bad=structuredClone(s);Object.assign(bad.projection.data.clinical.orders[0],changed);
+  assert.throws(()=>assertWorkspaceProjection(bad),/invalid workspace projection/i);
+ }
+ const bad=structuredClone(s);delete bad.projection.data.clinical.orders[0].cancelled_at_ms;
+ assert.throws(()=>assertWorkspaceProjection(bad),/invalid workspace projection/i);
+});

@@ -489,6 +489,8 @@ class SQLiteAuthority:
         if play["status"] == "active" and command.kind in review_commands:
             return Receipt("review_not_available", command.target_id, play["revision"]), False
         if "clinical" in play:
+            if command.kind == "cancel_clinical_investigation":
+                return self._cancel_clinical_investigation(play,command)
             if command.kind in {"clinical_examine", "order_clinical_investigation", "ask_patient"}:
                 return self._clinical_action(play, command, dialogue_response)
             if command.kind == "submit_diagnosis":
@@ -1914,6 +1916,22 @@ class SQLiteAuthority:
         play["revision"] += 1
         return Receipt("committed", command.target_id, play["revision"], {"assessment": dict(assessment), "explanation_status": explanation_status}), True
 
+    def _cancel_clinical_investigation(self,play,command):
+        data=command.payload;order_id=data.get("order_id")
+        if set(data)!={"order_id"} or not isinstance(order_id,str):
+            return Receipt("invalid_command",command.target_id,play["revision"]),False
+        order=play["clinical"]["orders"].get(order_id)
+        if order is None:
+            return Receipt("not_found",command.target_id,play["revision"]),False
+        if not clinical.clinical_cancel_available(play,order):
+            return Receipt("cancellation_closed",command.target_id,play["revision"]),False
+        now=play["elapsed_ms"]
+        order["status"]="cancelled";order["cancelled_at_ms"]=now
+        play["schedule"]=[e for e in play["schedule"] if not (e["subject_id"]==order_id and e["kind"] in {"clinical_capture","clinical_release"})]
+        self._append_event(play,now,6,"clinical_investigation_cancelled",order_id,{"test_id":order["test_id"]})
+        play["revision"]+=1
+        return Receipt("committed",command.target_id,play["revision"],{"order_id":order_id}),True
+
     def _clinical_action(self, play, command, response):
         model = play["_private_case"]["clinical_model"]
         data = command.payload
@@ -1987,7 +2005,7 @@ class SQLiteAuthority:
 
     def _process_clinical(self, play, kind, order_id, time_ms):
         order = play["clinical"]["orders"].get(order_id)
-        if not order or order["status"] in {"closed_at_submission", "released", "unavailable"}:
+        if not order or order["status"] in {"closed_at_submission", "released", "unavailable", "cancelled"}:
             return True
         if kind == "clinical_capture":
             patient = play.get("shared_patient")

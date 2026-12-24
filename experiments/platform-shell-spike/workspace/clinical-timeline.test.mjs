@@ -38,3 +38,11 @@ test("timeline filters never mutate records or display results not yet released"
  assert.deepEqual(timelineFilter(rows,"all"),rows);assert.deepEqual(rows,copy);
  assert.deepEqual(timelineFilter(rows,"unknown"),[]);
 });
+
+
+test("cancelled investigation has a real cancellation event but no fabricated collection",()=>{
+ const menu={investigations:[{id:"cbc",label:"Full blood count"}],orders:[{order_id:"o",test_id:"cbc",status:"cancelled",ordered_at_ms:0,release_at_ms:900000,cancelled_at_ms:1000}],evidence:[]};
+ const rows=timelineEntries(menu,900000);assert.deepEqual(rows.map(x=>x.kind),["cancellation","order"]);
+ assert.equal(rows[0].atMs,1000);assert.equal(rows[1].status,"cancelled");assert.equal(rows[1].expectedAtMs,undefined);
+ assert.equal(timelineFilter(rows,"investigation").length,2);
+});

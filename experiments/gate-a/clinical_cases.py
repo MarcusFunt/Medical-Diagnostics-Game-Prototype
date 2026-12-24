@@ -1019,14 +1019,20 @@ def add_evidence(play, kind, label, body, supports, source_ms=None, roles=(), ac
 def public_evidence(item):
     return {k: item[k] for k in ("id", "kind", "label", "at_ms", "source_ms", "body", "sha256", "acquisition") if k in item}
 
+def clinical_cancel_available(play,order):
+    """Only an active, uncollected order is cancellable; authority owns cutoff."""
+    return (play["status"]=="active" and order["status"]=="ordered"
+            and play["elapsed_ms"]<order["capture_at_ms"] and "capture" not in order and "evidence_id" not in order)
+
+
 def projection(play):
     case = play["_private_case"]
     model = case["clinical_model"]
     practice_version = case.get("practice_version")
     practice = practice_version in PRACTICE_VERSIONS
     clinical = play["clinical"]
-    orders = [{k: order[k] for k in ("order_id", "test_id", "status", "ordered_at_ms", "release_at_ms", "evidence_id")
-               if k in order} for order in clinical["orders"].values()]
+    orders = [{**{k: order[k] for k in ("order_id", "test_id", "status", "ordered_at_ms", "release_at_ms", "evidence_id", "cancelled_at_ms")
+               if k in order},"cancel_available":clinical_cancel_available(play,order)} for order in clinical["orders"].values()]
     presenting = presentation(model)
     if practice:
         presenting["practice_version"] = practice_version
@@ -1992,7 +1998,7 @@ def validate_state(play, connection=None):
         by_id[item["id"]] = item
     for order_id, order in clinical["orders"].items():
         if (order_id != order["order_id"] or order["test_id"] not in investigations_for(model) or
-            order["status"] not in ("ordered", "processing", "released", "closed_at_submission", "unavailable") or
+            order["status"] not in ("ordered", "processing", "released", "closed_at_submission", "unavailable", "cancelled") or
             order["ordered_at_ms"] > play["elapsed_ms"] or order["release_at_ms"] < order["capture_at_ms"]):
             raise ValueError("invalid clinical order")
         if "shared_patient" in play:
@@ -2005,6 +2011,18 @@ def validate_state(play, connection=None):
                     or (order["status"] == "released" and now < order["release_at_ms"])
                     or (order["status"] == "closed_at_submission" and play["status"] != "encounter_complete")):
                 raise ValueError("invalid shared clinical order boundary")
+        cancellations=[e for e in play["events"] if e["kind"]=="clinical_investigation_cancelled" and e["subject_id"]==order_id]
+        if order["status"] == "cancelled":
+            at=order.get("cancelled_at_ms")
+            if (type(at) is not int or not 0<=order["ordered_at_ms"]<=at<order["capture_at_ms"] or at>play["elapsed_ms"]
+                    or "capture" in order or "evidence_id" in order or len(cancellations)!=1
+                    or cancellations[0]["clinical_time_ms"]!=at or cancellations[0]["payload"]!={"test_id":order["test_id"]}
+                    or any(e["subject_id"]==order_id and e["kind"] in {"clinical_capture","clinical_release"} for e in play["schedule"])
+                    or any(e["subject_id"]==order_id and e["kind"] in {"clinical_investigation_captured","clinical_investigation_released","clinical_investigation_unavailable"} for e in play["events"])):
+                raise ValueError("invalid clinical cancellation")
+            continue
+        if "cancelled_at_ms" in order or cancellations:
+            raise ValueError("unexpected clinical cancellation record")
         if order["status"] == "unavailable":
             failures = [e for e in play["events"] if e["kind"] == "clinical_investigation_unavailable"
                         and e["subject_id"] == order_id]

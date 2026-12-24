@@ -18,7 +18,8 @@
     "test:interview-browser": "node workspace/verify-interview.mjs",
     "test:physiology-browser": "node workspace/verify-physiology.mjs",
     "test:developer-lab-browser": "node workspace/verify-developer-laboratory.mjs",
-    "test:timeline-search-browser": "node workspace/verify-timeline-search.mjs"
+    "test:timeline-search-browser": "node workspace/verify-timeline-search.mjs",
+    "test:clinical-cancellation-browser": "node workspace/verify-clinical-cancellation.mjs"
   },
   "dependencies": {
     "react": "19.3.1",
