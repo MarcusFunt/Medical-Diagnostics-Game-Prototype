@@ -39,3 +39,9 @@ jobs:
       - name: Cross-language fictional clinical projections
         working-directory: experiments/platform-shell-spike
         run: npm run test:clinical-projections
+      - name: Clinical GUI browser workflow
+        working-directory: experiments/platform-shell-spike
+        run: |
+          export CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          test -x "$CHROME_PATH"
+          npm run test:gui-presentation-browser

@@ -109,7 +109,7 @@ function PatientContext({ projection }: { projection: Projection }) {
       <div><dt>Resp.</dt><dd>{v.respiratory_rate}<small> /min</small></dd></div>
       <div><dt>Temp.</dt><dd>{v.temperature_c}<small> °C</small></dd></div>
     </dl>
-    <div className="work-context-counts"><span>{c.evidence.length} recorded observations</span><span>{pending} pending {pending === 1 ? "investigation" : "investigations"}</span></div>
+    <div className="work-context-counts"><span>{c.evidence.length} recorded {c.evidence.length===1?"observation":"observations"}</span><span>{pending} pending {pending === 1 ? "investigation" : "investigations"}</span></div>
   </section>;
 }
 
@@ -173,8 +173,8 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
   const active = p.status === "active" && p.data.continuation_status !== "restore_blocked";
   const history = p.data.dialogue_history || [];
   const locked = !client.canAct();
-  return <>
-    <section className="work-card" aria-label="Patient interview">
+  return <div className="work-interview-layout">
+    <section className="work-card work-interview-composer" aria-label="Patient interview">
       <h2>Patient interview</h2>
       <p className="work-muted">Patient statements are subjective reports from the fictional encounter.</p>
       {clinical && <p>Questions are answered from the patient’s case history.</p>}
@@ -211,18 +211,19 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
         </button>
       </div>}
       {state.interviewIssue && <p className="work-recovery" role="alert">{state.interviewIssue}</p>}
+      {!!history.length && <a className="work-history-jump" href="#latest-patient-answer">Read latest response</a>}
     </section>
-    <section className="work-card" aria-label="Interview history">
-      <h2>Interview history</h2>
-      {history.length ? <ol className="work-interview-history">{history.map((turn, index) =>
+    <section className="work-card work-transcript" aria-label="Interview history">
+      <div className="work-card-heading"><h2>Interview history</h2><span className="work-transcript-count">{history.length} {history.length===1?"turn":"turns"}</span></div>
+      {history.length ? <ol className="work-interview-history" aria-live="polite" aria-relevant="additions">{history.map((turn, index) =>
         <li key={index}><div className="work-chat-question"><p><strong>Question</strong> · {formatTime(turn.at_ms)}</p>
           <p className="work-interview-text">{turn.question}</p></div>
-          <div className="work-chat-answer"><p><strong>Patient · subjective report</strong></p>
+          <div className="work-chat-answer" id={index===history.length-1?"latest-patient-answer":undefined} tabIndex={index===history.length-1?-1:undefined}><p><strong>Patient · subjective report</strong></p>
           <p className="work-interview-text">{turn.answer}</p>
           {turn.evidence_id&&<EvidenceCitationToggle id={turn.evidence_id} label="Patient report"/>}</div>
-        </li>)}</ol> : <p>No patient responses have been recorded.</p>}
+        </li>)}</ol> : <div className="work-empty-transcript"><p>No patient responses have been recorded.</p><p className="work-muted">Ask a question to begin. Patient reports remain distinct from examination findings and test results.</p></div>}
     </section>
-  </>;
+  </div>;
 }
 
 function Investigations({ state }: { state: Snapshot }) {
@@ -470,7 +471,7 @@ function DraftRecovery({ session, view }: { session: DraftSession | null; view: 
     </details>}
     {view.status === "conflict" && <div className="work-conflicts">
       <h2>Draft conflict</h2>
-      <p>Another tab saved a different draft. Both copies are retained until you choose.</p>
+      <p>A local draft differs from the saved or submitted version. Both copies are retained until you choose.</p>
       <details><summary>Current saved draft</summary><DraftSummary draft={view.draft} /></details>
       {view.conflicts.map((conflict, index) => <div className="work-conflict" key={conflict.id}>
         <h3>Conflicting draft {index + 1}</h3><DraftSummary draft={conflict.draft} />
@@ -538,8 +539,9 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
     {labels.some(item=>item.id===deferralId)&&<p className="work-muted">
       In judgment practice, you can defer a specific diagnosis; choosing this option clears the alternative and concurrent diagnoses. It is not a guess: cite the completed core investigations, offered examinations and grounded patient-history reports. Deferral is credited only when the available evidence does not support a modeled conclusion.
     </p>}
-    <form className="work-form" onSubmit={event => { event.preventDefault(); startReview(); }}>
-      <fieldset disabled={disabled}>
+    <form className={clinical?"work-form work-reasoning-form":"work-form"} onSubmit={event => { event.preventDefault(); startReview(); }}>
+      {clinical && <a className="work-diagnosis-jump" href="#diagnosis-fields">Jump to diagnosis fields</a>}
+      <fieldset className={clinical?"work-reasoning-grid":undefined} disabled={disabled}>
         {(clinical || p.data.platform || p.data.pulse_investigations) && <fieldset className="work-evidence"><legend>{clinical ? "Recorded clinical evidence" : "Released artifact evidence"}</legend>
           {clinical && <ClinicalCitationList key={p.target_id} items={clinical.evidence} cited={draft.cited}
             change={(id,checked)=>edit({...draft,cited:updateCitations(draft.cited,id,checked)})}/>}
@@ -554,6 +556,8 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
           {missing.map(id => <label key={id}><input type="checkbox" checked onChange={() =>
             edit({ ...draft, cited: draft.cited.filter(value => value !== id) })} />Remove unavailable evidence {id}</label>)}
         </fieldset>}
+        <div className="work-diagnosis-fields" id="diagnosis-fields" tabIndex={-1}>
+        {clinical && <h3>Diagnosis and reasoning</h3>}
         <label>Leading diagnosis<select required value={draft.leading}
           onChange={event => edit(event.target.value===deferralId
             ? {...draft,leading:deferralId,alternative:"",concurrent:"",concurrent2:""}
@@ -584,6 +588,7 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
             onChange={event => edit({ ...draft, reasoning: event.target.value })} /></div>
         {error && <p role="alert">{error}</p>}
         <button type="submit">Review submission</button>
+        </div>
       </fieldset>
     </form>
   </section>;
@@ -766,7 +771,7 @@ function App() {
       <header className="work-heading"><div><p className="work-eyebrow">{section === "developer" ? "Developer workspace" : "Clinical workspace"}</p>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         <p className="work-muted">{section === "developer" ? "Isolated engineering model state" :
-          section === "library" ? "Choose an assessment or return to an existing encounter" : section === "progress" ? "Validated fictional practice history" : state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
+          section === "library" ? "Choose an assessment or return to an existing encounter" : section === "progress" ? "Validated fictional practice history" : state.projection?.data.clinical ? `${state.projection.status==="encounter_complete"?"Completed fictional assessment":state.projection.status==="active"?"Active fictional assessment":"Encounter requires attention"} · revision ${state.projection.revision}` : state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
       </div>{section !== "developer" && section !== "progress" && section !== "library" && state.projection && !recoveryBlocked(state) && <div className="work-clock"><span>Clinical time</span><strong>{state.projection?.data.clinical ? clinicalTime(state.projection.elapsed_ms) : formatTime(state.projection?.elapsed_ms)}</strong></div>}</header>
       {section !== "developer" && <div className="work-notice" role="status" aria-live="polite">{state.message}</div>}
       {state.phase === "ready" && !state.issue && projection?.data.clinical && projection.status === "active" && !recoveryBlocked(state) &&

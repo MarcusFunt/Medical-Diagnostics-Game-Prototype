@@ -6,6 +6,7 @@ export interface DraftSnapshot {
 }
 export function draftKey(databaseId: string, playthroughId: string): string;
 export function emptyDraft(): Draft;
+export function sameSubmittedDraft(a: Draft, b: Draft): boolean;
 export class IndexedDraftStore {}
 export class DraftSession {
   constructor(options: { store: IndexedDraftStore; key: string;

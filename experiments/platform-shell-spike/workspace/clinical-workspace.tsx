@@ -253,7 +253,7 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
         {[["5 min", 300000], ["15 min", 900000], ["1 h", 3600000]].map(([label, duration]) =>
           <button key={label} className="work-secondary" disabled={disabled}
             onClick={() => void client.command("wait", { duration_ms: duration })}>Advance {label}</button>)}
-        {next&&<button className="work-secondary" disabled={disabled} onClick={()=>{
+        {next&&<button className="work-next-report" disabled={disabled} onClick={()=>{
           const latest=client.getSnapshot().projection;
           if(latest?.target_id!==projection.target_id||latest.revision!==projection.revision)return;
           void client.command("wait",{duration_ms:next.durationMs});
@@ -262,7 +262,8 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
       {next&&<p className="work-muted">{next.count} pending report{next.count===1?"":"s"} expected at {clinicalTime(next.atMs)}. Other scheduled activity may occur; no report is guaranteed until released.</p>}
       <ul className="work-list work-investigation-catalog">{filtered.map(test => {
         const pending = c.orders.some(o => o.test_id === test.id && ["ordered", "processing"].includes(o.status));
-        return <li key={test.id}><strong>{test.label}</strong>
+        return <li key={test.id}><div className="work-investigation-name"><strong>{test.label}</strong>
+          {pending&&<small className="work-order-chip">Order in progress</small>}</div>
           <button disabled={disabled || pending} onClick={() =>
             void client.command("order_clinical_investigation", { test_id: test.id })}>Order</button></li>;
       })}</ul>

@@ -67,6 +67,10 @@ try{
         $env:GAME_PORT=[string]$Port
         if($Database){$env:GAME_DB_PATH=[IO.Path]::GetFullPath($Database)}
         elseif($before['GAME_DB_PATH']){Write-Host "Using explicitly configured GAME_DB_PATH"}
+        if(Test-Path (Join-Path $Root 'experiments\platform-shell-spike\dist\workspace.html')){
+            Write-Host "Clinical game: http://127.0.0.1:$Port/workspace/"
+        }else{Write-Host "Build experiments/platform-shell-spike to enable the clinical game."}
+        Write-Host "Original engineering player: http://127.0.0.1:$Port/"
         Push-Location $App
         try{Run-Checked $Node @('server.mjs')}finally{Pop-Location}
         return

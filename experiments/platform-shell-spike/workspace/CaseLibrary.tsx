@@ -31,7 +31,7 @@ export function CaseLibrary({state,enabled,select,resume,start}:Props){
   const {published,sessions}=indexCaseLibrary(state,query,status);
   const saved=libraryWindow(sessions,savedLimit),available=libraryWindow(published,publishedLimit);
   const fixture=state.catalog.includes("Fixture-A");
-  const current=state.projection?.status==="active" && state.issue!=="restore_blocked" &&
+  const current=state.phase==="ready" && !state.issue && state.projection?.status==="active" &&
     state.projection.data.continuation_status!=="restore_blocked" ? state.projection.data.clinical : undefined;
   return <>
     {current && <section className="work-resume" aria-label="Continue current case">

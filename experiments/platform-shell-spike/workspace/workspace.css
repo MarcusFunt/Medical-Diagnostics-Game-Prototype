@@ -436,3 +436,28 @@ button:not(:disabled):active { filter:brightness(.88); }
   .work-context-vitals dd small { font-size:.63rem; }
   .work-context-counts { font-size:.71rem; }
 }
+/* Clinical interview and diagnostic workspaces: two working areas, one authority. */
+.work-interview-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:.85rem; align-items:start; }
+.work-interview-layout > .work-card { margin-top:0; min-width:0; }
+.work-interview-layout { margin-top:.85rem; }
+.work-transcript-count { color:var(--muted); font-size:.8rem; }
+.work-empty-transcript { border:1px dashed #c2d4d8; background:#f7fafb; padding:1.2rem; border-radius:.6rem; margin:.9rem 0 0; }
+.work-empty-transcript p+p { font-size:.85rem; margin-top:.4rem; }
+.work-history-jump,.work-diagnosis-jump { display:inline-block; font-size:.84rem; font-weight:650; color:var(--accent); margin:.7rem 0 .1rem; }
+#latest-patient-answer,#diagnosis-fields { scroll-margin-top:1rem; }
+.work-diagnosis-fields { display:grid; gap:.8rem; min-width:0; }
+.work-diagnosis-fields h3 { margin:.15rem 0 .1rem; }
+.work-form .work-reasoning-grid { max-width:none; align-items:start; }
+.work-form .work-reasoning-grid .work-evidence { min-width:0; max-width:none; }
+@media(min-width:1050px) {
+  .work-interview-layout { grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr); }
+  .work-chat-question,.work-chat-answer { max-width:100%; }
+  .work-form .work-reasoning-grid { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:1.4rem; }
+  .work-diagnosis-fields { border-left:1px solid var(--line); padding-left:1.25rem; }
+  .work-diagnosis-jump { display:none; }
+}
+.work-investigation-name { min-width:0; display:grid; gap:.2rem; }
+.work-order-chip { color:#476777; font-size:.73rem; font-weight:600; }
+.work-time-actions .work-next-report { color:#fff; background:var(--accent); }
+@media(max-width:720px) { .work-time-actions .work-next-report { flex:1 1 100%; } }
+.work-card .work-reasoning-form { max-width:none; }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DraftSession, draftKey, emptyDraft } from "./drafts.mjs";
+import { DraftSession, draftKey, emptyDraft, sameSubmittedDraft } from "./drafts.mjs";
 
 const db = "a".repeat(32), otherDb = "b".repeat(32);
 const key = draftKey(db, "play-1");
@@ -44,7 +44,7 @@ class MemoryStore {
     const current = this.records.get(k);
     if (current?.status === "submitted") return;
     const finalDraft = submitted ?? current?.draft ?? emptyDraft();
-    if (current && JSON.stringify(current.draft) !== JSON.stringify(finalDraft))
+    if (current && !sameSubmittedDraft(current.draft, finalDraft))
       this.conflicts.set(id, structuredClone({ id, key: k, baseRevision: current.revision,
         draft: current.draft, writer: current.writer }));
     this.records.set(k, structuredClone({ schema: 1, revision: (current?.revision ?? 0) + 1,
@@ -163,6 +163,23 @@ test("an edit during the final storage read is not overwritten or stranded", asy
   assert.equal(await a.flush(), true);
   assert.equal(a.getSnapshot().draft.reasoning, "Later edit");
   assert.equal((await read(key)).record.draft.reasoning, "Later edit");
+  a.dispose();
+});
+
+test("empty optional diagnosis fields do not make a submitted draft conflict", async () => {
+  const store = new MemoryStore(), a = session(store);
+  const submitted = {leading:"unresolved_assessment",alternative:"",reasoning:"",cited:[]};
+  const local = {...submitted,concurrent:"",concurrent2:""};
+  assert.equal(sameSubmittedDraft(local,submitted),true);
+  assert.equal(sameSubmittedDraft({...local,concurrent:"anaemia"},submitted),false);
+  assert.equal(sameSubmittedDraft({...local,reasoning:"extra thought"},submitted),false);
+  assert.equal(sameSubmittedDraft({...local,cited:["evidence-1"]},submitted),false);
+  await a.open(); a.edit(local); await a.flush();
+  await a.seal(submitted);
+  const view=a.getSnapshot();
+  assert.equal(view.status,"submitted");
+  assert.deepEqual(view.conflicts,[]);
+  assert.deepEqual(view.draft,submitted);
   a.dispose();
 });
 

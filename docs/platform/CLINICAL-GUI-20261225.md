@@ -21,10 +21,13 @@ This is a user-interface update, not a change to the authoritative simulation, a
 - Clinical overview displays direct, unit-bearing values without adding medical interpretations. The current encounter can be resumed from the library.
 - Highlight the broad thirteen-family practice and targeted seven-family overlap practice; older formats remain available and separately labeled.
 - Investigation clock controls sit above the menu rather than below dozens of tests. Keep the existing order/release/cancellation semantics and offer direct navigation to orders and reports. The desktop catalogue is two columns, mobile one.
-- Distinguish interview questions from patient responses without interpreting or modifying either. Do not require model login for the existing local clinical interview.
+- Distinguish interview questions from patient responses without interpreting or modifying either. On desktop keep the question composer and transcript side by side; on smaller screens offer a direct jump to the latest response. Do not require model login for the existing local clinical interview.
+- Put the evidence browser and diagnosis form alongside one another at desktop widths. Keep evidence first in document order and preserve the revision-bound review workflow. A direct jump to the diagnostic fields is available on small screens.
+- The Windows launcher reports the clinical and original player URLs separately if the React build exists.
+- A single-tab deferral submission exposed a false draft conflict in the real browser: optional concurrent diagnosis fields were stored as empty strings locally but omitted in the committed payload. The seal comparison now treats only those empty optional representations as equivalent, preserving different diagnoses, reasoning and citations. The regression asserts the submitted draft status and checks the real feedback transition.
 - Maintain the original comparison and historical modes. No new dependencies, no new network calls and no changes to the runtime authority.
 
 ## Verification
-Build from the workspace package and use the pinned verification launcher. The new `test:gui-presentation-browser` script starts a local server with a disposable fictional database and tests the actual production React build at 1440, 390 and 320 px. Set `GUI_SCREENSHOTS` to an empty local output folder to retain screenshots. Keep screenshots and local test databases out of commits. The legacy and model lab routes remain available at their existing addresses.
+Build from the workspace package and use the pinned verification launcher. The new `test:gui-presentation-browser` script starts a local server with a disposable fictional database and tests the actual production React build at 1440, 390 and 320 px. Set `GUI_SCREENSHOTS` to an empty local output folder to retain screenshots. The platform-contracts CI workflow also runs this browser test on its hosted Linux runner. Keep screenshots and local test databases out of commits. The legacy and model lab routes remain available at their existing addresses.
 
 This is educational software, not a validated clinical simulator or an assessment of clinical competence.

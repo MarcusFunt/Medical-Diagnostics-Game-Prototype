@@ -80,6 +80,17 @@ try {
     assert.equal(await page.locator(".work-chat-answer").count(),1);
   }
   await capture("03b-interview-history");
+  const layout=await page.locator(".work-interview-layout").evaluate(el=>{
+    const a=el.querySelector(".work-interview-composer").getBoundingClientRect();
+    const b=el.querySelector(".work-transcript").getBoundingClientRect();
+    return {a:a.right,b:b.left};
+  });
+  assert.ok(layout.a<=layout.b,"desktop transcript must sit beside composer");
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("link",{name:"Read latest response"}).click();
+  assert.equal(await page.evaluate(()=>location.hash),"#latest-patient-answer");
+  if(out) await page.screenshot({path:join(out,"03c-mobile-latest-response.png")});
+  await page.setViewportSize({width:1440,height:900});
   await nav("Examinations");
   await capture("04-examinations");
   await nav("Investigations");
@@ -102,19 +113,37 @@ try {
   if(out) await page.screenshot({path:join(out,"06-released-report.png")});
   await nav("Reasoning");
   await capture("07-reasoning");
+  const reasoningLayout=await page.locator(".work-reasoning-grid").evaluate(el=>{
+    const a=el.querySelector(".work-evidence").getBoundingClientRect(), b=el.querySelector(".work-diagnosis-fields").getBoundingClientRect();
+    return {width:el.getBoundingClientRect().width,a:a.right,b:b.left};
+  });
+  assert.ok(reasoningLayout.width>900&&reasoningLayout.a<=reasoningLayout.b,"desktop diagnosis needs full-width two-column layout");
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("link",{name:"Jump to diagnosis fields"}).click();
+  assert.equal(await page.evaluate(()=>location.hash),"#diagnosis-fields");
+  await page.setViewportSize({width:1440,height:900});
   await nav("Case library");
   if(!baseline) {
     await page.getByRole("button",{name:"Resume current encounter",exact:true}).click();
     await page.getByRole("heading",{name:"Presenting patient"}).waitFor();
     await nav("Case library");
   }
+  await nav("Reasoning");
+  await page.getByLabel("Leading diagnosis").selectOption("unresolved_assessment");
+  await page.getByRole("button",{name:"Review submission"}).click();
+  await page.getByRole("button",{name:"Confirm submission"}).click();
+  await page.getByRole("heading",{name:"Case feedback"}).waitFor();
+  await page.waitForFunction(()=>/Submitted draft saved|Draft conflict/.test(document.querySelector(".work-draft-state")?.textContent||""));
+  assert.equal(await page.getByRole("region",{name:"Draft storage"}).getByRole("status").textContent(),"Submitted draft saved","a normal single-tab submission must not create a draft conflict");
+  assert.equal(await page.getByRole("region",{name:"Current patient context"}).count(),0);
+  await capture("07b-feedback");
   await nav("Learning progress");
   await capture("08-progress");
   await nav("Data sources"); await capture("09-data-sources");
   await nav("Developer sandbox"); await capture("10-developer");
   assert.equal(await page.getByRole("region",{name:"Current patient context"}).count(),0);
   assert.deepEqual(pageErrors,[]); assert.deepEqual(external,[]);
-  console.log("GUI: actual library, encounter, interview, examination, ordering/release, reasoning, progress and three viewport widths passed.");
+  console.log("GUI: actual case library, encounter, interview, examination, ordering/release, reasoning, feedback, progress and developer tools; three viewport widths, two-column layout and mobile jump links passed.");
 } finally {
   await browser?.close();
   if(server && server.exitCode===null && server.signalCode===null) {

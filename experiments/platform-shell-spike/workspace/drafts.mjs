@@ -33,6 +33,17 @@ function checkedDraft(d) {
     ...(d.concurrent !== undefined ? { concurrent: d.concurrent } : {}),
     ...(d.concurrent2 !== undefined ? { concurrent2: d.concurrent2 } : {}) };
 }
+// The committed payload omits empty optional diagnosis slots. They have
+// exactly the same meaning as explicit empty inputs in the local draft.
+// Only this representation difference is ignored when sealing; preserve
+// any actual diagnosis, reasoning or citation changes as conflicts.
+export function sameSubmittedDraft(a, b) {
+  const x = checkedDraft(a), y = checkedDraft(b);
+  return x.leading === y.leading && x.alternative === y.alternative &&
+    (x.concurrent ?? "") === (y.concurrent ?? "") &&
+    (x.concurrent2 ?? "") === (y.concurrent2 ?? "") &&
+    x.reasoning === y.reasoning && same(x.cited, y.cited);
+}
 function checkedRecord(r) {
   if (!r) return null;
   if (r.schema !== 1 || !isRevision(r.revision) || r.revision === 0 ||
@@ -166,7 +177,7 @@ export class IndexedDraftStore {
         const current = checkedRecord(raw);
         if (current?.status === "submitted") { done(false); return; }
         const finalDraft = submitted ? checkedDraft(submitted) : current?.draft ?? emptyDraft();
-        if (current && !same(current.draft, finalDraft))
+        if (current && !sameSubmittedDraft(current.draft, finalDraft))
           conflicts.put({ id: conflictId, key, baseRevision: current.revision, draft: current.draft, writer: current.writer });
         drafts.put({ schema: 1, revision: (current?.revision ?? 0) + 1, status: "submitted",
           draft: finalDraft, writer }, key);

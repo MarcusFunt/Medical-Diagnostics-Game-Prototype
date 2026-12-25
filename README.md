@@ -53,7 +53,9 @@ From this repository root, using the existing verified Windows installation:
     powershell -NoProfile -File .\game.ps1 start
     powershell -NoProfile -File .\game.ps1 test
 
-Open http://127.0.0.1:8787 on the same computer. Stop the foreground server
+For clinical practice, build the React workspace as shown below, then open
+http://127.0.0.1:8787/workspace/ on the same computer. The original engineering
+player remains at http://127.0.0.1:8787/. Stop the foreground server
 with Ctrl+C. The default database is the existing user-local saved game.
 Use -Database <path> to deliberately select another database. Tests use
 temporary databases and never sign in or modify the normal saved game.
@@ -80,13 +82,15 @@ A clean-machine native rebuild is not yet certified. See
 
 ## Clinical workspace preview
 
-An opt-in React workspace connects to the existing local player API at
+The preferred clinical game interface is the React workspace, which connects to the existing local player API at
 [http://127.0.0.1:8787/workspace/](http://127.0.0.1:8787/workspace/).
 The configured native Pulse installation also enables six fixed engineering
 conditions, pressure and CO₂ traces, and a hemodynamics panel. See the
 [Pulse investigation decision and data-source review](docs/platform/ADR-007-pulse-condition-investigations.md).
 Build and test it using the [workspace guide](experiments/platform-shell-spike/workspace/README.md).
-The default player remains at the root URL. The clinical workspace has a
+The original engineering player remains at the root URL for compatibility.
+See [interface consolidation](docs/platform/CLINICAL-GUI-20261225.md).
+The clinical workspace has a
 separate searchable case library, shared-menu thirteen-family and targeted seven-family overlap practice,
 known-family judgment practice, direct released-evidence citations, explicit
 collection/release history, serial measurement comparison, learning progress
