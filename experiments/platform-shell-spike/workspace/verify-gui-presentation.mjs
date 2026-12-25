@@ -171,11 +171,26 @@ try {
     if(out) await graph.screenshot({path:join(out,"06-visual-reference-intervals.png")});
     await page.setViewportSize({width:320,height:844});
     await graph.scrollIntoViewIfNeeded();
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),"Open reference plots fit a 320px viewport");
+    const overflow=await page.evaluate(()=>{
+      const width=document.documentElement.clientWidth,scroll=document.documentElement.scrollWidth;
+      const offenders=Array.from(document.querySelectorAll("main *")).filter(el=>{
+        const r=el.getBoundingClientRect();return r.width>0&&r.right+window.scrollX>width+1&&!el.closest(".work-lab-table-scroll");
+      }).slice(0,12).map(el=>({tag:el.tagName,cls:typeof el.className==="string"?el.className:"svg",width:el.getBoundingClientRect().width,right:el.getBoundingClientRect().right+window.scrollX}));
+      return {width,scroll,offenders};
+    });
+    assert.ok(overflow.scroll<=overflow.width+1,"Open reference plots fit a 320px viewport: "+JSON.stringify(overflow));
     if(out) await graph.screenshot({path:join(out,"06-visual-reference-intervals-320.png")});
     await page.setViewportSize({width:1440,height:900});
   }
   if(out) await page.screenshot({path:join(out,"06-released-report.png")});
+  if(!baseline){
+    await nav("Encounter");
+    const timeline=page.getByRole("list",{name:"Recorded encounter events"});
+    await timeline.getByText("Report released",{exact:true}).waitFor();
+    assert.deepEqual(await timeline.locator("li[data-event-kind]").evaluateAll(nodes=>nodes.map(el=>el.getAttribute("data-event-kind"))),["release","collection","order","interview"]);
+    assert.equal(await timeline.locator(".work-timeline-icon svg").count(),4);
+    if(out) await timeline.screenshot({path:join(out,"06-encounter-journey.png")});
+  }
   await nav("Reasoning");
   if(!baseline){
     const desk=page.getByRole("region",{name:"Reasoning desk"}).locator("img");
@@ -184,6 +199,16 @@ try {
     assert.match(await desk.getAttribute("src"),/ward-desk-[A-Za-z0-9_-]+\.webp$/);
     assert.equal((await page.request.get(await desk.getAttribute("src"))).headers()["content-type"],"image/webp");
     assert.equal(await desk.getAttribute("aria-hidden"),"true");
+  }
+  if(!baseline){
+    const inventory=page.getByRole("region",{name:"Evidence inventory"});
+    await inventory.locator('[data-evidence-kind="interview"]').getByText("1 recorded",{exact:true}).waitFor();
+    const lab=inventory.locator('[data-evidence-kind="investigation"]');
+    await lab.getByText("1 recorded",{exact:true}).waitFor();
+    await lab.getByText("0 cited",{exact:true}).waitFor();
+    const citation=page.getByRole("region",{name:"Clinical evidence citation browser"}).getByRole("checkbox",{name:/^Cite Full blood count/});
+    await citation.check();await lab.getByText("1 cited",{exact:true}).waitFor();
+    await citation.uncheck();await lab.getByText("0 cited",{exact:true}).waitFor();
   }
   await capture("07-reasoning");
   const reasoningLayout=await page.locator(".work-reasoning-grid").evaluate(el=>{

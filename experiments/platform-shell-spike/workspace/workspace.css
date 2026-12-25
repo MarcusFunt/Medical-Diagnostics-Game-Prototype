@@ -742,3 +742,63 @@ svg.work-progress-segments { display:block;width:100%;height:12px;border-radius:
 .work-reference-track { width:100%;height:30px;display:block; }
 .work-reference-label { font-size:.73rem;color:#4b6170;line-height:1.3;overflow-wrap:anywhere; }
 @media(max-width:720px){ .work-reference-plots{padding:.55rem;} .work-reference-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,122px),1fr));} .work-reference-tile{padding:.45rem;} .work-reference-reading{font-size:1.08rem;} .work-reference-track{height:25px;} }
+
+/* Clinical journey: events keep their exact timestamps and public evidence
+   boundaries. Icons identify event types, not clinical urgency or diagnosis. */
+.work-timeline { display:grid;gap:.45rem; }
+.work-timeline > li { position:relative;grid-template-columns:7rem minmax(0,1fr);gap:.7rem;padding:.2rem 0;border:0;align-items:start; }
+.work-timeline > li:not(:last-child)::before { content:"";position:absolute;left:16px;top:24px;bottom:-.65rem;width:2px;background:#d3e2e4; }
+.work-timeline-time { display:grid;grid-template-columns:34px minmax(0,1fr);gap:.4rem;align-items:center;font-size:.81rem;min-width:0;position:relative; }
+.work-timeline-icon { display:inline-grid;place-items:center;position:relative;z-index:1;width:34px;height:34px;flex:none;border-radius:50%;border:1px solid #c1d9d9;background:#e6f1ee;color:#28665e; }
+.work-timeline-icon svg { width:20px;height:20px; }
+.work-timeline-body { padding:.65rem .8rem;border:1px solid #d5e2e4;border-radius:.65rem;background:#f8fbfb; }
+.work-timeline-kind { font-size:.72rem;text-transform:uppercase;letter-spacing:.065em;font-weight:720;color:#396a6c; }
+.work-timeline-body > strong { margin:.12rem 0;font-size:.95rem; }
+.work-timeline-body details { margin-top:.4rem; }
+.work-timeline-body details > summary { cursor:pointer;font-size:.81rem;font-weight:650;color:#276b69; }
+.work-timeline > li[data-event-kind="interview"] .work-timeline-icon { background:#e4edf7;color:#416f9d;border-color:#cddced; }
+.work-timeline > li[data-event-kind="examination"] .work-timeline-icon { background:#eee9f5;color:#695a93;border-color:#ddd5e9; }
+.work-timeline > li[data-event-kind="order"] .work-timeline-icon,.work-timeline > li[data-event-kind="cancellation"] .work-timeline-icon { background:#f7ecdb;color:#886c3f;border-color:#e6d4b8; }
+.work-timeline-empty { display:flex;align-items:center;gap:.7rem;border:1px dashed #c3d6d9;background:#f5faf9;border-radius:.65rem;margin:.75rem 0;padding:.8rem;color:var(--muted); }
+.work-evidence-inventory { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.4rem 0; }
+.work-evidence-inventory > div { background:#f1f7f5;border:1px solid #d2e3e1;border-radius:.6rem;padding:.55rem;display:grid;gap:.15rem;min-width:0; }
+.work-inventory-label { display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;color:#315d68; }
+.work-inventory-label strong { font-size:.75rem;overflow-wrap:anywhere; }
+.work-inventory-icon { display:inline-grid;place-items:center;background:#dbeae7;color:#236c66;width:27px;height:27px;border-radius:.5rem; }
+.work-inventory-icon svg { width:17px;height:17px; }
+.work-evidence-inventory > div:nth-child(2) { background:#f1f0f7;border-color:#ddd8e9; }
+.work-evidence-inventory > div:nth-child(2) .work-inventory-icon { color:#675691;background:#e4deef; }
+.work-evidence-inventory > div:nth-child(3) { background:#f7f3e9;border-color:#e9dfc7; }
+.work-evidence-inventory > div:nth-child(3) .work-inventory-icon { color:#806437;background:#f0e2c6; }
+.work-inventory-count { color:#153d4c;font-size:.9rem;font-weight:700;font-variant-numeric:tabular-nums; }
+.work-inventory-cited { color:#55747d;font-size:.73rem;font-variant-numeric:tabular-nums; }
+.work-citation-meta .work-citation-kind { display:inline-flex;align-items:center;gap:.24rem;vertical-align:middle;border-radius:.35rem;background:#e5efec;color:#316763;padding:.15rem .35rem; }
+.work-citation-kind svg { width:14px;height:14px; }
+.work-citation-meta .work-citation-kind-examination { background:#ece7f4;color:#695a93; }
+.work-citation-meta .work-citation-kind-investigation { background:#f1e7d5;color:#84673c; }
+@media(max-width:720px) {
+  .work-timeline > li { grid-template-columns:54px minmax(0,1fr);gap:.45rem; }
+  .work-timeline-time { display:grid;grid-template-columns:1fr;justify-items:center;gap:.3rem;text-align:center; }
+  .work-timeline-time > span:last-child { background:#fff;padding:.1rem .15rem;z-index:1;font-size:.71rem; }
+  .work-timeline > li:not(:last-child)::before { left:26px; }
+  .work-timeline-body { padding:.55rem; }
+  .work-timeline-kind { font-size:.65rem; }
+  .work-evidence-inventory > div { padding:.35rem; }
+  .work-inventory-label strong { font-size:.69rem; }
+  .work-inventory-count { font-size:.77rem; }
+}
+
+/* Cross-platform text metrics: keep the full released observation readable and
+   constrain table overflow locally, not by hiding the page's scroll extent. */
+.work-clinical-evidence { min-width:0;max-width:100%;overflow-wrap:anywhere; }
+.work-lab-table-scroll { width:100%;max-width:100%;min-width:0;overflow-x:auto; }
+.work-lab-table-scroll th,.work-lab-table-scroll td { overflow-wrap:anywhere;word-break:normal; }
+.work-reference-plots,.work-reference-graph,.work-reference-grid { max-width:100%;min-width:0;overflow-wrap:anywhere; }
+.work-reference-plots > summary { white-space:normal;overflow-wrap:anywhere; }
+.work-reference-key span { min-width:0;overflow-wrap:anywhere; }
+@media(max-width:720px) {
+  .work-lab-table-scroll table { table-layout:fixed;width:100%; }
+  .work-lab-table-scroll th:first-child { width:37%; }
+  .work-lab-table-scroll th:nth-child(2) { width:28%; }
+  .work-lab-table-scroll th,.work-lab-table-scroll td { padding:.35rem .25rem;font-size:.81rem; }
+}

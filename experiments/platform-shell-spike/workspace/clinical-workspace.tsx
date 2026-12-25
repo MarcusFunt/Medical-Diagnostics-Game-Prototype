@@ -126,13 +126,13 @@ export function ClinicalEvidenceCard({ item, client, allowCitation=false, visual
     {item.body.answer && <p>{item.body.answer}</p>}
     {item.body.vitals && <Vitals value={item.body.vitals} />}
     {item.body.findings && <ul>{item.body.findings.map(f => <li key={f}>{f}</li>)}</ul>}
-    {item.body.measurements && <table><thead><tr><th>Measurement</th><th>Result</th><th>{item.body.collection_context?.kind === "historical_chart" ? "Record" : "Reference"}</th></tr></thead>
+    {item.body.measurements && <div className="work-lab-table-scroll" tabIndex={0} role="region" aria-label={"Measurements for "+item.label}><table><thead><tr><th>Measurement</th><th>Result</th><th>{item.body.collection_context?.kind === "historical_chart" ? "Record" : "Reference"}</th></tr></thead>
       <tbody>{item.body.measurements.map(m => <tr key={m.name}><th scope="row">{m.name}</th>
-        <td>{valueText(m.value,m.unit)}</td><td>{referenceText(m.reference,m.unit,item.body.collection_context?.kind === "historical_chart")}</td></tr>)}</tbody></table>}
+        <td>{valueText(m.value,m.unit)}</td><td>{referenceText(m.reference,m.unit,item.body.collection_context?.kind === "historical_chart")}</td></tr>)}</tbody></table></div>}
     {visualizeReference&&<ReferenceIntervalPlots item={item}/>}
-    {item.body.qualitative && <table><thead><tr><th>Test</th><th>Result</th><th>Reference</th></tr></thead>
+    {item.body.qualitative && <div className="work-lab-table-scroll" tabIndex={0} role="region" aria-label={"Qualitative results for "+item.label}><table><thead><tr><th>Test</th><th>Result</th><th>Reference</th></tr></thead>
       <tbody>{item.body.qualitative.map(m => <tr key={m.name}><th scope="row">{m.name}</th>
-        <td>{m.value}</td><td>{m.reference}</td></tr>)}</tbody></table>}
+        <td>{m.value}</td><td>{m.reference}</td></tr>)}</tbody></table></div>}
     {item.body.artifact && client && <button className="work-secondary" disabled={!client.canAct()}
       onClick={() => void client.inspectWaveform(item.body.artifact!.artifact_id)}>Inspect ECG waveform</button>}
     {item.body.notes?.map(note => <p className="work-muted" key={note}>{note}</p>)}
@@ -155,7 +155,7 @@ function ClinicalTimeline({projection}:{projection:Projection}) {
   const rows=timelineEntries(c,cutoff),filtered=timelineFilter(rows,category);
   const evidence=new Map(c.evidence.map(e=>[e.id,e]));
   return <section className="work-card"><h2>Encounter timeline</h2>
-    <p className="work-muted">Recorded activity, most recent first. Actual capture events may be shown before release, but withheld results cannot be reviewed or cited. Expected times are not completed events.</p>
+    <p className="work-muted">Recorded activity, most recent first. Equal timestamps do not imply a finer event order. Actual capture events may be shown before release, but withheld results cannot be reviewed or cited. Expected times are not completed events.</p>
     <div className="work-form"><label>Timeline category<select value={category} onChange={event=>{setCategory(event.target.value);setLimit(10);}}>
       <option value="all">All activity</option><option value="interview">Patient interview</option>
       <option value="examination">Examinations</option><option value="investigation">Investigations</option>
@@ -163,14 +163,16 @@ function ClinicalTimeline({projection}:{projection:Projection}) {
     <p className="work-muted" role="status">Showing {Math.min(limit,filtered.length)} of {filtered.length} recorded events.</p>
     {filtered.length?<ol className="work-timeline" aria-label="Recorded encounter events">{filtered.slice(0,limit).map(row=>{
       const item=row.evidenceId?evidence.get(row.evidenceId):undefined;
-      return <li key={row.id}><div className="work-timeline-time">{clinicalTime(row.atMs)}</div><div className="work-timeline-body">
-        <small className="work-muted">{row.historical&&row.kind==="release"?"Historical report released":timelineNames[row.kind]}</small>
+      return <li key={row.id} data-event-kind={row.kind}><div className="work-timeline-time">
+        <span className="work-timeline-icon"><GameIcon name={row.kind==="interview"?"interview":row.kind==="examination"?"examinations":row.kind==="chart_review"?"overview":row.kind==="release"?"reasoning":"investigations"}/></span>
+        <span>{clinicalTime(row.atMs)}</span></div><div className="work-timeline-body">
+        <small className="work-timeline-kind">{row.historical&&row.kind==="release"?"Historical report released":timelineNames[row.kind]}</small>
         <strong>{row.label}</strong>{row.preview&&<p>{row.preview}</p>}
         {!!row.status&&<p className="work-muted">Current status: {row.status.replaceAll("_"," ")}{row.expectedAtMs!==undefined?` · Expected ${clinicalTime(row.expectedAtMs)}`:""}</p>}
         {row.historicalDaysBefore!==undefined&&<p className="work-muted">Prior sample: {row.historicalDaysBefore} days before encounter.</p>}
         {item&&<details><summary>Review recorded observation</summary><ClinicalEvidenceCard item={item} allowCitation={projection.status==="active"}/></details>}
       </div></li>;
-    })}</ol>:<p>No recorded events in this view.</p>}
+    })}</ol>:<div className="work-timeline-empty"><span className="work-timeline-icon"><GameIcon name="overview"/></span><p>No recorded events in this view.</p></div>}
     {filtered.length>limit&&<button className="work-secondary" onClick={()=>setLimit(n=>n+10)}>Show earlier events</button>}
   </section>;
 }
