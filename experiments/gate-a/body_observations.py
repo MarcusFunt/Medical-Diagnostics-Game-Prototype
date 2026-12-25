@@ -66,6 +66,14 @@ _PANELS = {
         ("transferrin_saturation", "Transferrin saturation", "%", 1, "20-45"),
         ("soluble_transferrin_receptor", "Soluble transferrin receptor", "mg/L", 2, "1.0-3.0"),
     ),
+    # A megaloblastic marrow is not a diagnosis. These separate its two causes:
+    # methylmalonic acid rises only when cobalamin is the one that is missing.
+    "haematinics": (
+        ("serum_cobalamin", "Serum vitamin B12", "pmol/L", 0, "150-650"),
+        ("serum_folate", "Serum folate", "nmol/L", 1, "7-45"),
+        ("methylmalonic_acid", "Methylmalonic acid", "umol/L", 2, "0.08-0.28"),
+        ("homocysteine", "Homocysteine", "umol/L", 1, "5-15"),
+    ),
     "inflammatory_markers": (
         ("c_reactive_protein", "C-reactive protein", "mg/L", 1, "under 5"),
         ("white_cells", "White cell count", "10^9/L", 1, "4-11"),
@@ -203,12 +211,39 @@ def quantity(values, name):
     return values[name]
 
 
-def panel(values, panel_id, sex):
-    """One ordered investigation, for any patient, whatever their illness."""
+# --------------------------------------------------------------------------
+# Where a finding comes from
+# --------------------------------------------------------------------------
+# A complete set of numbers is not a complete patient. For an invented patient
+# every finding is the model's own and saying so costs nothing, but a case
+# replayed from a real report documents only some of them, and the model's
+# value for the rest is a guess about a person nobody measured. `reported`
+# names what the source actually states; everything else is marked simulated,
+# so a game can replay the evidence and withhold the guesses, and a reader can
+# never mistake one for the other.
+REPORTED = "reported"
+SIMULATED = "simulated"
+
+
+def _source(code, reported):
+    if reported is None:
+        return SIMULATED
+    return REPORTED if code in reported else SIMULATED
+
+
+def panel(values, panel_id, sex, reported=None):
+    """One ordered investigation, for any patient, whatever their illness.
+
+    `reported` is the set of codes a real source documents. Give it only for a
+    replayed case; leave it out for a patient the generator invented, where
+    every value is the model's own by construction.
+    """
     if panel_id not in PANELS:
         raise ValueError("unknown panel: " + str(panel_id))
     if sex not in ("female", "male"):
         raise ValueError("invalid sex")
+    if reported is not None and not all(isinstance(code, str) for code in reported):
+        raise ValueError("invalid reported codes")
     categories = categorical(values) if panel_id == "urinalysis" else {}
     results = []
     for name, label, unit, decimals, reference in PANELS[panel_id]:
@@ -216,20 +251,23 @@ def panel(values, panel_id, sex):
         if name in _CATEGORICAL:
             results.append({"code": name, "label": label, "unit": unit,
                             "category": categories[name], "value": None,
-                            "reference_interval": interval})
+                            "reference_interval": interval,
+                            "source": _source(name, reported)})
             continue
         value = quantity(values, name)
         if not math.isfinite(value):
             raise ValueError("non-finite observation: " + name)
         results.append({"code": name, "label": label, "unit": unit,
                         "value": round(value, decimals) if decimals else round(value),
-                        "category": None, "reference_interval": interval})
+                        "category": None, "reference_interval": interval,
+                        "source": _source(name, reported)})
     return tuple(results)
 
 
-def vitals(values):
+def vitals(values, reported=None):
     return tuple({"code": code, "label": label, "unit": unit,
-                  "value": round(values[code], decimals) if decimals else round(values[code])}
+                  "value": round(values[code], decimals) if decimals else round(values[code]),
+                  "source": _source(code, reported)}
                  for code, label, unit, decimals in VITALS)
 
 
@@ -300,6 +338,15 @@ def examination(values, region):
             "orientation": _grade(values["symptom_confusion"],
                                   (("fully oriented", 0.2), ("slow to answer", 0.55),
                                    ("disoriented in time and place", 1.01))),
+            # Posterior column signs separate a cobalamin deficiency from a
+            # folate deficiency at the bedside, before any blood is taken.
+            "vibration_sense": _grade(1 - values["vibration_sense"],
+                                      (("intact to the ankle", 0.25),
+                                       ("reduced at the toes", 0.6),
+                                       ("absent to the knee", 1.01))),
+            "gait": _grade(max(1 - values["vibration_sense"], values["symptom_dizziness"] * 0.6),
+                           (("steady", 0.3), ("unsteady with eyes closed", 0.65),
+                            ("broad based and unsteady", 1.01))),
         }
     raise ValueError("unknown examination region: " + str(region))
 
@@ -328,6 +375,7 @@ SYMPTOM_TOPICS = MappingProxyType({
     "dizziness": "symptom_dizziness",
     "palpitations": "symptom_palpitations",
     "itch": "symptom_itch",
+    "numbness": "symptom_paraesthesia",
     "jaundice": "symptom_jaundice",
     "dark_urine": "symptom_dark_urine",
     "pale_stool": "symptom_pale_stool",
@@ -343,17 +391,24 @@ TOPIC_IDS = tuple(sorted(SYMPTOM_TOPICS))
 _INTENSITY = (("absent", 0.12), ("slight", 0.35), ("moderate", 0.65), ("severe", 1.01))
 
 
-def symptom_report(values, topic):
-    """How strongly the patient experiences one thing, if at all."""
+def symptom_report(values, topic, reported=None):
+    """How strongly the patient experiences one thing, if at all.
+
+    For a replayed case a topic the source does not mention comes back marked
+    simulated. An undocumented topic is unknown, not a denial, so a game may
+    show it as undocumented rather than put a confident "no" in the patient's
+    mouth.
+    """
     if topic not in SYMPTOM_TOPICS:
         raise ValueError("unknown symptom topic: " + str(topic))
     intensity = values[SYMPTOM_TOPICS[topic]]
     return {"topic": topic, "intensity": round(intensity, 3),
-            "present": intensity >= 0.12, "grade": _grade(intensity, _INTENSITY)}
+            "present": intensity >= 0.12, "grade": _grade(intensity, _INTENSITY),
+            "source": _source(topic, reported)}
 
 
-def symptom_reports(values):
-    return {topic: symptom_report(values, topic) for topic in TOPIC_IDS}
+def symptom_reports(values, reported=None):
+    return {topic: symptom_report(values, topic, reported) for topic in TOPIC_IDS}
 
 
 def presenting_complaints(values, limit=3):

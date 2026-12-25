@@ -80,6 +80,37 @@ shows in the haemoglobin only once plasma has refilled, and retained solute
 accumulates over hours. A patient with pneumonia on day one does not have the
 anaemia of chronic disease.
 
+A patient carries processes of different ages at once, so there is no single
+clock. Three run in parallel — `marrow_hours`, `haemolysis_hours` and
+`acute_hours` — and a mechanism ages on the clocks of the processes it drives.
+A kidney that has been failing for a year beside an infection two days old
+keeps both ages: adding the infection does not reset the kidney's anaemia. Each
+clock takes the age of the longest-standing mechanism acting on it, which is
+what the state of that process reflects; a mechanism's own age comes from
+`DiseaseLoad.durations`, and anything that mapping omits falls back to the
+case's `elapsed_hours`.
+
+### A state, not a list of numbers
+
+Every derived quantity is clamped into a plausible range, and clamping two of
+them separately can break a relationship that holds by definition. Haemoglobin,
+haematocrit and cell haemoglobin concentration are one identity; so are
+haemoglobin, cell count and haemoglobin per cell; so are sodium, chloride,
+bicarbonate and the anion gap; so are pH, bicarbonate and carbon dioxide.
+Dependent quantities are therefore clamped only at the edge of what any human
+state could reach, and the identities are checked, not assumed: every
+mechanism alone and all 741 pairs of mechanisms at full severity are tested
+against all four.
+
+### Conservation
+
+A bleed removes cells and plasma in the same proportion, so at the moment it
+happens the haemoglobin is unchanged while the patient is tachycardic and
+hypotensive. Plasma then refills over about two days and the cell deficit
+remains, which is when the haemoglobin falls. Red cell mass and plasma volume
+are separate quantities for that reason, and the shed volume is counted once:
+a bleed cannot make blood.
+
 ### Two methods, one quantity
 
 Pulse oximetry and an arterial sample measure the same oxygen saturation by
@@ -203,6 +234,52 @@ whatever else is true, and the severity of the resulting anaemia then comes
 from duration rather than from a higher number. A fitted severity of 1.0 is
 therefore not by itself evidence that the model has run out of range.
 
+### Unknown is not normal
+
+A complete set of numbers is not a complete patient. For a patient the
+generator invented, every value is the model's own by construction. For a case
+replayed from a real report, only some values are documented, and the model's
+value for the rest is a guess about a person nobody measured. Every
+observation, vital sign and interview answer therefore carries a `source` of
+`reported` or `simulated`; `panel`, `vitals` and `symptom_report` take the set
+of codes a source actually states, and mark everything else simulated. An
+undocumented topic is unknown, not a denial, so the game can replay the
+evidence and withhold the guesses instead of putting a confident "no" in a real
+patient's mouth. This keeps evidence replay separate from simulated results,
+and leaves the richer authored cases free to answer in their own words.
+
+### One finding, two causes
+
+A megaloblastic marrow is a finding, not a diagnosis. Cobalamin deficiency and
+folate deficiency both enlarge the cells and both raise homocysteine, so they
+are separated the way they are separated in practice: methylmalonic acid rises
+only in the cobalamin arm, and only the cobalamin arm damages the posterior
+columns, which shows as reduced vibration sense, an unsteady gait and
+paraesthesia. The `haematinics` panel reports all four markers. The generic
+`megaloblastic_deficiency` mechanism has been replaced by `cobalamin_deficiency`
+and `folate_deficiency` for that reason: a case that left the cause unstated
+produced a patient whose own measurements contradicted their marrow.
+
+## Calibration and validation
+
+These are not the same thing and the difference matters here. The model was
+adjusted while the first real kernel was in front of it, which makes that case
+calibration, not evidence. Nothing in this document should be read as a claim
+that the model has been validated against real patients.
+
+What a real validation needs, and does not yet have:
+
+- held-out cases, fitted once, by a run that cannot change the model;
+- a source identifier, units, the time each sample was taken and who recorded
+  it, carried with every value;
+- an explicit mark on each finding saying whether it was measured or inferred,
+  which `source` now provides;
+- a count of failures by direction, so that several cases missing the same way
+  is visible as a pattern rather than absorbed one at a time.
+
+Until a held-out set exists, every kernel result in this document is a worked
+example of the fitting machinery, not a measure of accuracy.
+
 ## Known limits found by real cases
 
 **A published iron deficiency, haemoglobin 7% low.** Held to the chronic
@@ -222,6 +299,12 @@ integrator, and a case that needs a changing trajectory within one encounter
 is not covered. Pulse remains separate and can later own the cardiovascular
 variables under the existing ownership rules, which is why those variables have
 one owner and declared units.
+
+Nothing here is wired into the game yet. The model, its contract, its fitting
+and its observations are a library with its own tests; Gate A's investigation,
+persistence and grading still run on the per-family case models. Green tests
+here establish the library's behaviour, not end-to-end gameplay, and the
+migration is a separate piece of work.
 
 Above all: internal consistency is not clinical accuracy. These checks show
 the model does not contradict itself and points the right way. They do not

@@ -28,6 +28,13 @@ SPEC_SCHEMA = "whole-body-spec/1"
 
 SEXES = ("female", "male")
 
+# Set-points the contract's own fields own. A `baselines` override of one of
+# these would let a validated patient evaluate as a different person.
+PROTECTED_BASELINES = frozenset((
+    "age_years", "male", "height_cm", "weight_kg",
+    "marrow_hours", "haemolysis_hours", "acute_hours",
+))
+
 # Historical exposures the generator may assert. Each one is converted into
 # mechanism load before the acute illness is applied, so a smoker's blood gas
 # and a lifelong non-smoker's differ even when both are "well".
@@ -75,6 +82,16 @@ class Constitution:
                 or any(not isinstance(key, str) or not key or not _finite(value)
                        for key, value in self.baselines.items())):
             raise ValueError("invalid constitution")
+        # The fields above own these, and a set-point override that
+        # contradicted them would make a validated 45-year-old woman evaluate
+        # as an 80-year-old man.
+        overlapping = PROTECTED_BASELINES & set(self.baselines)
+        if overlapping:
+            raise ValueError("set-point override conflicts with a declared field: "
+                             + ", ".join(sorted(overlapping)))
+        # Freeze the mapping: without this the severity or a set-point could be
+        # changed after validation.
+        object.__setattr__(self, "baselines", MappingProxyType(dict(self.baselines)))
 
     @property
     def body_mass_index(self):
@@ -83,23 +100,34 @@ class Constitution:
 
 @dataclass(frozen=True)
 class DiseaseLoad:
-    """The acute mechanisms of one encounter.
+    """The mechanisms of one encounter, each with its own age.
 
     `mechanisms` maps a mechanism id from the whole-body model to a severity in
-    (0, 1]. `elapsed_hours` is how long the mechanisms have been acting, which
-    the time-dependent parts of the model need; a chronic presentation uses the
-    upper bound.
+    (0, 1]. `durations` gives how long each of those mechanisms has been acting,
+    in hours; anything it omits uses `elapsed_hours`. A patient usually carries
+    processes of different ages at once, a kidney failing for a year beside an
+    infection two days old, and a single duration made the second reset the
+    history of the first.
     """
 
     mechanisms: Mapping[str, float]
     elapsed_hours: float = 24.0
+    durations: Mapping[str, float] = field(default_factory=dict)
 
     def __post_init__(self):
         if (not isinstance(self.mechanisms, Mapping)
                 or any(not isinstance(key, str) or not key or not _finite(value)
                        or not 0 < value <= 1 for key, value in self.mechanisms.items())
-                or not _finite(self.elapsed_hours) or not 0 <= self.elapsed_hours <= 8760):
+                or not _finite(self.elapsed_hours) or not 0 <= self.elapsed_hours <= 8760
+                or not isinstance(self.durations, Mapping)
+                or any(key not in self.mechanisms or not _finite(value)
+                       or not 0 <= value <= 8760 for key, value in self.durations.items())):
             raise ValueError("invalid disease load")
+        object.__setattr__(self, "mechanisms", MappingProxyType(dict(self.mechanisms)))
+        object.__setattr__(self, "durations", MappingProxyType(dict(self.durations)))
+
+    def duration_of(self, mechanism):
+        return float(self.durations.get(mechanism, self.elapsed_hours))
 
 
 @dataclass(frozen=True)
@@ -122,6 +150,7 @@ class PatientSpec:
                 or not isinstance(self.exposures, Mapping)
                 or self.spec_schema != SPEC_SCHEMA):
             raise ValueError("invalid patient spec")
+        object.__setattr__(self, "exposures", MappingProxyType(dict(self.exposures)))
         for name, value in self.exposures.items():
             if name not in EXPOSURES:
                 raise ValueError("unknown exposure: " + str(name))
@@ -220,8 +249,28 @@ def mechanisms_for(spec):
     return mechanisms
 
 
+def clocks_for(spec):
+    """Each process clock, from the ages of the mechanisms that drive it.
+
+    A clock takes the age of the longest-standing mechanism acting on it, which
+    is what the state of that process reflects. A clock no mechanism touches
+    keeps the model's own default.
+    """
+    import body_model
+
+    if not isinstance(spec, PatientSpec):
+        raise ValueError("invalid patient spec")
+    ages = {}
+    for mechanism in mechanisms_for(spec):
+        age = (spec.disease.duration_of(mechanism)
+               if mechanism in spec.disease.mechanisms else spec.disease.elapsed_hours)
+        for clock in body_model.clocks_of(mechanism):
+            ages[clock] = max(ages.get(clock, 0.0), age)
+    return {clock: ages[clock] for clock in body_model.CLOCKS if clock in ages}
+
+
 def baselines_for(spec):
-    """The set-points the graph needs from the constitution."""
+    """The set-points the graph needs from the constitution and the clocks."""
     if not isinstance(spec, PatientSpec):
         raise ValueError("invalid patient spec")
     constitution = spec.constitution
@@ -229,5 +278,5 @@ def baselines_for(spec):
             "male": sex_factor(constitution.sex),
             "height_cm": float(constitution.height_cm),
             "weight_kg": float(constitution.weight_kg),
-            "elapsed_hours": float(spec.disease.elapsed_hours),
+            **clocks_for(spec),
             **{key: float(value) for key, value in constitution.baselines.items()}}

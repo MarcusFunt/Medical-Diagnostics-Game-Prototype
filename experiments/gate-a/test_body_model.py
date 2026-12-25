@@ -9,6 +9,7 @@ because a graph that is merely self-consistent can still be nonsense.
 These are structural and directional checks of a bounded fictional model.
 They are not clinical validation and do not establish clinical accuracy.
 """
+import itertools
 import math
 import unittest
 
@@ -16,6 +17,11 @@ import body_fitting as fitting
 import body_model as body
 import body_observations as observations
 from body_spec import Constitution, DiseaseLoad, PatientSpec
+
+
+def clocks(hours, **extra):
+    """Every process clock at the same age, plus any other set-point."""
+    return {clock: float(hours) for clock in body.CLOCKS} | extra
 
 
 def _in(value, low, high):
@@ -58,14 +64,14 @@ class GraphStructureTest(unittest.TestCase):
             for severity in (0.05, 0.5, 1.0):
                 for hours in (0.0, 24.0, 8760.0):
                     values = body.evaluate({name: severity},
-                                           {"elapsed_hours": hours}).values
+                                           clocks(hours)).values
                     self.assertTrue(all(math.isfinite(value) for value in values.values()),
                                     (name, severity, hours))
 
     def test_severe_combinations_saturate_rather_than_fail(self):
         every = {name: 1.0 for name in body.MECHANISMS
                  if name not in ("menstrual_iron_loss", "pregnancy")}
-        values = body.evaluate(every, {"elapsed_hours": 8760.0}).values
+        values = body.evaluate(every, clocks(8760.0)).values
         self.assertTrue(all(math.isfinite(value) for value in values.values()))
         for name in body.LOADS:
             self.assertLessEqual(values[body._drive(name)], 1.0)
@@ -134,7 +140,7 @@ class CoverageTest(unittest.TestCase):
 
     def test_every_panel_resolves_for_every_patient(self):
         for name, (mechanisms, hours) in sorted(self.SCENARIOS.items()):
-            values = body.evaluate(mechanisms, {"elapsed_hours": hours}).values
+            values = body.evaluate(mechanisms, clocks(hours)).values
             for sex in ("female", "male"):
                 for panel_id in observations.PANEL_IDS:
                     rows = observations.panel(values, panel_id, sex)
@@ -145,7 +151,7 @@ class CoverageTest(unittest.TestCase):
 
     def test_every_examination_and_topic_resolves_for_every_patient(self):
         for name, (mechanisms, hours) in sorted(self.SCENARIOS.items()):
-            values = body.evaluate(mechanisms, {"elapsed_hours": hours}).values
+            values = body.evaluate(mechanisms, clocks(hours)).values
             for region in observations.EXAMINATION_REGIONS:
                 self.assertTrue(observations.examination(values, region), (name, region))
             reports = observations.symptom_reports(values)
@@ -153,7 +159,7 @@ class CoverageTest(unittest.TestCase):
 
     def test_an_irrelevant_panel_reads_normal_rather_than_absent(self):
         """A diabetic emergency has a normal thyroid, and that is a finding."""
-        values = body.evaluate({"ketoacidosis": 0.9}, {"elapsed_hours": 36.0}).values
+        values = body.evaluate({"ketoacidosis": 0.9}, clocks(36.0)).values
         self.assertTrue(_in(values["thyrotropin"], 0.4, 4.0))
         self.assertTrue(_in(values["free_thyroxine"], 12, 22))
         self.assertTrue(_in(values["alanine_aminotransferase"], 5, 45))
@@ -161,7 +167,7 @@ class CoverageTest(unittest.TestCase):
 
     def test_each_patient_volunteers_something(self):
         for name, (mechanisms, hours) in sorted(self.SCENARIOS.items()):
-            values = body.evaluate(mechanisms, {"elapsed_hours": hours}).values
+            values = body.evaluate(mechanisms, clocks(hours)).values
             self.assertTrue(observations.presenting_complaints(values), name)
 
 
@@ -169,7 +175,7 @@ class DirectionTest(unittest.TestCase):
     """Each mechanism must move the measurements a clinician would expect."""
 
     def values(self, mechanisms, hours=24.0, baselines=None):
-        return body.evaluate(mechanisms, {"elapsed_hours": hours, **(baselines or {})}).values
+        return body.evaluate(mechanisms, clocks(hours, **(baselines or {}))).values
 
     def test_iron_deficiency_gives_a_small_pale_anaemia_with_empty_stores(self):
         v = self.values({"iron_deficiency": 0.85}, 2200.0)
@@ -374,12 +380,12 @@ class SymptomTest(unittest.TestCase):
             "airway_obstruction": "breath",
         }
         for mechanism, topic in sorted(expected.items()):
-            values = body.evaluate({mechanism: 0.85}, {"elapsed_hours": 300.0}).values
+            values = body.evaluate({mechanism: 0.85}, clocks(300.0)).values
             self.assertTrue(observations.symptom_report(values, topic)["present"],
                             (mechanism, topic))
 
     def test_a_patient_does_not_report_what_they_do_not_have(self):
-        values = body.evaluate({"cholestasis": 0.85}, {"elapsed_hours": 300.0}).values
+        values = body.evaluate({"cholestasis": 0.85}, clocks(300.0)).values
         for topic in ("cold_intolerance", "heat_intolerance", "salt_craving", "polyuria"
                       if "polyuria" in observations.TOPIC_IDS else "urination"):
             self.assertFalse(observations.symptom_report(values, topic)["present"], topic)
@@ -390,28 +396,26 @@ class FittingTest(unittest.TestCase):
         result = fitting.fit({"haemoglobin": 109.0, "ferritin": 3.0},
                              {"iron_deficiency": 1.0},
                              {"age_years": 31.0, "male": 0.0},
-                             adjustable={"elapsed_hours": (4380.0, 8760.0)})
-        self.assertGreaterEqual(result.baselines["elapsed_hours"], 4380.0)
-        self.assertLessEqual(result.baselines["elapsed_hours"], 8760.0)
+                             adjustable={"marrow_hours": (4380.0, 8760.0)})
+        self.assertGreaterEqual(result.baselines["marrow_hours"], 4380.0)
+        self.assertLessEqual(result.baselines["marrow_hours"], 8760.0)
         with self.assertRaises(ValueError):
             fitting.fit({"haemoglobin": 109.0}, {"iron_deficiency": 1.0},
-                        adjustable={"elapsed_hours": (0.0, 1e9)})
+                        adjustable={"marrow_hours": (0.0, 1e9)})
 
     def test_the_same_stores_can_mean_different_anaemias(self):
         """Empty stores with brisk absorption are not empty stores without it."""
         brisk = body.evaluate({"iron_deficiency": 0.95},
-                              {"elapsed_hours": 8760.0,
-                               "iron_absorption_reserve": 1.6}).values
+                              clocks(8760.0, iron_absorption_reserve=1.6)).values
         poor = body.evaluate({"iron_deficiency": 0.95},
-                             {"elapsed_hours": 8760.0,
-                              "iron_absorption_reserve": 0.4}).values
+                             clocks(8760.0, iron_absorption_reserve=0.4)).values
         self.assertLess(brisk["ferritin"], 5)
         self.assertLess(poor["ferritin"], 5)
         self.assertGreater(brisk["haemoglobin"] - poor["haemoglobin"], 50)
 
     def test_a_partial_kernel_is_solved_to_mechanisms(self):
         result = fitting.fit({"sodium": 118.0, "urine_osmolality": 620.0},
-                             ["water_retention"], {"elapsed_hours": 120.0})
+                             ["water_retention"], clocks(120.0))
         self.assertEqual(result.unmatched, ())
         self.assertIn("water_retention", result.mechanisms)
         self.assertAlmostEqual(result.values["sodium"], 118.0, delta=1.5)
@@ -420,7 +424,7 @@ class FittingTest(unittest.TestCase):
         result = fitting.fit({"creatinine": 410.0, "potassium": 6.1, "urea_nitrogen": 68.0},
                              ["chronic_nephropathy", "renal_hypoperfusion",
                               "acute_tubular_injury"],
-                             {"elapsed_hours": 2000.0})
+                             clocks(2000.0))
         self.assertEqual(result.unmatched, ())
         # Nothing in the kernel mentioned the blood count, but a kidney this
         # poor has to come with an anaemia.
@@ -429,20 +433,20 @@ class FittingTest(unittest.TestCase):
     def test_fitting_is_deterministic(self):
         targets = {"glucose": 28.0, "bicarbonate": 9.0, "arterial_ph": 7.15}
         first = fitting.fit(targets, ["ketoacidosis", "volume_depletion"],
-                            {"elapsed_hours": 36.0})
+                            clocks(36.0))
         second = fitting.fit(targets, ["ketoacidosis", "volume_depletion"],
-                             {"elapsed_hours": 36.0})
+                             clocks(36.0))
         self.assertEqual(dict(first.mechanisms), dict(second.mechanisms))
         self.assertEqual(dict(first.baselines), dict(second.baselines))
 
     def test_an_unreachable_kernel_is_reported_not_approximated(self):
-        result = fitting.fit({"sodium": 101.0}, ["water_retention"], {"elapsed_hours": 120.0})
+        result = fitting.fit({"sodium": 101.0}, ["water_retention"], clocks(120.0))
         self.assertEqual(result.unmatched, ("sodium",))
         self.assertGreater(result.values["sodium"], 101.0)
 
     def test_a_value_inside_the_healthy_range_becomes_a_person_not_a_disease(self):
         result = fitting.fit({"haemoglobin": 118.0}, ["iron_deficiency"],
-                             {"elapsed_hours": 24.0})
+                             clocks(24.0))
         self.assertEqual(result.unmatched, ())
         self.assertEqual(dict(result.mechanisms), {})
         self.assertIn("baseline_haemoglobin", result.baselines)
@@ -527,7 +531,7 @@ class KernelShapeTest(unittest.TestCase):
                              # makes the deficit chronic, so the fit may settle
                              # one only within the last six months to a year.
                              adjustable={"iron_absorption_reserve": None,
-                                         "elapsed_hours": (4380.0, 8760.0)})
+                                         "marrow_hours": (4380.0, 8760.0)})
         self.assertTrue(result.mechanisms)
         # Known limit, recorded rather than fitted away. Held to a chronic
         # duration, 19 of the 20 reported values match and the haemoglobin
@@ -537,7 +541,7 @@ class KernelShapeTest(unittest.TestCase):
         # contradicts the report, so the shortfall is left visible.
         self.assertEqual(result.unmatched, ("haemoglobin",))
         self.assertGreater(result.values["haemoglobin"], 109.0 * 0.92)
-        self.assertGreaterEqual(result.baselines["elapsed_hours"], 4380.0)
+        self.assertGreaterEqual(result.baselines["marrow_hours"], 4380.0)
         # Nothing in the kernel mentions the chemistry, the thyroid or the
         # inflammatory markers, and all of them have to come out normal.
         self.assertAlmostEqual(result.values["ferritin"], 3.0, delta=0.2)
@@ -560,7 +564,7 @@ class KernelShapeTest(unittest.TestCase):
         """Published cases reach a haemoglobin that would once have failed to fit."""
         result = fitting.fit({"haemoglobin": 25.0, "mcv": 62.0, "ferritin": 2.0},
                              {"iron_deficiency": 1.0, "chronic_blood_loss": 1.0},
-                             {"age_years": 44.0, "male": 0.0, "elapsed_hours": 8760.0},
+                             {"age_years": 44.0, "male": 0.0, "marrow_hours": 8760.0},
                              adjustable=("iron_absorption_reserve",))
         self.assertEqual(result.unmatched, ())
         self.assertGreater(result.values["heart_rate"], 90)
@@ -581,6 +585,262 @@ class KernelShapeTest(unittest.TestCase):
         self.assertGreater(values["pulse_oximetry"], 97)
         sick = body.evaluate({"pneumonic_consolidation": 0.8}).values
         self.assertLess(sick["pulse_oximetry"], 95)
+
+
+class ConsistencyTest(unittest.TestCase):
+    """A complete set of numbers is not the same thing as a coherent state.
+
+    Every derived quantity is clamped into a plausible range, and clamping one
+    of them on its own can break an identity that holds by definition: a
+    haemoglobin, a haematocrit and a cell haemoglobin concentration cannot be
+    chosen independently. These check the state, not the values.
+    """
+
+    CLOCKS = {"marrow_hours": 8760.0, "haemolysis_hours": 720.0, "acute_hours": 48.0}
+
+    def identities(self, values):
+        return {
+            # Haemoglobin is cell haemoglobin concentration times packed volume.
+            "mchc": (values["haemoglobin"], values["mchc"] * values["haematocrit"] / 100),
+            # Haemoglobin per cell is haemoglobin over cell count.
+            "mch": (values["mch"], values["haemoglobin"] / values["red_cells"]),
+            # The gap is what the measured ions leave unaccounted for.
+            "anion_gap": (values["anion_gap"],
+                          values["sodium"] - values["chloride"] - values["bicarbonate"]),
+            # Henderson-Hasselbalch ties pH to bicarbonate and carbon dioxide.
+            "arterial_ph": (values["arterial_ph"],
+                            6.1 + math.log10(values["bicarbonate"]
+                                             / (0.03 * values["arterial_pco2"]))),
+        }
+
+    def assertConsistent(self, values, label):
+        for name, (stated, implied) in self.identities(values).items():
+            tolerance = 0.02 if name == "arterial_ph" else max(0.02 * abs(implied), 0.05)
+            self.assertAlmostEqual(
+                stated, implied, delta=tolerance,
+                msg="%s is inconsistent in %s: %.4f stated, %.4f implied"
+                    % (name, label, stated, implied))
+
+    def test_every_mechanism_alone_keeps_its_identities(self):
+        for mechanism in sorted(body.MECHANISMS):
+            values = body.evaluate({mechanism: 1.0}, dict(self.CLOCKS)).values
+            self.assertConsistent(values, mechanism)
+
+    def test_every_pair_of_mechanisms_keeps_its_identities(self):
+        """Severe pairs are where independent clamping used to show."""
+        pairs = tuple(itertools.combinations(sorted(body.MECHANISMS), 2))
+        self.assertGreater(len(pairs), 700)
+        for first, second in pairs:
+            values = body.evaluate({first: 1.0, second: 1.0}, dict(self.CLOCKS)).values
+            self.assertConsistent(values, first + " + " + second)
+
+
+class ConservationTest(unittest.TestCase):
+    """What a bleed removes, and what refills afterwards."""
+
+    def bleeding(self, hours):
+        return body.evaluate({"acute_blood_loss": 1.0}, {"acute_hours": hours}).values
+
+    def test_a_bleed_does_not_make_blood(self):
+        """At the moment of the bleed the concentration is unchanged."""
+        well = body.evaluate({}).values
+        bled = self.bleeding(0.0)
+        self.assertLess(bled["red_cell_mass_ratio"], 0.8)
+        self.assertAlmostEqual(bled["haemoglobin"], well["haemoglobin"], delta=1.0)
+        self.assertAlmostEqual(bled["plasma_volume_ratio"], bled["red_cell_mass_ratio"],
+                               delta=0.02)
+
+    def test_plasma_refills_and_the_cells_do_not(self):
+        early, later = self.bleeding(2.0), self.bleeding(48.0)
+        self.assertGreater(later["plasma_volume_ratio"], early["plasma_volume_ratio"])
+        self.assertAlmostEqual(later["red_cell_mass_ratio"], early["red_cell_mass_ratio"],
+                               delta=0.01)
+        self.assertLess(later["haemoglobin"], 110)
+        self.assertGreater(later["haemoglobin"], 80)
+
+    def test_the_bleed_still_shows_as_shock(self):
+        """Losing volume without losing concentration must still be visible."""
+        well, bled = body.evaluate({}).values, self.bleeding(0.0)
+        self.assertGreater(bled["heart_rate"], well["heart_rate"] + 10)
+        self.assertLess(bled["systolic_pressure"], well["systolic_pressure"] - 15)
+
+
+class ClockTest(unittest.TestCase):
+    """Processes of different ages in one patient."""
+
+    def constitution(self):
+        return Constitution(age_years=58, sex="male", height_cm=176.0, weight_kg=80.0)
+
+    def test_an_acute_illness_does_not_reset_a_chronic_one(self):
+        chronic = PatientSpec(self.constitution(),
+                              DiseaseLoad({"chronic_nephropathy": 0.85}, 8760.0))
+        both = PatientSpec(self.constitution(),
+                           DiseaseLoad({"chronic_nephropathy": 0.85, "systemic_infection": 0.7},
+                                       elapsed_hours=24.0,
+                                       durations={"chronic_nephropathy": 8760.0}))
+        import body_spec
+
+        alone = body.evaluate(body_spec.mechanisms_for(chronic),
+                              body_spec.baselines_for(chronic)).values
+        with_infection = body.evaluate(body_spec.mechanisms_for(both),
+                                       body_spec.baselines_for(both)).values
+        self.assertLess(alone["haemoglobin"], 100)
+        # The kidney's anaemia is still a year old, not a day old.
+        self.assertLess(with_infection["haemoglobin"], 100)
+        self.assertGreater(with_infection["c_reactive_protein"],
+                           alone["c_reactive_protein"] + 50)
+
+    def test_each_mechanism_drives_only_its_own_clocks(self):
+        self.assertEqual(body.clocks_of("acute_blood_loss"), frozenset(("acute_hours",)))
+        self.assertEqual(body.clocks_of("haemolysis"), frozenset(("haemolysis_hours",)))
+        self.assertEqual(body.clocks_of("iron_deficiency"), frozenset(("marrow_hours",)))
+        self.assertIn("marrow_hours", body.clocks_of("systemic_infection"))
+        with self.assertRaises(ValueError):
+            body.clocks_of("not_a_mechanism")
+
+    def test_a_clock_takes_the_age_of_its_oldest_driver(self):
+        import body_spec
+
+        spec = PatientSpec(self.constitution(),
+                           DiseaseLoad({"chronic_nephropathy": 0.8, "systemic_infection": 0.5},
+                                       elapsed_hours=12.0,
+                                       durations={"chronic_nephropathy": 5000.0}))
+        clocks = body_spec.clocks_for(spec)
+        self.assertEqual(clocks["marrow_hours"], 5000.0)
+        self.assertEqual(clocks["acute_hours"], 12.0)
+
+
+class SpecIntegrityTest(unittest.TestCase):
+    """A validated patient has to stay the patient that was validated."""
+
+    def constitution(self, **extra):
+        return Constitution(age_years=45, sex="female", height_cm=166.0, weight_kg=68.0, **extra)
+
+    def test_a_set_point_cannot_contradict_a_declared_field(self):
+        for override in ({"age_years": 80.0}, {"male": 1.0}, {"weight_kg": 120.0},
+                         {"acute_hours": 0.0}, {"marrow_hours": 0.0}):
+            with self.assertRaises(ValueError):
+                self.constitution(baselines=override)
+
+    def test_an_unrelated_set_point_is_still_allowed(self):
+        constitution = self.constitution(baselines={"baseline_haemoglobin": 142.0})
+        self.assertEqual(constitution.baselines["baseline_haemoglobin"], 142.0)
+
+    def test_a_validated_patient_cannot_be_edited_afterwards(self):
+        disease = DiseaseLoad({"iron_deficiency": 0.5}, 2000.0)
+        spec = PatientSpec(self.constitution(baselines={"baseline_haemoglobin": 142.0}),
+                           disease, {"menstrual_blood_loss": 0.6})
+        for mapping, key, value in ((spec.disease.mechanisms, "iron_deficiency", 1.0),
+                                    (spec.disease.durations, "iron_deficiency", 1.0),
+                                    (spec.constitution.baselines, "baseline_haemoglobin", 90.0),
+                                    (spec.exposures, "menstrual_blood_loss", 0.1)):
+            with self.assertRaises(TypeError):
+                mapping[key] = value
+
+    def test_a_duration_must_belong_to_a_mechanism_of_the_case(self):
+        with self.assertRaises(ValueError):
+            DiseaseLoad({"iron_deficiency": 0.5}, durations={"haemolysis": 100.0})
+        with self.assertRaises(ValueError):
+            DiseaseLoad({"iron_deficiency": 0.5}, durations={"iron_deficiency": -1.0})
+
+
+class FitConstraintTest(unittest.TestCase):
+    """What the caller states, the fit may not overrule."""
+
+    def test_the_fit_respects_the_callers_bounds(self):
+        result = fitting.fit({"haemoglobin": 105.0}, {"iron_deficiency": 1.0},
+                             {"marrow_hours": 8760.0},
+                             adjustable={"baseline_haemoglobin": (135.0, 145.0)})
+        self.assertGreaterEqual(result.baselines["baseline_haemoglobin"], 135.0)
+        self.assertLessEqual(result.baselines["baseline_haemoglobin"], 145.0)
+        self.assertTrue(result.matched)
+        # The anaemia has to come from the disease, not from a rewritten patient.
+        self.assertGreater(result.mechanisms["iron_deficiency"], 0.2)
+
+    def test_the_fit_keeps_the_asserted_diagnosis_active(self):
+        """A normal value must not switch the hidden diagnosis off."""
+        without = fitting.fit({"haemoglobin": 138.0}, {"iron_deficiency": 1.0},
+                              {"marrow_hours": 8760.0})
+        self.assertEqual(dict(without.mechanisms), {})
+        kept = fitting.fit({"haemoglobin": 138.0}, {"iron_deficiency": 1.0},
+                           {"marrow_hours": 8760.0}, required=("iron_deficiency",))
+        self.assertGreaterEqual(kept.mechanisms["iron_deficiency"], fitting.ACTIVE_SEVERITY)
+        self.assertEqual(kept.inactive, ())
+        self.assertTrue(kept.matched)
+
+    def test_a_required_mechanism_must_be_a_candidate(self):
+        with self.assertRaises(ValueError):
+            fitting.fit({"haemoglobin": 120.0}, {"iron_deficiency": 1.0},
+                        required=("haemolysis",))
+
+
+class HaematinicTest(unittest.TestCase):
+    """A megaloblastic marrow has two causes and they are not interchangeable."""
+
+    def deficiency(self, mechanism):
+        return body.evaluate({mechanism: 0.9}, {"marrow_hours": 8760.0}).values
+
+    def test_both_deficiencies_enlarge_the_cells(self):
+        for mechanism in ("cobalamin_deficiency", "folate_deficiency"):
+            values = self.deficiency(mechanism)
+            self.assertGreater(values["mcv"], 98)
+            self.assertLess(values["haemoglobin"], 110)
+
+    def test_the_measurements_separate_them(self):
+        cobalamin, folate = self.deficiency("cobalamin_deficiency"), self.deficiency("folate_deficiency")
+        well = body.evaluate({}).values
+        self.assertLess(cobalamin["serum_cobalamin"], 150)
+        self.assertGreater(cobalamin["serum_folate"], 7)
+        self.assertLess(folate["serum_folate"], 7)
+        self.assertGreater(folate["serum_cobalamin"], 150)
+        # Methylmalonic acid is the discriminator; homocysteine rises in both.
+        self.assertGreater(cobalamin["methylmalonic_acid"], 0.5)
+        self.assertAlmostEqual(folate["methylmalonic_acid"], well["methylmalonic_acid"], delta=0.03)
+        for values in (cobalamin, folate):
+            self.assertGreater(values["homocysteine"], 15)
+
+    def test_only_the_cobalamin_arm_harms_the_cord(self):
+        cobalamin, folate = self.deficiency("cobalamin_deficiency"), self.deficiency("folate_deficiency")
+        self.assertLess(cobalamin["vibration_sense"], 0.4)
+        self.assertGreater(cobalamin["symptom_paraesthesia"], 0.5)
+        self.assertEqual(folate["symptom_paraesthesia"], 0.0)
+        self.assertEqual(folate["vibration_sense"], 1.0)
+        self.assertEqual(observations.examination(folate, "neurological")["vibration_sense"],
+                         "intact to the ankle")
+        self.assertNotEqual(observations.examination(cobalamin, "neurological")["vibration_sense"],
+                            "intact to the ankle")
+
+    def test_the_panel_reports_all_four_markers(self):
+        rows = observations.panel(self.deficiency("cobalamin_deficiency"), "haematinics", "female")
+        self.assertEqual(tuple(row["code"] for row in rows),
+                         ("serum_cobalamin", "serum_folate", "methylmalonic_acid", "homocysteine"))
+
+
+class ProvenanceTest(unittest.TestCase):
+    """A simulated value must never pass as something a source documented."""
+
+    def values(self):
+        return body.evaluate({"iron_deficiency": 0.9}, {"marrow_hours": 8760.0}).values
+
+    def test_a_replay_marks_only_what_the_source_states(self):
+        rows = observations.panel(self.values(), "cbc", "female",
+                                 reported={"haemoglobin", "mcv"})
+        sources = {row["code"]: row["source"] for row in rows}
+        self.assertEqual(sources["haemoglobin"], observations.REPORTED)
+        self.assertEqual(sources["mcv"], observations.REPORTED)
+        self.assertEqual(sources["white_cells"], observations.SIMULATED)
+
+    def test_an_invented_patient_claims_nothing(self):
+        for row in observations.panel(self.values(), "cbc", "female"):
+            self.assertEqual(row["source"], observations.SIMULATED)
+        for row in observations.vitals(self.values()):
+            self.assertEqual(row["source"], observations.SIMULATED)
+
+    def test_an_undocumented_topic_is_not_a_denial(self):
+        reports = observations.symptom_reports(self.values(), reported={"fatigue"})
+        self.assertEqual(reports["fatigue"]["source"], observations.REPORTED)
+        self.assertEqual(reports["numbness"]["source"], observations.SIMULATED)
+        self.assertIn("present", reports["numbness"])
 
 
 if __name__ == "__main__":

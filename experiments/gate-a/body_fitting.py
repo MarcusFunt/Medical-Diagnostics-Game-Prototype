@@ -94,6 +94,12 @@ def _finite(value):
     return type(value) in (int, float) and math.isfinite(value)
 
 
+# A diagnosis the kernel asserts has to stay switched on. Below this the
+# mechanism is not meaningfully acting, and the hidden diagnosis would not be
+# derivable from the patient the fit produced.
+ACTIVE_SEVERITY = 0.05
+
+
 @dataclass(frozen=True)
 class FitResult:
     mechanisms: Mapping[str, float]
@@ -102,10 +108,12 @@ class FitResult:
     residuals: Mapping[str, float]
     unmatched: tuple[str, ...]
     iterations: int = 0
+    inactive: tuple[str, ...] = ()
 
     @property
     def matched(self):
-        return not self.unmatched
+        """Matched means the values fit and the asserted diagnosis is present."""
+        return not self.unmatched and not self.inactive
 
 
 def tolerance_for(target):
@@ -152,11 +160,16 @@ def _mechanism_can_explain(target, wanted, limits, baselines):
     return False
 
 
-def _solve_setpoint(severities, adjusted, target, wanted, steps=28):
-    """Move one set-point to its best value for this target; return the error."""
+def _solve_setpoint(severities, adjusted, target, wanted, steps=28, limits=None):
+    """Move one set-point to its best value for this target; return the error.
+
+    `limits` carries the caller's own bounds for that set-point, which are
+    narrower than the model's whenever the source states something about it.
+    Ignoring them let the fit answer with a patient the caller had excluded.
+    """
     setpoint = SETPOINT_FOR[target]
     spec = body.BASELINES[setpoint]
-    low, high = spec.minimum, spec.maximum
+    low, high = (limits or {}).get(setpoint, (spec.minimum, spec.maximum))
     for _ in range(steps):
         middle = (low + high) / 2
         adjusted[setpoint] = middle
@@ -174,7 +187,8 @@ def _solve_setpoint(severities, adjusted, target, wanted, steps=28):
     return error
 
 
-def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9, cycles=3):
+def fit(targets, candidates, baselines=None, *, required=(), adjustable=(),
+        rounds=6, grid=9, cycles=3):
     """Search for the patient that reproduces `targets`.
 
     `targets` maps an observable name to the value the kernel states.
@@ -182,6 +196,9 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9,
     of names or as a mapping from name to an upper bound on severity.
     `baselines` fixes individual set-points that are already known, such as a
     reported weight; the fit leaves those alone.
+    `required` names mechanisms the asserted diagnosis depends on. They are
+    held above a floor so the diagnosis stays switched on, and any that the fit
+    could not keep active is reported.
     `adjustable` names set-points the source does not state and the fit may
     search alongside severity, `elapsed_hours` above all: how long the
     mechanisms have been acting at their current severity decides how far their
@@ -203,6 +220,8 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9,
     if (not limits or any(name not in body.MECHANISMS or not _finite(limit) or not 0 < limit <= 1
                           for name, limit in limits.items())):
         raise ValueError("invalid fit candidates")
+    if any(name not in limits for name in required):
+        raise ValueError("a required mechanism is not a candidate")
     fixed = dict(baselines or {})
     unknown = (set(fixed) | set(adjustable)) - body.BASELINE_KEYS
     if unknown:
@@ -221,7 +240,8 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9,
         searched_bounds[name] = (low, high)
 
     order = tuple(sorted(limits)) + searched
-    severities = {name: 0.0 for name in order if name in limits}
+    severities = {name: (ACTIVE_SEVERITY if name in required else 0.0)
+                  for name in order if name in limits}
     adjusted = dict(fixed)
     iterations = 0
 
@@ -244,7 +264,8 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9,
             continue
         restore = adjusted.get(SETPOINT_FOR[target])
         iterations += 31
-        if _solve_setpoint(severities, adjusted, target, targets[target]) > 1:
+        if _solve_setpoint(severities, adjusted, target, targets[target],
+                           limits=searched_bounds) > 1:
             if restore is None:
                 adjusted.pop(SETPOINT_FOR[target], None)
             else:
@@ -256,7 +277,8 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9,
     # Stage two then absorbs the remainder into set-points, and the pair is
     # repeated: until a set-point has taken up what it can, a target it will
     # absorb would otherwise pull the mechanisms away from the true answer.
-    bounds = {name: (0.0, limits[name]) for name in limits}
+    bounds = {name: (ACTIVE_SEVERITY if name in required else 0.0, limits[name])
+              for name in limits}
     del best
     bounds.update(searched_bounds)
     def read(name):
@@ -304,14 +326,16 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9,
         if _error(target, wanted, values[target]) <= 1:
             continue
         iterations += 31
-        _solve_setpoint(severities, adjusted, target, wanted)
+        _solve_setpoint(severities, adjusted, target, wanted, limits=searched_bounds)
         values = _evaluate(severities, adjusted)
 
     values = _evaluate(severities, adjusted)
     residuals = {name: round(values[name] - wanted, 6) for name, wanted in targets.items()}
     unmatched = tuple(sorted(name for name, wanted in targets.items()
                              if _error(name, wanted, values[name]) > 1))
+    inactive = tuple(sorted(name for name in required
+                            if severities.get(name, 0.0) < ACTIVE_SEVERITY))
     return FitResult(MappingProxyType({n: round(s, 4) for n, s in sorted(severities.items()) if s > 0}),
                      MappingProxyType({k: round(v, 6) for k, v in sorted(adjusted.items())}),
                      MappingProxyType(dict(values)),
-                     MappingProxyType(residuals), unmatched, iterations)
+                     MappingProxyType(residuals), unmatched, iterations, inactive)
