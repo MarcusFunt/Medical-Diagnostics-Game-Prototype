@@ -61,10 +61,22 @@ try {
   await page.goto("http://127.0.0.1:"+port+"/workspace/");
   await page.getByRole("heading",{name:"Case library",exact:true}).waitFor();
   await page.getByRole("button",{name:"Start thirteen-family shared practice",exact:true}).waitFor();
+  if(!baseline) {
+    await page.locator(".work-game-hero svg").waitFor();
+    assert.equal(await page.locator(".work-nav-icon svg").count(),9,"Every navigation destination has a meaningful icon");
+    assert.equal(await page.locator(".work-game-hero svg").getAttribute("aria-hidden"),"true","Decorative scene is not evidence");
+  }
   await capture("01-library");
   await page.evaluate(()=>{const original=crypto.randomUUID.bind(crypto);crypto.randomUUID=()=>{crypto.randomUUID=original;return "22f5859e-4ab1-4f90-b2bf-00000000000e";};});
   await page.getByRole("button",{name:"Start thirteen-family shared practice",exact:true}).click();
   await page.getByRole("heading",{name:"Presenting patient"}).waitFor();
+  if(!baseline) {
+    await page.locator(".work-room-scene svg").waitFor();
+    assert.equal(await page.locator(".work-station").count(),4);
+    await page.getByRole("button",{name:"Interview",exact:true}).click();
+    await page.getByRole("heading",{level:1,name:"Patient interview",exact:true}).waitFor();
+    await nav("Encounter");
+  }
   await capture("02-encounter");
   await nav("Patient interview");
   if(!baseline) {

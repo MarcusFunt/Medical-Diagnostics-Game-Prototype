@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PracticeHero, GameIcon } from "./GameArtwork";
 import type { Snapshot } from "./client.mjs";
 import { formatTime } from "./view-model.mjs";
 import { groupGenerationRoutes,indexCaseLibrary,libraryWindow,LIBRARY_BATCH } from "./case-library.mjs";
@@ -10,7 +11,7 @@ const statusLabel=(status:string)=>status==="encounter_complete"?"Completed":sta
 function RouteCard({route,start,enabled,recommended=false}:{route:Route;start:Props["start"];enabled:boolean;recommended?:boolean}){
   return <article className={recommended?"work-case-card work-case-featured":"work-case-card"}>
     {recommended&&<span className="work-case-tag">Recommended · broad practice</span>}
-    <h3>{route.label.replace(/^(Start |Generate )/,"").replace(/^./, c=>c.toUpperCase())}</h3>
+    <div className="work-case-emblem" aria-hidden="true"><GameIcon name={recommended?"library":"reasoning"}/></div><h3>{route.label.replace(/^(Start |Generate )/,"").replace(/^./, c=>c.toUpperCase())}</h3>
     <p>{route.description}</p>
     <button disabled={!enabled} onClick={()=>start(route.id)}>{route.label}</button>
   </article>;
@@ -34,6 +35,7 @@ export function CaseLibrary({state,enabled,select,resume,start}:Props){
   const current=state.phase==="ready" && !state.issue && state.projection?.status==="active" &&
     state.projection.data.continuation_status!=="restore_blocked" ? state.projection.data.clinical : undefined;
   return <>
+    {!current && <PracticeHero/>}
     {current && <section className="work-resume" aria-label="Continue current case">
       <div><span className="work-context-caption">In progress · fictional assessment</span>
         <h2>{current.presentation.chief_complaint}</h2>

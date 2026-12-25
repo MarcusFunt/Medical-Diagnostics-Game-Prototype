@@ -17,6 +17,7 @@ import { MAX_CITATIONS, updateCitations, updateReleasedCitation } from "./citati
 import { ClinicalCitationContext, EvidenceCitationToggle } from "./ClinicalCitationControls";
 import { LearningProgress } from "./LearningProgress";
 import { CaseLibrary } from "./CaseLibrary";
+import { GameIcon } from "./GameArtwork";
 import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
 import type { Draft, DraftSnapshot } from "./drafts.mjs";
 import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
@@ -58,10 +59,7 @@ const navGroups = [
   { title: "Patient chart", ids: ["overview", "interview", "examinations", "investigations", "reasoning"] },
   { title: "Workbench", ids: ["data-sources", "developer"] },
 ];
-const navIcons: Record<Section, string> = {
-  library:"▤", overview:"◉", interview:"▱", examinations:"✚",
-  investigations:"⌕", reasoning:"◇", progress:"▥", "data-sources":"▧", developer:"⌘",
-};
+
 
 function Sidebar({ state, section, navigate }: {
   state: Snapshot; section: Section; navigate: (id: Section) => void;
@@ -76,7 +74,7 @@ function Sidebar({ state, section, navigate }: {
         disabled={state.busy || state.phase !== "ready" ||
           (s.id !== "library" && s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && s.id !== "progress" && !state.projection) ||
           (s.id === "examinations" && !state.projection?.data.clinical)} onClick={() => navigate(s.id)}>
-          <span className="work-nav-icon" aria-hidden="true">{navIcons[s.id]}</span><span>{s.label}</span>
+          <span className="work-nav-icon" aria-hidden="true"><GameIcon name={s.id}/></span><span>{s.label}</span>
         </button>)}
       </div>)}
     </nav>

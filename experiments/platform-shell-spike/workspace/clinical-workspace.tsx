@@ -8,6 +8,7 @@ import { filterInvestigations, investigationGroups } from "./investigation-searc
 import { EvidenceCitationToggle } from "./ClinicalCitationControls";
 import { StudyExportControls } from "./StudyExportControls";
 import { valueText, referenceText } from "./laboratory-display.mjs";
+import { GameIcon, RoomArtwork } from "./GameArtwork";
 
 export function clinicalTime(ms: number) {
   if (ms < 60000) return (ms / 1000).toFixed(1) + " s";
@@ -32,10 +33,10 @@ export function ClinicalOverview({ projection, navigate }: {
   const c = projection.data.clinical!;
   const focusedJudgment=["focused-judgment/adrenal/1","focused-judgment/thyroid/1","focused-judgment/nutrition/1"].includes(c.presentation.practice_version ?? "");
   return <>
-    <section className="work-card work-presenting"><h2>Presenting patient</h2>
+    <section className="work-card work-presenting"><div className="work-room-scene"><div className="work-room-copy"><span className="work-hero-kicker">Training ward / Patient room</span><h2>Presenting patient</h2>
       <p className="work-complaint"><strong>{c.presentation.chief_complaint}</strong></p>
       <p>{c.presentation.age} years · {c.presentation.sex} · {c.presentation.setting}</p>
-      <h3>Current observations</h3><Vitals value={c.current_vitals} tiles />
+      </div><RoomArtwork/></div><h3>Current observations</h3><Vitals value={c.current_vitals} tiles />
       <p className="work-muted">Fictional teaching encounter. Findings and results share a versioned case model.</p>
       {c.presentation.practice_version && projection.status === "active" &&
         <p className="work-muted">{focusedJudgment
@@ -49,11 +50,16 @@ export function ClinicalOverview({ projection, navigate }: {
         <p className="work-muted">Laboratory variation is fictional and bounded; repeat results may differ.</p>}
     </section>
     <section className="work-card"><h2>Assess the patient</h2>
-      <div className="work-actions">
-        <button onClick={() => navigate("interview")}>Interview</button>
-        <button onClick={() => navigate("examinations")}>Examine</button>
-        <button onClick={() => navigate("investigations")}>Investigate</button>
-        <button onClick={() => navigate("reasoning")}>Prepare diagnosis</button>
+      <div className="work-station-grid">
+        {([
+          ["interview","Interview","Patient history","01"],
+          ["examinations","Examine","Physical findings","02"],
+          ["investigations","Investigate","Tests and reports","03"],
+          ["reasoning","Prepare diagnosis","Evidence and differential","04"]
+        ] as const).map(([id,label,description,index])=><button key={id} className="work-station" aria-label={label} onClick={()=>navigate(id)}>
+          <div className="work-station-top"><span className="work-station-icon"><GameIcon name={id}/></span><span className="work-station-number">{index}</span></div>
+          <strong>{label}</strong><small>{description}</small><span className="work-station-arrow" aria-hidden="true">→</span>
+        </button>)}
       </div>
       <p>{c.evidence.length} recorded evidence items · {c.orders.filter(o => ["ordered", "processing"].includes(o.status)).length} pending investigations</p>
     </section>
