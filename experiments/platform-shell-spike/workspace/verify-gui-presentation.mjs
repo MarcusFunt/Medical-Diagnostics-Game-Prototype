@@ -77,11 +77,32 @@ try {
   await page.getByRole("button",{name:"Start thirteen-family shared practice",exact:true}).click();
   await page.getByRole("heading",{name:"Presenting patient"}).waitFor();
   if(!baseline) {
-    await page.locator(".work-room-scene img").waitFor();
-    assert.equal(await page.locator(".work-station").count(),4);
-    await page.getByRole("button",{name:"Interview",exact:true}).click();
+    const ward=page.getByRole("region",{name:"Assessment stations"});
+    await ward.locator("img").waitFor();
+    assert.equal(await ward.getByRole("button").count(),4);
+    const geometry=()=>ward.evaluate(el=>{
+      const art=el.querySelector("img").getBoundingClientRect();
+      const buttons=[...el.querySelectorAll("button")].map(b=>b.getBoundingClientRect());
+      const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+      return {within:buttons.every(b=>b.left>=art.left&&b.right<=art.right&&b.top>=art.top&&b.bottom<=art.bottom),
+        below:buttons.every(b=>b.top>=art.bottom),disjoint:buttons.every((a,i)=>buttons.slice(i+1).every(b=>!intersects(a,b)))};
+    });
+    assert.deepEqual(await geometry(),{within:true,below:false,disjoint:true},"Desktop stations are distinct hotspots within the room art");
+    for(const [label,section] of [["Interview","Patient interview"],["Examine","Examinations"],["Investigate","Investigations"],["Prepare diagnosis","Reasoning"]]){
+      await ward.getByRole("button",{name:label,exact:true}).click();
+      await page.getByRole("heading",{level:1,name:section,exact:true}).waitFor();
+      await nav("Encounter");
+    }
+    await page.setViewportSize({width:320,height:844});
+    await ward.locator("img").waitFor();
+    assert.deepEqual(await geometry(),{within:false,below:true,disjoint:true},"Narrow screens have distinct touch controls beneath the art");
+    await page.getByRole("link",{name:"Open assessment stations"}).click();
+    assert.equal(await page.evaluate(()=>location.hash),"#assessment-stations");
+    if(out) await page.screenshot({path:join(out,"02-mobile-ward-map-320.png")});
+    await ward.getByRole("button",{name:"Interview",exact:true}).click();
     await page.getByRole("heading",{level:1,name:"Patient interview",exact:true}).waitFor();
     await nav("Encounter");
+    await page.setViewportSize({width:1440,height:900});
   }
   await capture("02-encounter");
   await nav("Patient interview");

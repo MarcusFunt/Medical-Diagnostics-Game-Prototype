@@ -32,36 +32,56 @@ export function ClinicalOverview({ projection, navigate }: {
 }) {
   const c = projection.data.clinical!;
   const focusedJudgment=["focused-judgment/adrenal/1","focused-judgment/thyroid/1","focused-judgment/nutrition/1"].includes(c.presentation.practice_version ?? "");
+  const pending=c.orders.filter(o=>["ordered","processing"].includes(o.status)).length;
   return <>
-    <section className="work-card work-presenting"><div className="work-room-scene"><div className="work-room-copy"><span className="work-hero-kicker">Training ward / Patient room</span><h2>Presenting patient</h2>
-      <p className="work-complaint"><strong>{c.presentation.chief_complaint}</strong></p>
-      <p>{c.presentation.age} years · {c.presentation.sex} · {c.presentation.setting}</p>
-      </div><RoomArtwork/></div><h3>Current observations</h3><Vitals value={c.current_vitals} tiles />
-      <p className="work-muted">Fictional teaching encounter. Findings and results share a versioned case model.</p>
-      {c.presentation.practice_version && projection.status === "active" &&
-        <p className="work-muted">{focusedJudgment
-          ? "Focused judgment practice. The broad assessment family is known; the underlying fictional findings and conclusion are not."
-          : ["mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "")
-          ? "Mixed-case practice. The family is withheld until feedback; the assessment menu is shared. Some requests may not be modeled."
-          : "Mixed-case practice. The family is withheld until feedback; available tests remain model-specific."}</p>}
-      {c.presentation.practice_version==="mixed-practice/10"&&projection.status==="active"&&
-        <p className="work-muted">In this targeted fictional practice, some authored reference causes cannot be established from the available observations alone. The rubric separates reference matching, cited support and justified uncertainty.</p>}
-      {(focusedJudgment || ["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "")) &&
-        <p className="work-muted">Laboratory variation is fictional and bounded; repeat results may differ.</p>}
-    </section>
-    <section className="work-card"><h2>Assess the patient</h2>
-      <div className="work-station-grid">
-        {([
-          ["interview","Interview","Patient history","01"],
-          ["examinations","Examine","Physical findings","02"],
-          ["investigations","Investigate","Tests and reports","03"],
-          ["reasoning","Prepare diagnosis","Evidence and differential","04"]
-        ] as const).map(([id,label,description,index])=><button key={id} className="work-station" aria-label={label} onClick={()=>navigate(id)}>
-          <div className="work-station-top"><span className="work-station-icon"><GameIcon name={id}/></span><span className="work-station-number">{index}</span></div>
-          <strong>{label}</strong><small>{description}</small><span className="work-station-arrow" aria-hidden="true">→</span>
-        </button>)}
+    <section className="work-card work-presenting work-ward-overview">
+      <div className="work-ward-layout">
+        <div className="work-ward-patient">
+          <div className="work-ward-intro">
+            <span className="work-hero-kicker">Training ward / Patient room</span>
+            <h2>Presenting patient</h2>
+            <p className="work-complaint"><strong>{c.presentation.chief_complaint}</strong></p>
+            <p>{c.presentation.age} years · {c.presentation.sex} · {c.presentation.setting}</p>
+            <a className="work-ward-jump" href="#assessment-stations">Open assessment stations</a>
+          </div>
+          <div className="work-ward-observations">
+            <h3>Current observations</h3><Vitals value={c.current_vitals} tiles />
+            <p className="work-ward-activity"><span><strong>{c.evidence.length}</strong> recorded evidence items</span><span><strong>{pending}</strong> pending investigations</span></p>
+          </div>
+        </div>
+        <section className="work-ward-map" id="assessment-stations" tabIndex={-1} aria-label="Assessment stations">
+          <div className="work-ward-map-heading"><div><h2>Assess the patient</h2><p>Choose any station to open your clinical tools.</p></div><span className="work-ward-map-tag">2D ward</span></div>
+          <div className="work-room-stage">
+            <RoomArtwork/>
+            <div className="work-station-grid work-room-stations">
+              {([
+                ["interview","Interview","Patient history","01"],
+                ["examinations","Examine","Physical findings","02"],
+                ["investigations","Investigate","Tests and reports","03"],
+                ["reasoning","Prepare diagnosis","Evidence and differential","04"]
+              ] as const).map(([id,label,description,index])=><button key={id} className={"work-station work-room-hotspot work-hotspot-"+id} aria-label={label} onClick={()=>navigate(id)}>
+                <span className="work-station-icon"><GameIcon name={id}/></span>
+                <span className="work-hotspot-copy"><strong>{label}</strong><small>{description}</small></span>
+                <span className="work-station-number" aria-hidden="true">{index}</span>
+              </button>)}
+            </div>
+          </div>
+          <p className="work-ward-caption">Illustrated training room; only the case record contains clinical findings.</p>
+        </section>
       </div>
-      <p>{c.evidence.length} recorded evidence items · {c.orders.filter(o => ["ordered", "processing"].includes(o.status)).length} pending investigations</p>
+      <div className="work-ward-notes">
+        <p className="work-muted">Fictional teaching encounter. Findings and results share a versioned case model.</p>
+        {c.presentation.practice_version && projection.status === "active" &&
+          <p className="work-muted">{focusedJudgment
+            ? "Focused judgment practice. The broad assessment family is known; the underlying fictional findings and conclusion are not."
+            : ["mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "")
+            ? "Mixed-case practice. The family is withheld until feedback; the assessment menu is shared. Some requests may not be modeled."
+            : "Mixed-case practice. The family is withheld until feedback; available tests remain model-specific."}</p>}
+        {c.presentation.practice_version==="mixed-practice/10"&&projection.status==="active"&&
+          <p className="work-muted">In this targeted fictional practice, some authored reference causes cannot be established from the available observations alone. The rubric separates reference matching, cited support and justified uncertainty.</p>}
+        {(focusedJudgment || ["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "")) &&
+          <p className="work-muted">Laboratory variation is fictional and bounded; repeat results may differ.</p>}
+      </div>
     </section>
     <ClinicalTimeline projection={projection} />
   </>;
