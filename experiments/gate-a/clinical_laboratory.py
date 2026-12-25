@@ -154,6 +154,10 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
     if sex not in HAEMOGLOBIN_REFERENCE or not managed(panel, model_version):
         raise ValueError("unavailable laboratory panel")
     specs = specifications(panel, model_version)
+    family = extensions.family_for(model_version)
+    # A family may publish the observation code beside each measurement, so
+    # that grading can read the code rather than guess from a display label.
+    coded = bool(family) and panel in family.coded_panels
     measurements = []
     for key, name, unit, reference in specs:
         record = values.get("state." + key)
@@ -167,8 +171,24 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
             reference = HAEMOGLOBIN_REFERENCE[sex][0]
         elif isinstance(reference, dict):
             reference = reference[sex]
-        measurements.append({"name": name, "value": record["value"], "unit": unit, "reference": reference})
+        measurement = {"name": name, "value": record["value"], "unit": unit,
+                       "reference": reference}
+        if coded:
+            measurement["code"] = key[len(family.clinical.PREFIX):]
+        measurements.append(measurement)
     result = {"measurements": measurements}
+    if coded and panel in family.qualitative_panels:
+        qualitative = []
+        for key, name in family.qualitative_panels[panel]:
+            record = values.get("state." + key)
+            if (not isinstance(record, dict) or record.get("status") != "known"
+                    or record.get("owner") != patient_state.OWNER
+                    or record.get("unit") is not None
+                    or record.get("value") not in patient_state.CATEGORIES["state." + key]):
+                raise ValueError("unavailable qualitative input")
+            qualitative.append({"name": name, "value": record["value"], "reference": "negative",
+                                "code": key[len(family.clinical.PREFIX):]})
+        result["qualitative"] = qualitative
     if panel == "urinalysis":
         qualitative = []
         for key, name in URINE_QUALITATIVE:
@@ -184,7 +204,6 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
             result["notes"] = ["This fictional teaching panel includes haemoglobin, MCV and white cell count only."]
         else:
             result["notes"] = ["Fictional simulated measurements and illustrative adult reference intervals."]
-            family=extensions.family_for(model_version)
             if family:result["notes"].append(family.clinical.NOTES[panel])
             if panel == "basal_adrenal_markers":
                 result["notes"].append("Paired authored basal markers; no time-of-day, assay calibration or stimulation response modeled. Not a clinical diagnostic test.")
@@ -334,6 +353,39 @@ def public_acquisition(acquisition):
     return {key: acquisition[key] for key in ("acquisition_id", "source_ms", "source_revision", "method")}
 
 
+def _validate_stored_capture(play, order_id, order, captured, acquisition, revision):
+    """Verify a released result against itself, not against today's model.
+
+    Re-measuring the patient on load and demanding the same numbers made every
+    released result depend on the physiological model never changing again.
+    A result whose patient is stored with the save is verified through its own
+    chain instead: the body hashes to the digest inside the acquisition, the
+    acquisition hashes to its own signature, and every binding field still
+    names this play, this case version, this order and this panel. A released
+    value therefore cannot be altered after the fact, but a later correction to
+    the model no longer invalidates an encounter that is already under way.
+    """
+    panel = order["test_id"]
+    version = play["_private_case"]["clinical_model"]["version"]
+    expected_id = "lab-" + canonical_sha256({
+        "playthrough_id": play["playthrough_id"], "case_version_id": play["case_version_id"],
+        "order_id": order_id, "panel_id": panel})[:24]
+    bindings = {"schema": LAB_SCHEMA, "method": extensions.family_for(version).clinical.METHODS[panel],
+                "playthrough_id": play["playthrough_id"],
+                "case_version_id": play["case_version_id"], "order_id": order_id,
+                "source_ms": order["capture_at_ms"], "source_revision": revision,
+                "panel_id": panel, "model_version": version, "acquisition_id": expected_id}
+    if (set(captured) != {"body", "acquisition", "supports"}
+            or not isinstance(acquisition, dict)
+            or any(acquisition.get(key) != value for key, value in bindings.items())
+            or set(acquisition) != set(bindings) | {"patient_snapshot_sha256", "body_sha256", "sha256"}
+            or acquisition["body_sha256"] != canonical_sha256(captured["body"])
+            or acquisition["sha256"] != canonical_sha256(
+                {k: v for k, v in acquisition.items() if k != "sha256"})):
+        raise ValueError("invalid laboratory capture binding")
+    return public_acquisition(acquisition)
+
+
 def validate_capture(play, order_id, order):
     captured = order["capture"]
     acquisition = captured["acquisition"]
@@ -341,6 +393,9 @@ def validate_capture(play, order_id, order):
     if type(revision) is not int or not 0 <= revision <= play["revision"]:
         raise ValueError("invalid laboratory source revision")
     model = play["_private_case"]["clinical_model"]
+    family = extensions.family_for(model["version"])
+    if family is not None and family.stored_values:
+        return _validate_stored_capture(play, order_id, order, captured, acquisition, revision)
     source = patient_state.snapshot(model, play["playthrough_id"], play["case_version_id"],
                                     order["capture_at_ms"], revision)
     expected = capture(source, order_id, order["test_id"],

@@ -198,12 +198,19 @@ if any(k in CATEGORIES and CATEGORIES[k]!=values for k,values in extensions.STAT
 CATEGORIES.update(extensions.STATE_CATEGORIES)
 
 
+def _age_range(version):
+    """A family may serve a wider age range than the original authored cases."""
+    family = extensions.family_for(version) if type(version) is str else None
+    return family.age_range if family else (30, 68)
+
+
 def _check_model(model, time_ms):
     if (not isinstance(model, dict) or not isinstance(model.get("version"), str)
             or model["version"] not in SUPPORTED_MODELS
             or type(time_ms) is not int or not 0 <= time_ms <= MAX_TIME_MS
             or type(model.get("seed")) is not int or not 0 <= model["seed"] <= MAX_TIME_MS
-            or type(model.get("age")) is not int or not 30 <= model["age"] <= 68
+            or type(model.get("age")) is not int
+            or not _age_range(model["version"])[0] <= model["age"] <= _age_range(model["version"])[1]
             or model.get("sex") not in {"female", "male"}
             or type(model.get("infection")) is not bool
             or type(model.get("iron_deficiency")) is not bool
@@ -492,7 +499,10 @@ def values_at(model, time_ms):
     family=extensions.family_for(model["version"])
     if family:
         observed=family.population.trajectory(model,time_ms)
-        observed.update({k:"present" if model["phenotype"][k] else "absent" for k in family.qualitative})
+        # A family whose findings come from the body reports its own categories
+        # in the trajectory; the rest carry a pinned present/absent phenotype.
+        observed.update({k:"present" if model["phenotype"][k] else "absent"
+                         for k in family.qualitative if k not in observed})
         return {"state."+k:{"value":v,"unit":UNITS["state."+k],"owner":OWNER,"status":"known"} for k,v in observed.items()}
     if model["version"] == ADRENAL_MODEL:
         return _adrenal_values(model,time_ms)
@@ -608,7 +618,8 @@ def knowledge_for(model):
     _check_model(model, 0)
     family=extensions.family_for(model["version"])
     if family:
-        baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,"volume_depletion":False,"hyperglycemia":False}
+        baseline={**model,"version":MULTIMODAL_MODEL,"age":min(68,max(30,model["age"])),
+                  "infection":False,"iron_deficiency":False,"volume_depletion":False,"hyperglycemia":False}
         reports=knowledge_for(baseline);unknown=reports["unknown"]["text"]
         authored=family.population.symptom_report(model)
         result={topic:{**fact,"text":authored.get(topic,unknown),"certainty":"approximate" if topic in authored else "unknown"} for topic,fact in reports.items()}
@@ -835,9 +846,53 @@ def synchronize(play):
 
 
 def validate(play):
-    expected = snapshot(play["_private_case"]["clinical_model"], play["playthrough_id"],
-                        play["case_version_id"], play["elapsed_ms"], play["revision"])
+    model = play["_private_case"]["clinical_model"]
+    family = extensions.family_for(model["version"])
+    if family is not None and family.stored_values:
+        _validate_stored(play, model)
+        return
+    expected = snapshot(model, play["playthrough_id"], play["case_version_id"],
+                        play["elapsed_ms"], play["revision"])
     if play["shared_patient"] != expected:
+        raise ValueError("invalid shared patient continuation")
+
+
+def _validate_stored(play, model):
+    """Verify a saved patient against the values stored with it.
+
+    Recomputing the patient on load and demanding an exact match makes every
+    saved game a hostage to the physiological model: a three per cent change to
+    one quantity turned a finished encounter into `restore_blocked`. A patient
+    whose values are stored is verified against those values instead. The
+    binding (who, which case, which moment, which revision) must still match
+    exactly, and the stored values must still be a complete, well formed,
+    correctly owned patient, so a tampered save is refused as before. What is
+    no longer required is that today's model would produce yesterday's numbers.
+    """
+    patient = play["shared_patient"]
+    expected = snapshot(model, play["playthrough_id"], play["case_version_id"],
+                        play["elapsed_ms"], play["revision"])
+    binding = ("schema", "model_version", "owner", "playthrough_id", "case_version_id",
+               "clinical_time_ms", "revision", "seed", "profile", "conditions")
+    if (not isinstance(patient, dict)
+            or any(patient.get(key) != expected[key] for key in binding)
+            or set(patient) != set(expected)
+            or patient.get("sha256") != canonical_sha256(
+                {k: v for k, v in patient.items() if k != "sha256"})):
+        raise ValueError("invalid shared patient continuation")
+    values = patient["values"]
+    if not isinstance(values, dict) or set(values) != set(expected["values"]):
+        raise ValueError("invalid shared patient continuation")
+    for key, record in values.items():
+        unit = UNITS[key]
+        if (not isinstance(record, dict) or record.get("owner") != OWNER
+                or record.get("status") != "known" or record.get("unit") != unit
+                or (record.get("value") not in CATEGORIES[key] if unit is None
+                    else type(record.get("value")) not in (int, float)
+                    or not math.isfinite(record["value"]))):
+            raise ValueError("invalid shared patient continuation")
+    if (not isinstance(patient["knowledge"], dict)
+            or set(patient["knowledge"]) != set(expected["knowledge"])):
         raise ValueError("invalid shared patient continuation")
 
 

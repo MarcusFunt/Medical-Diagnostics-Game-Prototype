@@ -182,6 +182,10 @@ appears without anyone authoring it.
 - Examination findings are graded from the same state as the laboratory
   values, so the two cannot disagree.
 
+The game now does this. `adult-whole-body-v18` is a playable case family that
+generates its patient from this model; see
+[WHOLE-BODY-CASE-FAMILY.md](WHOLE-BODY-CASE-FAMILY.md).
+
 ## Acceptance checks
 
 `experiments/gate-a/test_body_model.py`, 56 tests:
