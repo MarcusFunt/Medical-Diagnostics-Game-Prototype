@@ -103,7 +103,7 @@ _MECHANISM_EFFECTS = {
     # Volume and water
     "volume_depletion": {"volume_loss": 1.0},
     "sodium_depletion": {"sodium_loss": 1.0, "volume_loss": 0.5},
-    "water_retention": {"water_retention": 1.0},
+    "water_retention": {"water_retention": 1.0, "sodium_loss": 0.3},
     "free_water_loss": {"free_water_loss": 1.0, "volume_loss": 0.3},
     "gastrointestinal_alkali_loss": {"bicarbonate_loss": 1.0, "volume_loss": 0.45,
                                      "sodium_loss": 0.3},
@@ -167,10 +167,14 @@ BASELINES = {
     "baseline_platelets": Variable("10^9/L", 140, 420, 252),
     "baseline_ferritin": Variable("ug/L", 15, 260, 95),
     "baseline_transferrin": Variable("g/L", 1.9, 3.6, 2.7),
+    "baseline_cell_width": Variable("%", 11.5, 14.5, 13),
+    "marrow_turnover": Variable("1", 0.5, 2.2, 1),
     "baseline_clearance": Variable("L/h", 2, 9, 6),
     "baseline_creatinine": Variable("umol/L", 45, 115, 78),
     "baseline_urea_nitrogen": Variable("mg/dL", 7, 20, 13),
     "baseline_urine_output": Variable("mL/kg/h", 0.7, 1.6, 1.1),
+    # Individual concentrating ability, which varies between healthy people.
+    "concentrating_reserve": Variable("1", 0.65, 1.35, 1),
     "baseline_sodium": Variable("mmol/L", 136, 144, 140),
     "baseline_potassium": Variable("mmol/L", 3.5, 5.0, 4.1),
     "baseline_bicarbonate": Variable("mmol/L", 21, 28, 25),
@@ -194,7 +198,7 @@ BASELINES = {
     "baseline_heart_rate": Variable("1/min", 52, 92, 72),
     "baseline_systolic": Variable("mmHg", 95, 165, 122),
     "baseline_diastolic": Variable("mmHg", 55, 100, 76),
-    "baseline_respiratory_rate": Variable("1/min", 10, 18, 14),
+    "baseline_respiratory_rate": Variable("1/min", 10, 22, 14),
     "baseline_temperature": Variable("Cel", 36.1, 37.2, 36.7),
 }
 BASELINE_KEYS = frozenset(BASELINES)
@@ -232,6 +236,14 @@ DERIVED = {
     "neutrophil_fraction": Variable("1", 0.2, 0.95),
     "platelets": Variable("10^9/L", 10, 950),
     "reticulocyte_fraction": Variable("%", 0.1, 28),
+    "ferritin": Variable("ug/L", 2, 2000),
+    "serum_iron": Variable("umol/L", 0.5, 45),
+    "transferrin": Variable("g/L", 1.1, 4.6),
+    "total_iron_binding_capacity": Variable("umol/L", 28, 116),
+    "transferrin_saturation": Variable("%", 1, 95),
+    "red_cell_distribution_width": Variable("%", 10.5, 26),
+    "soluble_transferrin_receptor": Variable("mg/L", 0.8, 9),
+    "c_reactive_protein": Variable("mg/L", 0.2, 420),
     # Heart and circulation
     "contractility": Variable("1", 0.3, 1.05),
     "filling_capacity": Variable("1", 0.4, 1.05),
@@ -273,6 +285,9 @@ DERIVED = {
     "glucose": Variable("mmol/L", 1.5, 50),
     "glucose_excess": Variable("mmol/L", 0, 45),
     "tonicity_sodium": Variable("mmol/L", 100, 185),
+    "calculated_osmolarity": Variable("mOsm/L", 200, 400),
+    "effective_osmolarity": Variable("mOsm/L", 195, 390),
+    "serum_osmolality": Variable("mOsm/kg", 200, 400),
     "sodium": Variable("mmol/L", 98, 185),
     "potassium": Variable("mmol/L", 1.8, 8.5),
     "acidosis_shift": Variable("1", -1.2, 1.6),
@@ -301,6 +316,7 @@ DERIVED = {
     "arterial_po2": Variable("mmHg", 25, 135),
     "p50": Variable("mmHg", 18, 38),
     "arterial_saturation": Variable("%", 40, 100),
+    "pulse_oximetry": Variable("%", 40, 100),
     "oxygen_delivery_ratio": Variable("1", 0.1, 2),
     "respiratory_rate": Variable("1/min", 7, 46),
     "peak_flow_ratio": Variable("1", 0.2, 1.1),
@@ -391,7 +407,7 @@ _PHYSIOLOGY_RULES = (
                         * (0.26 * v["volume_loss_drive"] + 0.12 * v["sodium_loss_drive"]), 0, 12)),
     _r("free_water_balance", ("total_body_water", "water_retention_drive", "free_water_loss_drive"), "L",
        lambda v: _clamp(v["total_body_water"]
-                        * (0.095 * v["water_retention_drive"] - 0.075 * v["free_water_loss_drive"]),
+                        * (0.20 * v["water_retention_drive"] - 0.085 * v["free_water_loss_drive"]),
                         -14, 14)),
     _r("haemorrhage_volume", ("blood_volume", "blood_loss_drive"), "L",
        lambda v: _clamp(0.32 * v["blood_volume"] * v["blood_loss_drive"], 0, 5)),
@@ -440,7 +456,7 @@ _PHYSIOLOGY_RULES = (
         "plasma_refill", "anaemia_progress"), "1",
        lambda v: _clamp(1 - (1 - v["marrow_output"]) * v["anaemia_progress"]
                         - 0.46 * v["haemolysis_drive"] * v["haemolysis_progress"]
-                        - 0.34 * v["blood_loss_drive"] * v["plasma_refill"], 0.2, 1.2)),
+                        - 0.42 * v["blood_loss_drive"] * v["plasma_refill"], 0.2, 1.2)),
     # ---- Full blood count ------------------------------------------------
     # Concentration, not mass: dehydration raises it and water retention lowers it.
     _r("haemoglobin", ("baseline_haemoglobin", "red_cell_mass_ratio", "dilution_factor"), "g/L",
@@ -449,7 +465,7 @@ _PHYSIOLOGY_RULES = (
     _r("mcv", ("baseline_mcv", "iron_stores", "megaloblastic_drive", "alcohol_drive",
                "inflammation_drive", "thyroid_deficit_drive", "anaemia_progress"), "fL",
        lambda v: _clamp(v["baseline_mcv"]
-                        + (- 15 * (1 - v["iron_stores"]) + 11 * v["megaloblastic_drive"]
+                        + (- 20 * (1 - v["iron_stores"]) + 11 * v["megaloblastic_drive"]
                            - 2.5 * v["inflammation_drive"]) * v["anaemia_progress"]
                         + 4.5 * v["alcohol_drive"] + 1.5 * v["thyroid_deficit_drive"], 58, 128)),
     _r("red_cells", ("haemoglobin", "mcv", "mchc"), "10^12/L",
@@ -478,11 +494,57 @@ _PHYSIOLOGY_RULES = (
                            - 0.15 * v["infection_drive"]), 10, 950)),
     _r("reticulocyte_fraction",
        ("haemolysis_drive", "blood_loss_drive", "plasma_refill", "iron_availability",
-        "marrow_suppression_drive", "megaloblastic_drive"), "%",
-       lambda v: _clamp((1.0 + 9 * v["haemolysis_drive"] + 6 * v["blood_loss_drive"] * v["plasma_refill"])
+        "marrow_suppression_drive", "megaloblastic_drive", "marrow_turnover"), "%",
+       lambda v: _clamp(v["marrow_turnover"]
+                        * (1.0 + 9 * v["haemolysis_drive"] + 6 * v["blood_loss_drive"] * v["plasma_refill"])
                         * (0.3 + 0.7 * v["iron_availability"])
                         * (1 - 0.8 * v["marrow_suppression_drive"])
                         * (1 - 0.6 * v["megaloblastic_drive"]), 0.1, 28)),
+    _r("ferritin", ("baseline_ferritin", "iron_stores", "inflammation_drive", "hepatocellular_drive",
+                    "infection_drive"), "ug/L",
+       lambda v: _clamp(v["baseline_ferritin"] * (0.02 + 0.98 * v["iron_stores"] ** 2.5)
+                        * (1 + 4.5 * v["inflammation_drive"] + 1.5 * v["infection_drive"]
+                           + 1.2 * v["hepatocellular_drive"]), 2, 2000)),
+    _r("serum_iron", ("iron_availability", "inflammation_drive", "infection_drive"), "umol/L",
+       lambda v: _clamp(20 * v["iron_availability"] * (1 - 0.35 * v["inflammation_drive"])
+                        * (1 - 0.3 * v["infection_drive"]), 0.5, 45)),
+    _r("transferrin", ("baseline_transferrin", "iron_stores", "inflammation_drive",
+                       "undernutrition_drive", "synthetic_drive"), "g/L",
+       lambda v: _clamp(v["baseline_transferrin"] + 0.95 * (1 - v["iron_stores"])
+                        - 0.6 * v["inflammation_drive"] - 0.5 * v["undernutrition_drive"]
+                        - 0.5 * v["synthetic_drive"], 1.1, 4.6)),
+    # Transferrin in g/L converted to an approximate binding capacity.
+    _r("total_iron_binding_capacity", ("transferrin",), "umol/L",
+       lambda v: _clamp(25.1 * v["transferrin"], 28, 116)),
+    _r("transferrin_saturation", ("serum_iron", "total_iron_binding_capacity"), "%",
+       lambda v: _clamp(100 * v["serum_iron"] / v["total_iron_binding_capacity"], 1, 95)),
+    # A population of cells of mixed age and size: iron deficiency and a
+    # megaloblastic process both widen it, and a transfused or mixed picture
+    # widens it further than either alone.
+    _r("red_cell_distribution_width",
+       ("baseline_cell_width", "iron_stores", "megaloblastic_drive", "haemolysis_drive",
+        "reticulocyte_fraction", "anaemia_progress"), "%",
+       lambda v: _clamp(v["baseline_cell_width"]
+                        + (4.5 * (1 - v["iron_stores"]) + 3.5 * v["megaloblastic_drive"]
+                           + 6 * (1 - v["iron_stores"]) * v["megaloblastic_drive"])
+                        * v["anaemia_progress"]
+                        + 0.9 * v["haemolysis_drive"]
+                        + 0.12 * max(0.0, v["reticulocyte_fraction"] - 2.5), 10.5, 26)),
+    _r("soluble_transferrin_receptor", ("iron_stores", "haemolysis_drive", "marrow_output"), "mg/L",
+       lambda v: _clamp(1.3 + 2.4 * (1 - v["iron_stores"]) + 0.9 * v["haemolysis_drive"]
+                        - 0.3 * max(0.0, 1 - v["marrow_output"]), 0.8, 9)),
+    _r("c_reactive_protein", ("inflammation_drive", "infection_drive", "consolidation_drive",
+                              "synthetic_drive"), "mg/L",
+       lambda v: _clamp((1.5 + 55 * v["inflammation_drive"] + 140 * v["infection_drive"]
+                         + 40 * v["consolidation_drive"]) * (1 - 0.5 * v["synthetic_drive"]),
+                        0.2, 420)),
+    _r("calculated_osmolarity", ("sodium", "glucose", "urea"), "mOsm/L",
+       lambda v: _clamp(2 * v["sodium"] + v["glucose"] + v["urea"], 200, 400)),
+    _r("effective_osmolarity", ("sodium", "glucose"), "mOsm/L",
+       lambda v: _clamp(2 * v["sodium"] + v["glucose"], 195, 390)),
+    _r("serum_osmolality", ("calculated_osmolarity", "ketones", "lactate"), "mOsm/kg",
+       lambda v: _clamp(v["calculated_osmolarity"] + 2 + 0.3 * v["ketones"] + 0.2 * v["lactate"],
+                        200, 400)),
     _r("lactate_dehydrogenase", ("haemolysis_drive", "hepatocellular_drive", "consolidation_drive"), "U/L",
        lambda v: _clamp(180 * (1 + 4.5 * v["haemolysis_drive"] + 1.8 * v["hepatocellular_drive"]
                                + 0.5 * v["consolidation_drive"]), 90, 3000)),
@@ -635,8 +697,10 @@ _PHYSIOLOGY_RULES = (
                         * (1 + 0.5 * v["water_retention_drive"])
                         + 30 * v["tubular_drive"], 1, 180)),
     _r("urine_osmolality", ("water_retention_drive", "free_water_loss_drive", "tubular_drive",
-                            "nephron_loss_drive", "volume_loss_drive", "glucose_excess"), "mOsm/kg",
-       lambda v: _clamp((420 + 400 * v["water_retention_drive"] + 260 * v["volume_loss_drive"]
+                            "nephron_loss_drive", "volume_loss_drive", "glucose_excess",
+                            "concentrating_reserve"), "mOsm/kg",
+       lambda v: _clamp((420 * v["concentrating_reserve"]
+                         + 400 * v["water_retention_drive"] + 260 * v["volume_loss_drive"]
                          - 330 * v["free_water_loss_drive"])
                         * (1 - 0.45 * v["tubular_drive"]) * (1 - 0.3 * v["nephron_loss_drive"])
                         + 9 * v["glucose_excess"], 40, 1300)),
@@ -652,7 +716,7 @@ _PHYSIOLOGY_RULES = (
     # ---- Glucose, tonicity and electrolytes -----------------------------
     _r("glucose", ("baseline_glucose", "insulin_deficit_drive", "cortisol_loss_drive",
                    "infection_drive", "undernutrition_drive"), "mmol/L",
-       lambda v: _clamp(v["baseline_glucose"] + 21 * v["insulin_deficit_drive"]
+       lambda v: _clamp(v["baseline_glucose"] + 32 * v["insulin_deficit_drive"]
                         - 1.4 * v["cortisol_loss_drive"] + 1.1 * v["infection_drive"]
                         - 0.8 * v["undernutrition_drive"], 1.5, 50)),
     _r("glucose_excess", ("glucose",), "mmol/L", lambda v: max(0.0, v["glucose"] - 10)),
@@ -727,16 +791,16 @@ _PHYSIOLOGY_RULES = (
                         + 1.5 * max(0.0, 0.92 - v["plasma_volume_ratio"])
                         + 0.6 * v["infection_drive"] + 0.8 * v["hepatocellular_drive"], 0.3, 18)),
     _r("unmeasured_anions", ("ketones", "lactate", "uraemic_acid_load", "albumin"), "mmol/L",
-       lambda v: _clamp(5 + 1.5 * max(0.0, v["ketones"] - 0.3) + 1.15 * max(0.0, v["lactate"] - 1.0)
+       lambda v: _clamp(5 + 1.85 * max(0.0, v["ketones"] - 0.3) + 1.3 * max(0.0, v["lactate"] - 1.0)
                         + 7 * v["uraemic_acid_load"] + 0.17 * v["albumin"], 4, 45)),
     _r("bicarbonate", ("baseline_bicarbonate", "ketones", "lactate", "uraemic_acid_load",
                        "bicarbonate_loss_drive", "acid_loss_drive", "aldosterone_loss_drive",
                        "retention_progress"), "mmol/L",
        lambda v: _clamp(v["baseline_bicarbonate"]
-                        - (1.55 * max(0.0, v["ketones"] - 0.3) + 1.15 * max(0.0, v["lactate"] - 1.0)
+                        - (1.9 * max(0.0, v["ketones"] - 0.3) + 1.35 * max(0.0, v["lactate"] - 1.0)
                            + 8 * v["uraemic_acid_load"]) * (0.4 + 0.6 * v["retention_progress"])
-                        - 9 * v["bicarbonate_loss_drive"] - 2.5 * v["aldosterone_loss_drive"]
-                        + 11 * v["acid_loss_drive"], 4, 48)),
+                        - 10.5 * v["bicarbonate_loss_drive"] - 2.5 * v["aldosterone_loss_drive"]
+                        + 13 * v["acid_loss_drive"], 4, 48)),
     # Chloride is derived last so that the measured gap is always consistent
     # with the acids actually present.
     _r("chloride", ("sodium", "bicarbonate", "unmeasured_anions"), "mmol/L",
@@ -744,10 +808,9 @@ _PHYSIOLOGY_RULES = (
     _r("anion_gap", ("sodium", "chloride", "bicarbonate"), "mmol/L",
        lambda v: _clamp(v["sodium"] - v["chloride"] - v["bicarbonate"], 2, 45)),
     # ---- Gas exchange ----------------------------------------------------
-    _r("shunt_fraction", ("consolidation_drive", "congestion_drive", "obstruction_drive",
-                          "age_years"), "1",
+    _r("shunt_fraction", ("consolidation_drive", "congestion_drive", "obstruction_drive"), "1",
        lambda v: _clamp(0.02 + 0.26 * v["consolidation_drive"] + 0.22 * v["congestion_drive"]
-                        + 0.1 * v["obstruction_drive"] + 0.0005 * v["age_years"], 0.01, 0.6)),
+                        + 0.1 * v["obstruction_drive"], 0.01, 0.6)),
     _r("hypoxic_drive", ("shunt_fraction",), "1",
        lambda v: _clamp(3.2 * (v["shunt_fraction"] - 0.05), 0, 1)),
     # Lungs that are themselves diseased cannot buy off a metabolic acidosis.
@@ -776,6 +839,12 @@ _PHYSIOLOGY_RULES = (
                         18, 38)),
     _r("arterial_saturation", ("arterial_po2", "p50"), "%",
        lambda v: _clamp(100 / (1 + (v["p50"] / v["arterial_po2"]) ** 2.7), 40, 100)),
+    # The bedside probe and the arterial sample measure the same quantity by
+    # different methods. A probe reads a little high, which is why a well
+    # patient's recorded saturation is 99 or 100 and their arterial sample is 97.
+    _r("pulse_oximetry", ("arterial_saturation",), "%",
+       lambda v: _clamp(v["arterial_saturation"] + 2.6 - 0.02 * (100 - v["arterial_saturation"]),
+                        40, 100)),
     _r("oxygen_delivery_ratio", ("haemoglobin", "baseline_haemoglobin", "arterial_saturation",
                                  "cardiac_output", "baseline_cardiac_output"), "1",
        lambda v: _clamp(v["haemoglobin"] / v["baseline_haemoglobin"] * v["arterial_saturation"] / 97

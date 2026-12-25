@@ -1,0 +1,184 @@
+# The whole-body physiological model
+
+Status: bounded fictional teaching model, not clinically validated. The
+coefficients are engineering assumptions chosen so that a simulated encounter
+is internally consistent and moves in the direction a clinician would expect.
+They are not clinical prediction equations, reference intervals, diagnostic
+criteria, severity scores or treatment guidance. No clinical use is claimed or
+supported.
+
+## Why
+
+The authored fictional cases were built one condition family at a time. Each
+family carried its own small model with its own list of variables, so a case
+could only answer the investigations its family defined. Everything else came
+back `not_modeled`, which the availability audit measured: 70 of 82 encounters
+could be identified purely by which orders were unsupported, without reading a
+single result. The newer families also answered "I'm not sure" to 10 to 14 of
+the 17 standard interview topics, because the answers were authored text and
+nobody had authored those.
+
+Both are the same problem. There was no patient underneath the case, only the
+findings someone had written down for it.
+
+## What replaces it
+
+One graph, which every patient runs through.
+
+| Part | Module | Owns |
+| --- | --- | --- |
+| Input contract | `experiments/gate-a/body_spec.py` | Constitution, historical exposures, mechanisms and duration |
+| Physiology | `experiments/gate-a/body_model.py` | Mechanisms, loads, drives and every derived quantity |
+| Fitting | `experiments/gate-a/body_fitting.py` | Solving a partial case kernel back onto mechanisms |
+| Projection | `experiments/gate-a/body_observations.py` | Panels, vitals, examinations and what the patient reports |
+
+The graph is built on the existing `pathology_composition` engine, which
+already checks units, rejects two owners for one variable, orders rules by
+dependency and fails closed on a cycle or an out-of-range value.
+
+### Mechanisms, loads and drives
+
+A **mechanism** is a pathophysiological process a case can switch on with a
+severity in (0, 1]: `pneumonic_consolidation`, `acute_tubular_injury`,
+`cholestasis`, `primary_adrenal_insufficiency`. There are 39.
+
+Mechanisms add to **loads**. Several mechanisms may load the same process,
+which is how a smoker having an asthma attack ends up more obstructed than
+either alone, and how pneumonia loads gas exchange, infection and inflammation
+together rather than requiring a case author to remember all three.
+
+A **drive** is a load capped at 1, and drives are what the physiology reads.
+Capping is what lets an extreme combination saturate instead of leaving the
+modelled range.
+
+Everything else, about 150 quantities, is derived by exactly one rule in
+dependency order.
+
+### The couplings are the point
+
+A family-shaped model cannot express a disease whose effects cross organs. In
+one graph they fall out without being written twice:
+
+- Failing kidneys make less erythropoietin, so chronic kidney disease comes
+  with an anaemia that no anaemia model had to be told about.
+- A falling cardiac output lowers renal perfusion, so a failing heart raises
+  the creatinine.
+- Haemoglobin is a concentration, so dehydration raises it and antidiuresis
+  lowers it.
+- Diseased lungs cannot compensate for a metabolic acidosis, because the
+  compensation term is scaled by ventilatory capacity.
+- Chloride is derived from sodium, bicarbonate and the unmeasured anions
+  actually present, so the anion gap can never contradict the acids.
+- The fall in bicarbonate and the rise in the anion gap are driven by the same
+  coefficient, so a delta-delta reading means something.
+
+### Time
+
+Mechanisms act for a stated duration, and the measurements follow their own
+timescales. A hypoproliferative anaemia takes weeks, haemolysis days, a bleed
+shows in the haemoglobin only once plasma has refilled, and retained solute
+accumulates over hours. A patient with pneumonia on day one does not have the
+anaemia of chronic disease.
+
+### Two methods, one quantity
+
+Pulse oximetry and an arterial sample measure the same oxygen saturation by
+different methods, and the probe reads a little high. Both are modelled, which
+is why a well patient's recorded saturation is 99 and their arterial sample is
+96. This follows the ownership rule in the shared patient specification: a
+quantity is distinct from a measurement of that quantity.
+
+## The boundary with the case generator
+
+The generator picks a diagnosis, turns it into mechanisms, settles the body,
+and only then has the AI write the life story. The body publishes the slots
+the generator must fill and refuses a history that contradicts them: a male
+patient with a menstrual history, a quit date without a smoking history, a
+menstrual history at 71.
+
+Exposures are the hinge. `pack_years`, `alcohol_units_per_week`,
+`established_kidney_disease` and the rest are converted into mechanism load by
+`exposure_mechanisms`, in one place, so the written history and the measured
+numbers cannot drift apart. The AI cannot describe a lifelong smoker whose
+lungs do not know it.
+
+## Fitting a partial kernel
+
+A kernel from a published case report states measured values, not severities,
+and states only some of them. `body_fitting.fit` searches for the severities
+and set-points that reproduce what is stated:
+
+1. Where no candidate mechanism can move a value materially, and one of the
+   patient's own set-points explains it completely, it is a person and not a
+   disease. A haemoglobin of 118 in a well patient is just their haemoglobin.
+2. Otherwise coordinate descent over mechanism severity, on a fixed grid
+   refined a fixed number of times, with a small penalty on total severity so
+   the simplest sufficient explanation wins.
+3. Remaining error is absorbed into set-points, inside their healthy range.
+
+Error is measured in tolerances, not per cent: 0.03 for arterial pH, 1.5 mmol/L
+for sodium, 2 points for pulse oximetry, 6% elsewhere. The search is
+deterministic, so one kernel always yields one patient.
+
+What it cannot match it names. A kernel the body cannot reproduce is a fact
+about the model's coverage and is returned rather than approximated.
+
+### Worked example
+
+A published case of iron deficiency anaemia with pica (J Med Case Reports 2017,
+CC BY) states 15 values and no iron studies, gives a body mass index instead of
+height and weight, and leaves every severity blank. The fit matches all 15,
+and derives what the report never gave: ferritin 15 µg/L, transferrin
+saturation 12%, red cell distribution width 15.4%. The textbook picture
+appears without anyone authoring it.
+
+## What this changes for the game
+
+- Every panel can be ordered for every patient, so an irrelevant test reads
+  normal instead of absent. That is a result the player has to interpret, and
+  it removes the free clue the order menu was giving away.
+- Every interview topic resolves against the body, so no patient has to be
+  told in advance which questions they can answer. The model says whether the
+  experience is there and how strong; the game turns it into the patient's own
+  words.
+- Examination findings are graded from the same state as the laboratory
+  values, so the two cannot disagree.
+
+## Acceptance checks
+
+`experiments/gate-a/test_body_model.py`, 56 tests:
+
+- **Structure.** Every derived quantity has exactly one rule; evaluation does
+  not depend on selection order; unknown mechanisms, unknown set-points and
+  out-of-range severities fail closed; every mechanism alone and all of them
+  together stay finite and inside the modelled range at 0, 24 and 8760 hours.
+- **A well patient.** Sits exactly at their own set-points, reads inside the
+  reference interval on every panel, volunteers nothing, denies every symptom
+  and has a negative dipstick.
+- **Coverage.** Sixteen scenarios across every organ system, each resolving
+  every panel for both sexes, every examination region and every interview
+  topic, with an irrelevant panel reading normal.
+- **Direction.** Thirty checks that each mechanism moves the right
+  measurements the right way, including the separations a clinician actually
+  uses: iron deficiency against the anaemia of inflammation on ferritin and
+  saturation, volume depletion against tubular injury on urine sodium,
+  cholestasis against hepatitis on the enzyme pattern, raised gap against
+  normal gap acidosis, and primary against central adrenal failure on
+  corticotropin.
+- **Fitting.** Determinism, parsimony, derivation of the unstated rest of the
+  patient, and honest reporting of an unreachable kernel.
+
+## Limits
+
+Diagnosis-only adult encounters, as before. No treatment, no paediatrics, no
+pregnancy beyond a plasma volume effect, no disease ontology. The graph is
+evaluated at one point in clinical time from a stated duration; it is not an
+integrator, and a case that needs a changing trajectory within one encounter
+is not covered. Pulse remains separate and can later own the cardiovascular
+variables under the existing ownership rules, which is why those variables have
+one owner and declared units.
+
+Above all: internal consistency is not clinical accuracy. These checks show
+the model does not contradict itself and points the right way. They do not
+show that any number it produces is correct, and clinical review remains a
+separate gate.

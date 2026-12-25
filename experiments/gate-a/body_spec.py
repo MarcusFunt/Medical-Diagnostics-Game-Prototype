@@ -139,7 +139,95 @@ class PatientSpec:
             raise ValueError("contradictory menstrual history for this age")
 
 
+# A case report often gives a body mass index and neither height nor weight.
+# These representative heights let one be turned into the other, and they are
+# a modelling convenience, not a claim about any population.
+_REPRESENTATIVE_HEIGHT_CM = MappingProxyType({"female": 165.0, "male": 178.0})
+
+
+def constitution_from(age_years, sex, *, body_mass_index=None, height_cm=None,
+                      weight_kg=None, baselines=None):
+    """Build a constitution from whatever the kernel states.
+
+    Give height and weight when the source has them. Where it reports only a
+    body mass index, a representative height for the stated sex is used and
+    the weight follows from it, so that the index is reproduced exactly.
+    """
+    if sex not in SEXES:
+        raise ValueError("invalid sex")
+    if height_cm is None and body_mass_index is not None:
+        height_cm = _REPRESENTATIVE_HEIGHT_CM[sex]
+    if height_cm is None:
+        height_cm = _REPRESENTATIVE_HEIGHT_CM[sex]
+    if weight_kg is None:
+        if body_mass_index is None:
+            raise ValueError("a weight or a body mass index is required")
+        if not _finite(body_mass_index) or not 10 <= body_mass_index <= 70:
+            raise ValueError("invalid body mass index")
+        weight_kg = body_mass_index * (height_cm / 100) ** 2
+    return Constitution(age_years=age_years, sex=sex, height_cm=float(height_cm),
+                        weight_kg=float(weight_kg), baselines=dict(baselines or {}))
+
+
 def sex_factor(sex):
     if sex not in SEXES:
         raise ValueError("invalid sex")
     return 1.0 if sex == "male" else 0.0
+
+
+# How an asserted historical fact becomes mechanism load. Keeping this in one
+# place is what stops the written history and the measured numbers drifting
+# apart: the generator cannot say "lifelong smoker" without the lungs knowing.
+def exposure_mechanisms(exposures):
+    """Convert asserted history into mechanism severities."""
+    if not isinstance(exposures, Mapping):
+        raise ValueError("invalid exposures")
+    quit_years = exposures.get("years_since_quitting") or 0.0
+    mechanisms = {}
+
+    def add(name, severity):
+        severity = min(1.0, max(0.0, severity))
+        if severity > 0:
+            mechanisms[name] = max(mechanisms.get(name, 0.0), round(severity, 4))
+
+    pack_years = exposures.get("pack_years") or 0.0
+    if pack_years:
+        # Stopping recovers some, but not all, of the damage.
+        add("tobacco_exposure", min(1.0, pack_years / 40) * (1 - 0.5 * min(1.0, quit_years / 15)))
+    add("alcohol_exposure", (exposures.get("alcohol_units_per_week") or 0.0) / 60)
+    add("airway_obstruction", 0.45 * (exposures.get("established_airflow_obstruction") or 0.0))
+    add("chronic_nephropathy", exposures.get("established_kidney_disease") or 0.0)
+    heart = exposures.get("established_heart_failure") or 0.0
+    add("systolic_dysfunction", 0.6 * heart)
+    add("impaired_filling", 0.4 * heart)
+    liver = exposures.get("established_liver_disease") or 0.0
+    add("hepatic_synthetic_failure", 0.5 * liver)
+    add("hepatocellular_injury", 0.3 * liver)
+    add("insulin_deficiency", 0.25 * (exposures.get("established_diabetes") or 0.0))
+    add("dietary_iron_restriction", exposures.get("dietary_iron_restriction") or 0.0)
+    add("menstrual_iron_loss", exposures.get("menstrual_blood_loss") or 0.0)
+    add("pregnancy", (exposures.get("pregnancy_trimester") or 0.0) / 3)
+    return mechanisms
+
+
+def mechanisms_for(spec):
+    """Every mechanism acting on this patient: the illness and the history."""
+    if not isinstance(spec, PatientSpec):
+        raise ValueError("invalid patient spec")
+    mechanisms = exposure_mechanisms(spec.exposures)
+    for name, severity in spec.disease.mechanisms.items():
+        mechanisms[name] = max(mechanisms.get(name, 0.0), float(severity))
+    return mechanisms
+
+
+def baselines_for(spec):
+    """The set-points the graph needs from the constitution."""
+    if not isinstance(spec, PatientSpec):
+        raise ValueError("invalid patient spec")
+    constitution = spec.constitution
+    return {"age_years": float(constitution.age_years),
+            "male": sex_factor(constitution.sex),
+            "height_cm": float(constitution.height_cm),
+            "weight_kg": float(constitution.weight_kg),
+            "elapsed_hours": float(spec.disease.elapsed_hours),
+            **{key: float(value) for key, value in constitution.baselines.items()}}
