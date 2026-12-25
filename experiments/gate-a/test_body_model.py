@@ -317,6 +317,17 @@ class DirectionTest(unittest.TestCase):
         self.assertGreater(moderate["respiratory_rate"], well["respiratory_rate"] + 4)
         self.assertLess(moderate["respiratory_rate"], attack["respiratory_rate"])
 
+    def test_thyroid_excess_races_the_heart_at_rest(self):
+        """Hormone acts on the heart itself, not only through oxygen demand."""
+        well = self.values({})
+        toxic = self.values({"thyrotoxicosis": 1.0}, 2000.0)
+        self.assertGreater(toxic["free_thyroxine"], 30)
+        self.assertGreater(toxic["heart_rate"], 110)
+        self.assertGreater(toxic["heart_rate"], well["heart_rate"] + 35)
+        mild = self.values({"thyrotoxicosis": 0.4}, 2000.0)
+        self.assertGreater(mild["heart_rate"], well["heart_rate"] + 10)
+        self.assertLess(mild["heart_rate"], toxic["heart_rate"])
+
     def test_a_depressed_respiratory_centre_breathes_slowly(self):
         """The other half of the same fault: a rate that ignored the drive."""
         well = self.values({})
