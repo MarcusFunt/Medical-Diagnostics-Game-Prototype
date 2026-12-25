@@ -62,16 +62,22 @@ try {
   await page.getByRole("heading",{name:"Case library",exact:true}).waitFor();
   await page.getByRole("button",{name:"Start thirteen-family shared practice",exact:true}).waitFor();
   if(!baseline) {
-    await page.locator(".work-game-hero svg").waitFor();
+    await page.locator(".work-game-hero img").waitFor();
     assert.equal(await page.locator(".work-nav-icon svg").count(),9,"Every navigation destination has a meaningful icon");
-    assert.equal(await page.locator(".work-game-hero svg").getAttribute("aria-hidden"),"true","Decorative scene is not evidence");
+    assert.equal(await page.locator(".work-game-hero img").getAttribute("aria-hidden"),"true","Decorative scene is not evidence");
+    await page.waitForFunction(()=>{const el=document.querySelector(".work-game-hero img");return el?.complete&&el.naturalWidth===1200;});
+    const artworkUrl=await page.locator(".work-game-hero img").getAttribute("src");
+    const artworkResponse=await page.request.get(artworkUrl);
+    assert.equal(artworkResponse.status(),200);
+    assert.equal(artworkResponse.headers()["content-type"],"image/webp");
+    assert.equal((await page.request.get("http://127.0.0.1:"+port+"/workspace/assets/arbitrary.webp")).status(),404);
   }
   await capture("01-library");
   await page.evaluate(()=>{const original=crypto.randomUUID.bind(crypto);crypto.randomUUID=()=>{crypto.randomUUID=original;return "22f5859e-4ab1-4f90-b2bf-00000000000e";};});
   await page.getByRole("button",{name:"Start thirteen-family shared practice",exact:true}).click();
   await page.getByRole("heading",{name:"Presenting patient"}).waitFor();
   if(!baseline) {
-    await page.locator(".work-room-scene svg").waitFor();
+    await page.locator(".work-room-scene img").waitFor();
     assert.equal(await page.locator(".work-station").count(),4);
     await page.getByRole("button",{name:"Interview",exact:true}).click();
     await page.getByRole("heading",{level:1,name:"Patient interview",exact:true}).waitFor();
@@ -111,16 +117,19 @@ try {
     await advance.waitFor();
     assert.ok(await advance.evaluate(el=>el.getBoundingClientRect().top<document.querySelector(".work-investigation-catalog").getBoundingClientRect().top));
   }
+  if(!baseline) await page.getByRole("region",{name:"Investigation dispatch board"}).getByText("0 awaiting report",{exact:true}).waitFor();
   await capture("05-investigations");
   await page.getByLabel("Search investigations").fill("CBC");
   await page.getByRole("heading",{name:"Order investigations"}).locator("..").getByRole("button",{name:"Order",exact:true}).click();
   if(!baseline) {
     const context=page.getByRole("region",{name:"Current patient context"});
     await context.getByText("1 pending investigation",{exact:true}).waitFor();
+    await page.getByRole("region",{name:"Investigation dispatch board"}).getByText("1 awaiting report",{exact:true}).waitFor();
   }
   await page.getByRole("button",{name:/Advance to next expected report/}).click();
   await page.getByText(/fictional-lab-variation\/1:cbc/).waitFor();
   if(!baseline) await page.getByRole("region",{name:"Current patient context"}).getByText("0 pending investigations",{exact:true}).waitFor();
+  if(!baseline) await page.getByRole("region",{name:"Investigation dispatch board"}).getByText("1 released",{exact:true}).waitFor();
   await page.getByRole("button",{name:"View released reports",exact:true}).click();
   if(out) await page.screenshot({path:join(out,"06-released-report.png")});
   await nav("Reasoning");

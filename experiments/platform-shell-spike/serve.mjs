@@ -12,7 +12,7 @@ if (process.env.PME_BUNDLE) {
   if (createHash("sha256").update(bundle).digest("hex") !== pinnedHash) throw Error("PME bundle hash mismatch");
 }
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml" };
+  ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".webp": "image/webp" };
 function send(res, status, content, type) {
   res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
   res.end(content);

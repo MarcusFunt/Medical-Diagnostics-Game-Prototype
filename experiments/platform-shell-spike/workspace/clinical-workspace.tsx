@@ -239,10 +239,28 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
   const groups=investigationGroups(c.investigations),activeCategory=groups.some(g=>g.id===category)?category:"all";
   const filtered=filterInvestigations(c.investigations,query,activeCategory);
   const next=nextRelease(c.orders,projection.elapsed_ms);
+  const awaiting=c.orders.filter(o=>["ordered","processing"].includes(o.status)).length;
+  const released=c.orders.filter(o=>o.status==="released" && c.evidence.some(e=>e.id===o.evidence_id&&e.kind==="investigation")).length;
+  const other=c.orders.length-awaiting-released;
   function jump(id:string){const heading=document.getElementById(id);heading?.scrollIntoView({block:"start"});heading?.focus({preventScroll:true});}
   return <>
     <section className="work-card"><h2>Order investigations</h2>
       <p>Results are collected and released on the clinical clock. Advance time to receive them.</p>
+      <section className="work-dispatch" aria-label="Investigation dispatch board">
+        <div className="work-dispatch-heading"><span className="work-dispatch-icon"><GameIcon name="investigations"/></span>
+          <div><h3>Lab &amp; diagnostics</h3><span>Encounter orders, not predicted findings</span></div></div>
+        <div className="work-dispatch-totals">
+          <div className="work-dispatch-number"><strong>{awaiting}</strong> awaiting report</div>
+          <div className="work-dispatch-number"><strong>{released}</strong> released</div>
+          <div className="work-dispatch-number"><strong>{other}</strong> other outcomes</div>
+        </div>
+        {!!c.orders.length&&<svg className="work-dispatch-meter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="0" y="0" width={100*awaiting/c.orders.length} height="6" fill="#ecd5a0"/>
+          <rect x={100*awaiting/c.orders.length} y="0" width={100*released/c.orders.length} height="6" fill="#8dd3c0"/>
+          <rect x={100*(awaiting+released)/c.orders.length} y="0" width={100*other/c.orders.length} height="6" fill="#b5c3d6"/>
+        </svg>}
+        <p>{next?"Next expected report: "+clinicalTime(next.atMs):"No further report currently scheduled."}</p>
+      </section>
       {["mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. Unmodeled requests return no observation and must not be interpreted as normal results.</p>}
       <div className="work-investigation-filter work-form">
         <label>Search investigations<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="e.g. CBC, cortisol, ECG"/></label>

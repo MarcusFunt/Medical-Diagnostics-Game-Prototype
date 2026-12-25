@@ -17,7 +17,7 @@ import { MAX_CITATIONS, updateCitations, updateReleasedCitation } from "./citati
 import { ClinicalCitationContext, EvidenceCitationToggle } from "./ClinicalCitationControls";
 import { LearningProgress } from "./LearningProgress";
 import { CaseLibrary } from "./CaseLibrary";
-import { GameIcon } from "./GameArtwork";
+import { GameIcon, RoomArtwork } from "./GameArtwork";
 import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.mjs";
 import type { Draft, DraftSnapshot } from "./drafts.mjs";
 import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
@@ -96,7 +96,7 @@ function PatientContext({ projection }: { projection: Projection }) {
   const v = c.current_vitals;
   const pending = c.orders.filter(o => ["ordered", "processing"].includes(o.status)).length;
   return <section className="work-patient-context" aria-label="Current patient context">
-    <div className="work-patient-identity"><span className="work-context-caption">Current patient</span>
+    <div className="work-patient-identity"><span className="work-context-caption"><span className="work-context-beacon" aria-hidden="true"/>Current patient</span>
       <strong>{c.presentation.chief_complaint}</strong>
       <small>{c.presentation.age} years · {c.presentation.sex} · {c.presentation.setting}</small>
     </div>
@@ -174,7 +174,7 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
   return <div className="work-interview-layout">
     <section className="work-card work-interview-composer" aria-label="Patient interview">
       <h2>Patient interview</h2>
-      <p className="work-muted">Patient statements are subjective reports from the fictional encounter.</p>
+      <div className="work-interview-scene"><RoomArtwork/><div><span className="work-context-caption">At the bedside</span><p className="work-muted">Patient statements are subjective reports from the fictional encounter.</p></div></div>
       {clinical && <p>Questions are answered from the patient’s case history.</p>}
       <p role="status">{state.auth.connected
         ? `Interview model configured${state.auth.model ? " · " + state.auth.model : ""}.`
@@ -214,9 +214,9 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
     <section className="work-card work-transcript" aria-label="Interview history">
       <div className="work-card-heading"><h2>Interview history</h2><span className="work-transcript-count">{history.length} {history.length===1?"turn":"turns"}</span></div>
       {history.length ? <ol className="work-interview-history" aria-live="polite" aria-relevant="additions">{history.map((turn, index) =>
-        <li key={index}><div className="work-chat-question"><p><strong>Question</strong> · {formatTime(turn.at_ms)}</p>
+        <li key={index}><div className="work-chat-question"><p className="work-speaker"><span className="work-speaker-emblem"><GameIcon name="examinations"/></span><strong>Question</strong> · {formatTime(turn.at_ms)}</p>
           <p className="work-interview-text">{turn.question}</p></div>
-          <div className="work-chat-answer" id={index===history.length-1?"latest-patient-answer":undefined} tabIndex={index===history.length-1?-1:undefined}><p><strong>Patient · subjective report</strong></p>
+          <div className="work-chat-answer" id={index===history.length-1?"latest-patient-answer":undefined} tabIndex={index===history.length-1?-1:undefined}><p className="work-speaker"><span className="work-speaker-emblem"><GameIcon name="interview"/></span><strong>Patient · subjective report</strong></p>
           <p className="work-interview-text">{turn.answer}</p>
           {turn.evidence_id&&<EvidenceCitationToggle id={turn.evidence_id} label="Patient report"/>}</div>
         </li>)}</ol> : <div className="work-empty-transcript"><p>No patient responses have been recorded.</p><p className="work-muted">Ask a question to begin. Patient reports remain distinct from examination findings and test results.</p></div>}

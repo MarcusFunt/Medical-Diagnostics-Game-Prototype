@@ -394,10 +394,12 @@ async function handle(req,res) {
   }
   if (req.method==="GET" && (u.pathname==="/workspace/" ||
       /^\/workspace\/assets\/[A-Za-z0-9._-]+\.(?:js|css)$/.test(u.pathname) ||
+      /^\/workspace\/assets\/ward-room-[A-Za-z0-9_-]+\.webp$/.test(u.pathname) ||
       u.pathname==="/workspace/workspace-third-party-notices.txt")) {
     const file=u.pathname==="/workspace/"?"workspace.html":u.pathname.slice("/workspace/".length);
     const mime=file.endsWith(".js")?"text/javascript; charset=utf-8":
       file.endsWith(".css")?"text/css; charset=utf-8":
+      file.endsWith(".webp")?"image/webp":
       file.endsWith(".txt")?"text/plain; charset=utf-8":"text/html; charset=utf-8";
     let content;
     try {content=await readFile(join(HERE,"..","platform-shell-spike","dist",file));}

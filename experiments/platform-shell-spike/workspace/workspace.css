@@ -536,3 +536,63 @@ button:not(:disabled):active { filter:brightness(.88); }
   .work-room-scene .work-room-art { height:108px; }
   .work-station { padding-bottom:.65rem; }
 }
+
+/* Quiet bedside monitor styling, populated only by the committed numeric readings. */
+.work-patient-context { background:linear-gradient(125deg,#142f40,#214957); color:#f4faf8; border:1px solid #365965; border-left:4px solid #83d6be; box-shadow:0 6px 14px #18364415; }
+.work-patient-context .work-context-caption { color:#b3e8d6; }
+.work-context-beacon { display:inline-block; width:.5rem;height:.5rem;border-radius:50%;background:#a5e3cc;margin-right:.42rem; }
+.work-patient-identity small,.work-context-counts,.work-context-vitals dt,.work-context-vitals dd small { color:#cfdfdf; }
+.work-context-vitals div { border-color:#476b74; }
+.work-context-vitals dd { font-weight:700; color:#f3f5e9; }
+.work-context-counts { border-top-color:#41636f; }
+.work-room-art { object-fit:cover; object-position:50% 56%; }
+.work-interview-scene { display:grid; grid-template-columns: minmax(0, .85fr) minmax(0,1.15fr); gap:.75rem; align-items:center; background:#edf5f2; border-radius:.6rem; overflow:hidden; padding-right:.65rem; margin:.65rem 0; }
+.work-interview-scene .work-room-art { height:110px; min-height:0; }
+.work-interview-scene p { font-size:.8rem; line-height:1.4;margin-top:.35rem; }
+.work-speaker { display:flex; align-items:center; gap:.45rem; }
+.work-speaker-emblem { width:27px;height:27px; display:inline-grid; place-items:center; flex:none; border-radius:50%; background:#d8e9ec; color:#135b66; }
+.work-speaker-emblem svg { width:16px;height:16px;}
+.work-chat-answer .work-speaker-emblem { background:#cae7dd; color:#235e53; }
+.work-dispatch { background:linear-gradient(145deg,#172e41,#22515b); color:#eff6f2; padding:.85rem 1rem; border-radius:.75rem; margin:.75rem 0 1rem; }
+.work-dispatch-heading { display:flex; align-items:center; gap:.65rem; }
+.work-dispatch-heading h3 { margin:0; font-size:1.03rem; }
+.work-dispatch-heading div > span { font-size:.72rem; color:#b9d1d6; }
+.work-dispatch-icon { width:38px;height:38px;display:grid;place-items:center;background:#567a80;border-radius:.6rem;color:#d9f6ec; }
+.work-dispatch-icon svg { width:23px;height:23px; }
+.work-dispatch-totals { display:grid;grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; margin:.8rem 0 .5rem; }
+.work-dispatch-number { border:1px solid #6c8e96; border-radius:.5rem;padding:.45rem .6rem;color:#d7e7e5;font-size:.73rem;line-height:1.25; }
+.work-dispatch-number strong { display:block;color:#ecd5a0;font-size:1.55rem;font-variant-numeric:tabular-nums; }
+.work-dispatch-number:nth-child(2) strong { color:#b0e5d4; }
+.work-dispatch-number:nth-child(3) strong { color:#dde0ed; }
+.work-dispatch-meter { display:flex; gap:3px; height:6px; border-radius:4px;overflow:hidden; }
+.work-dispatch-meter div { background:#ecd5a0; }
+.work-dispatch-meter .work-dispatch-released { background:#8dd3c0; }
+.work-dispatch-meter .work-dispatch-other { background:#b5c3d6; }
+.work-dispatch p { font-size:.77rem; color:#d5e6e5; margin-top:.5rem; }
+@media(max-width:720px) {
+  .work-context-vitals div { background:#294f5b; }
+  .work-interview-scene { grid-template-columns:95px minmax(0,1fr); gap:.6rem; }
+  .work-interview-scene .work-room-art { height:95px; }
+  .work-dispatch { padding:.65rem; }
+  .work-dispatch-number { padding:.3rem; }
+  .work-dispatch-number strong { font-size:1.25rem; }
+}
+.work-dispatch-meter { display:block; width:100%;height:6px; border-radius:4px;overflow:hidden; }
+/* Avoid turning the bedside game into another tall dashboard. */
+.work-dispatch { display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr); align-items:center;gap:.45rem 1rem; }
+.work-dispatch-totals { margin:0; }
+.work-dispatch p,.work-dispatch-meter { grid-column:1/-1; margin:0; }
+.work-dispatch-number { display:flex;flex-wrap:wrap;align-items:baseline;gap:.12rem .35rem; }
+.work-dispatch-number strong { font-size:1.35rem; }
+.work-interview-scene .work-room-art { height:80px; }
+.work-interview-composer .work-actions { margin-top:.5rem; }
+@media(max-width:720px) {
+  .work-dispatch { display:block; }
+  .work-dispatch-heading { margin-bottom:.45rem; }
+  .work-dispatch-heading div > span { font-size:.66rem; }
+  .work-dispatch-totals { margin:.3rem 0; }
+  .work-dispatch-number { display:block; }
+  .work-dispatch-number strong { display:block;font-size:1.1rem; }
+  .work-dispatch p { margin-top:.3rem; }
+  .work-interview-scene .work-room-art { height:72px; }
+}

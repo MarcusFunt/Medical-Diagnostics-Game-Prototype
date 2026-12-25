@@ -17,6 +17,10 @@ export function GameIcon({name}: {name:IconName}) {
 // Decorative original art, identical regardless of case truth. No patient likeness or signal.
 export function RoomArtwork({variant="room"}:{variant?:"room"|"library"}) {
   const id=React.useId().replace(/:/g,"");
+  const [unavailable,setUnavailable]=React.useState(false);
+  if(!unavailable) return <img className={'work-room-art work-room-art-'+variant}
+    src={new URL("./artwork/ward-room.webp",import.meta.url).href}
+    width={1200} height={720} alt="" aria-hidden="true" onError={()=>setUnavailable(true)}/>;
   return <svg viewBox="0 0 500 260" aria-hidden="true" focusable="false" className={'work-room-art work-room-art-'+variant}>
     <defs>
       <linearGradient id={id+"wall"} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#2b5967"/><stop offset="1" stopColor="#102d43"/></linearGradient>
