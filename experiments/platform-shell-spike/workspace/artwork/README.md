@@ -10,3 +10,9 @@ Original procedural Blender scenery. The scene is fixed across all cases, withou
 - Reproduce: blender -b -t 6 --python render_ward.py -- ward-room.png
 - Convert: ffmpeg -y -i ward-room.png -c:v libwebp -quality 83 ward-room.webp
 - No external image, fonts, model, textures, or third-party assets.
+
+## Station artwork
+The lab and reasoning desk use the same style, lighting and room scale. Generic blank screens, closed equipment, unlabelled binders and empty capped tubes are decorative, not a depiction of results or patient state.
+Reproduce either with: blender -b -t 6 --python render_station.py -- lab output.png (replace lab with desk), followed by the same WebP conversion above. No external assets.
+- ward-lab.webp: 26846 bytes, SHA-256 eca161ed88e46f326f59e142eede8c6d794b0d8b3840289c37246e40795dde7b
+- ward-desk.webp: 30992 bytes, SHA-256 1517e56f1ad65ea27be87b3fe93fa19e0781b0e76e799e98901402bb5e6b78d9

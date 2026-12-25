@@ -532,6 +532,9 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
   ];
   const missing = draft.cited.filter(id => !released.some(item => item.id === id));
   return <section className="work-card"><h2>Prepare a diagnosis</h2>
+    {clinical&&<section className="work-desk-banner" aria-label="Reasoning desk"><RoomArtwork variant="desk"/>
+      <div><span className="work-hero-kicker">Clinical desk / Case review</span><p>Connect observations to your differential. Only evidence you have recorded is available for citation.</p></div>
+    </section>}
     <p className="work-muted">{clinical ? "Choose a leading diagnosis, up to two concurrent conditions and the evidence supporting your reasoning."
       : "The current fixture uses fictional labels only."}</p>
     {labels.some(item=>item.id===deferralId)&&<p className="work-muted">

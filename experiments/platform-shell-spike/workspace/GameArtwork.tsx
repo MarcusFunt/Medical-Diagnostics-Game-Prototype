@@ -15,12 +15,18 @@ export function GameIcon({name}: {name:IconName}) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;
 }
 // Decorative original art, identical regardless of case truth. No patient likeness or signal.
-export function RoomArtwork({variant="room"}:{variant?:"room"|"library"}) {
+export function RoomArtwork({variant="room"}:{variant?:"room"|"library"|"lab"|"desk"}) {
   const id=React.useId().replace(/:/g,"");
   const [unavailable,setUnavailable]=React.useState(false);
   if(!unavailable) return <img className={'work-room-art work-room-art-'+variant}
-    src={new URL("./artwork/ward-room.webp",import.meta.url).href}
+    src={variant==="lab"?new URL("./artwork/ward-lab.webp",import.meta.url).href:
+      variant==="desk"?new URL("./artwork/ward-desk.webp",import.meta.url).href:
+      new URL("./artwork/ward-room.webp",import.meta.url).href}
     width={1200} height={720} alt="" aria-hidden="true" onError={()=>setUnavailable(true)}/>;
+  if(variant==="lab"||variant==="desk")return <svg viewBox="0 0 120 72" aria-hidden="true" focusable="false" className={'work-room-art work-room-art-'+variant}>
+    <rect width="120" height="72" fill="#204b5a"/>
+    <svg x="42" y="18" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#bce5de" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[variant==="lab"?"investigations":"reasoning"]}</svg>
+  </svg>;
   return <svg viewBox="0 0 500 260" aria-hidden="true" focusable="false" className={'work-room-art work-room-art-'+variant}>
     <defs>
       <linearGradient id={id+"wall"} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#2b5967"/><stop offset="1" stopColor="#102d43"/></linearGradient>

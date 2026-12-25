@@ -709,3 +709,18 @@ svg.work-progress-segments { display:block;width:100%;height:12px;border-radius:
   .work-ward-observations .work-vital-tiles dd { font-size:1.04rem; }
   .work-ward-observations .work-vital-tiles dt { font-size:.72rem; }
 }
+
+/* Each activity has its own rendered setting; artwork is deliberately
+   independent of the patient, tests, results and hidden diagnosis. */
+.work-dispatch-heading .work-room-art { width:122px;height:74px;min-height:0;flex:none;object-fit:cover;border-radius:.45rem; }
+.work-desk-banner { display:grid;grid-template-columns:145px minmax(0,1fr);align-items:center;gap:.8rem;background:linear-gradient(125deg,#183b4b,#285862);color:#eaf5f3; border-radius:.65rem;overflow:hidden;margin:.6rem 0 .85rem; }
+.work-desk-banner .work-room-art { height:84px;min-height:0;object-fit:cover;width:100%; }
+.work-desk-banner > div { padding:.35rem .7rem .35rem 0; }
+.work-desk-banner p { font-size:.84rem;line-height:1.35;margin:.2rem 0 0;color:#dbece8; }
+@media(max-width:720px) {
+  .work-dispatch-heading .work-room-art { width:86px;height:53px; }
+  .work-desk-banner { grid-template-columns:90px minmax(0,1fr);gap:.55rem; }
+  .work-desk-banner .work-room-art { height:82px; }
+  .work-desk-banner p { font-size:.72rem; }
+  .work-desk-banner .work-hero-kicker { font-size:.63rem; }
+}

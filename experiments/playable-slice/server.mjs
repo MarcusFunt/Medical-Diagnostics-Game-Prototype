@@ -394,7 +394,7 @@ async function handle(req,res) {
   }
   if (req.method==="GET" && (u.pathname==="/workspace/" ||
       /^\/workspace\/assets\/[A-Za-z0-9._-]+\.(?:js|css)$/.test(u.pathname) ||
-      /^\/workspace\/assets\/ward-room-[A-Za-z0-9_-]+\.webp$/.test(u.pathname) ||
+      /^\/workspace\/assets\/ward-(?:room|lab|desk)-[A-Za-z0-9_-]+\.webp$/.test(u.pathname) ||
       u.pathname==="/workspace/workspace-third-party-notices.txt")) {
     const file=u.pathname==="/workspace/"?"workspace.html":u.pathname.slice("/workspace/".length);
     const mime=file.endsWith(".js")?"text/javascript; charset=utf-8":

@@ -267,7 +267,7 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
     <section className="work-card"><h2>Order investigations</h2>
       <p>Results are collected and released on the clinical clock. Advance time to receive them.</p>
       <section className="work-dispatch" aria-label="Investigation dispatch board">
-        <div className="work-dispatch-heading"><span className="work-dispatch-icon"><GameIcon name="investigations"/></span>
+        <div className="work-dispatch-heading"><RoomArtwork variant="lab"/>
           <div><h3>Lab &amp; diagnostics</h3><span>Encounter orders, not predicted findings</span></div></div>
         <div className="work-dispatch-totals">
           <div className="work-dispatch-number"><strong>{awaiting}</strong> awaiting report</div>

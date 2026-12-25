@@ -139,6 +139,14 @@ try {
     assert.ok(await advance.evaluate(el=>el.getBoundingClientRect().top<document.querySelector(".work-investigation-catalog").getBoundingClientRect().top));
   }
   if(!baseline) await page.getByRole("region",{name:"Investigation dispatch board"}).getByText("0 awaiting report",{exact:true}).waitFor();
+  if(!baseline){
+    const lab=page.getByRole("region",{name:"Investigation dispatch board"}).locator("img");
+    await lab.waitFor();
+    await page.waitForFunction(()=>document.querySelector(".work-dispatch img")?.naturalWidth===1200);
+    assert.match(await lab.getAttribute("src"),/ward-lab-[A-Za-z0-9_-]+\.webp$/);
+    assert.equal((await page.request.get(await lab.getAttribute("src"))).headers()["content-type"],"image/webp");
+    assert.equal(await lab.getAttribute("aria-hidden"),"true");
+  }
   await capture("05-investigations");
   await page.getByLabel("Search investigations").fill("CBC");
   await page.getByRole("heading",{name:"Order investigations"}).locator("..").getByRole("button",{name:"Order",exact:true}).click();
@@ -154,6 +162,14 @@ try {
   await page.getByRole("button",{name:"View released reports",exact:true}).click();
   if(out) await page.screenshot({path:join(out,"06-released-report.png")});
   await nav("Reasoning");
+  if(!baseline){
+    const desk=page.getByRole("region",{name:"Reasoning desk"}).locator("img");
+    await desk.waitFor();
+    await page.waitForFunction(()=>document.querySelector(".work-desk-banner img")?.naturalWidth===1200);
+    assert.match(await desk.getAttribute("src"),/ward-desk-[A-Za-z0-9_-]+\.webp$/);
+    assert.equal((await page.request.get(await desk.getAttribute("src"))).headers()["content-type"],"image/webp");
+    assert.equal(await desk.getAttribute("aria-hidden"),"true");
+  }
   await capture("07-reasoning");
   const reasoningLayout=await page.locator(".work-reasoning-grid").evaluate(el=>{
     const a=el.querySelector(".work-evidence").getBoundingClientRect(), b=el.querySelector(".work-diagnosis-fields").getBoundingClientRect();
