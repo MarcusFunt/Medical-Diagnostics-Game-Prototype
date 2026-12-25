@@ -323,7 +323,16 @@ export function ClinicalFeedback({ projection, client }: { projection: Projectio
   const human = (s: string) => s.replaceAll("_", " ");
   const evidenceGroup = (cited: boolean) => view?.rows.filter(row => row.cited === cited) || [];
   return <>
-    <section className="work-card"><h2>Case feedback</h2>
+    <section className="work-card"><div className="work-debrief-hero"><span className="work-hero-kicker">Training ward / Encounter closed</span>
+      <h2>Case feedback</h2><p>Review your submitted conclusion and the evidence available at the time.</p></div>
+      {!!view?.summary.length&&<section aria-label="Assessment outcome" className="work-outcome">
+        <h3>Feedback dimensions</h3><p className="work-muted">Separate outcomes from the fictional rubric, not a single grade or clinical competence score.</p>
+        <dl className="work-outcome-grid">{view.summary.map(item=><div key={item.key}
+          className={"work-outcome-tile work-outcome-"+(["correct","supported","core_released","covers_reference"].includes(item.status)?"supported":item.status==="appropriate_uncertainty"?"uncertain":["partial","incomplete","insufficient","none_cited","incorrect"].includes(item.status)?"review":"neutral")}>
+          <div className="work-outcome-icon"><GameIcon name={item.key==="diagnostic_accuracy"?"reasoning":item.key==="evidence_binding"?"overview":item.key==="test_selection"?"investigations":"library"}/></div>
+          <dt>{item.label}</dt><dd>{item.display}</dd>
+        </div>)}</dl>
+      </section>}
       {view?.submitted && <><h3>Your submission</h3>
         <dl className="work-review-details"><dt>Leading diagnosis</dt><dd>{view.submitted.leading}</dd>
           {!!view.submitted.concurrent.length && <><dt>Concurrent diagnoses</dt><dd>{view.submitted.concurrent.join(", ")}</dd></>}
@@ -343,9 +352,7 @@ export function ClinicalFeedback({ projection, client }: { projection: Projectio
           <dt>Grounded history topics cited (fictional rubric minimum 2)</dt><dd>{view.deferral.historyTopics??"Unavailable"}</dd>
         </dl>
       </section>}
-      <h3>Feedback dimensions</h3>
-      <dl className="work-review-details">{view?.summary.map(item =>
-        <React.Fragment key={item.key}><dt>{item.label}</dt><dd>{item.display}</dd></React.Fragment>)}</dl>
+
       {Object.entries(d.dimensions).filter(([key])=>!(key==="diagnostic_accuracy"&&view?.deferral)).map(([key, value]) => <details key={key}>
         <summary>{human(key)} details</summary>
         {key === "evidence_binding" && view && (view.citedFindings.length > 0 || view.missingFindings.length > 0) ? <>

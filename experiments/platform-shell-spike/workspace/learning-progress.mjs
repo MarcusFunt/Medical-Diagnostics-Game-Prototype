@@ -31,3 +31,16 @@ export function parseClinicalProgress(value){
     !grouped(value.by_practice,value.overall,/^(?:mixed-practice\/\d{1,3}|focused|focused-judgment\/(?:adrenal|thyroid|nutrition)\/1)$/))return null;
   return value;
 }
+
+/** Geometry for a 100-unit SVG. No grade or score is inferred from counts. */
+export function progressSegments(counts,total){
+  if(!object(counts)||!count(total)||total===0)return [];
+  const entries=Object.entries(counts);
+  if(!entries.every(([key,n])=>Object.values(PROGRESS_STATUSES).some(statuses=>statuses.includes(key))&&count(n))||
+    entries.reduce((sum,[,n])=>sum+n,0)!==total)return [];
+  let cumulative=0;
+  return entries.filter(([,n])=>n>0).map(([key,n])=>{
+    const start=100*cumulative/total; cumulative+=n;
+    return {key,start,width:100*cumulative/total-start};
+  });
+}

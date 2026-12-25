@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseClinicalProgress } from "./learning-progress.mjs";
+import { parseClinicalProgress, progressSegments } from "./learning-progress.mjs";
 
 const metrics=()=>({completed:1,diagnostic_accuracy:{correct:1,appropriate_uncertainty:0,partial:0,incorrect:0,not_assessed:0},
   evidence_binding:{supported:0,partial:0,insufficient:1,none_cited:0,not_assessed:0},
@@ -41,4 +41,13 @@ test("focused judgment progress accepts only the version-pinned public format ID
  for(const id of ["focused-judgment/unknown/1","focused-judgment/thyroid/2","focused-judgment/thyroid/1/secret"]){
   const data=sample();data.by_practice[0].id=id;assert.equal(parseClinicalProgress(data),null);
  }
+});
+
+test("progress segment geometry is proportional, bounded and independent of CSS inline styles",()=>{
+ const bars=progressSegments({correct:2,appropriate_uncertainty:1,partial:0,incorrect:1,not_assessed:0},4);
+ assert.deepEqual(bars,[{key:"correct",start:0,width:50},{key:"appropriate_uncertainty",start:50,width:25},{key:"incorrect",start:75,width:25}]);
+ assert.deepEqual(progressSegments({correct:1,incorrect:2},4),[]);
+ assert.deepEqual(progressSegments({correct:1,incorrect:-1},0),[]);
+ assert.deepEqual(progressSegments({correct:0},0),[]);
+ assert.deepEqual(progressSegments({correct:Infinity},1),[]);
 });

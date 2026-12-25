@@ -1,4 +1,6 @@
 import type { ClinicalProgress } from "./client.mjs";
+import { progressSegments } from "./learning-progress.mjs";
+import { GameIcon } from "./GameArtwork";
 
 type Props={summary:ClinicalProgress|null; refresh:()=>void; canRefresh:boolean};
 const familyLabel=(id:string)=>id==="unknown"?"Unknown older family":
@@ -11,12 +13,11 @@ const label=(s:string)=>s.replaceAll("_"," ");
 function MetricCard({title,counts,total}:{title:string;counts:Record<string,number>;total:number}){
   return <section className="work-progress-metric">
     <h3>{title}</h3>
-    <div className="work-progress-segments" aria-hidden="true">
-      {Object.entries(counts).filter(([,n])=>n>0).map(([key,n])=>
-        <span key={key} className={"work-progress-"+key} style={{flexGrow:n}}/>)}
-    </div>
+    <svg className="work-progress-segments" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+      {progressSegments(counts,total).map(({key,start,width})=><rect key={key} className={"work-progress-"+key} x={start} y="0" width={width} height="8"/>)}
+    </svg>
     <dl>{Object.entries(counts).map(([key,value])=><div key={key} className="work-progress-count">
-      <dt>{label(key)}</dt><dd>{value}<span aria-hidden="true"> / {total}</span></dd>
+      <dt><span className={"work-progress-dot work-progress-"+key} aria-hidden="true"/>{label(key)}</dt><dd>{value}<span aria-hidden="true"> / {total}</span></dd>
     </div>)}</dl>
   </section>;
 }
@@ -52,10 +53,10 @@ export function LearningProgress({summary,refresh,canRefresh}:Props){
       <div className="work-card-heading"><h2>Completed fictional assessments</h2>
         <button disabled={!canRefresh} onClick={refresh}>Refresh summary</button></div>
       <p className="work-muted">Only validated completed clinical encounters are scored. This is training feedback, not a measure of clinical competence.</p>
-      <div className="work-progress-totals">
-        <div><strong>{overall.completed}</strong><span>Completed</span></div>
-        <div><strong>{counts.active_clinical}</strong><span>Active</span></div>
-        <div><strong>{counts.restore_blocked}</strong><span>Restore blocked</span></div>
+      <div className="work-progress-totals work-progress-overview">
+        <div><span className="work-progress-emblem"><GameIcon name="progress"/></span><strong>{overall.completed}</strong><span>Completed</span></div>
+        <div><span className="work-progress-emblem"><GameIcon name="overview"/></span><strong>{counts.active_clinical}</strong><span>Active</span></div>
+        <div><span className="work-progress-emblem"><GameIcon name="library"/></span><strong>{counts.restore_blocked}</strong><span>Restore blocked</span></div>
       </div>
       {counts.restore_blocked>0&&<p className="work-muted">Restore-blocked encounters are unknown and excluded from scoring.</p>}
       <p className="work-muted">{counts.engineering} engineering fixture(s) excluded.</p>

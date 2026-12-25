@@ -596,3 +596,42 @@ button:not(:disabled):active { filter:brightness(.88); }
   .work-dispatch p { margin-top:.3rem; }
   .work-interview-scene .work-room-art { height:72px; }
 }
+
+/* Completed encounter: present the authority's individual outcomes, not a combined score. */
+.work-debrief-hero { background:linear-gradient(120deg,#163547,#285964); color:#f0f9f4; padding:1.15rem 1.35rem; border-radius:.8rem; }
+.work-debrief-hero h2 { font-size:clamp(1.45rem,2.4vw,2rem); margin:.18rem 0 .25rem; letter-spacing:-.03em; }
+.work-debrief-hero p { color:#d5e8e4; font-size:.87rem; }
+.work-outcome-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.55rem; margin:.7rem 0 1.1rem; }
+.work-outcome-tile { display:grid;gap:.22rem; background:#f4f7f8; border:1px solid #d5e0e5; border-top:3px solid #98aeb7; border-radius:.7rem; padding:.75rem; min-width:0; }
+.work-outcome-icon,.work-progress-emblem { width:34px;height:34px; display:grid!important;place-items:center; background:#e2ebef;color:#466673;border-radius:.55rem; }
+.work-outcome-icon svg,.work-progress-emblem svg { width:20px;height:20px; }
+.work-outcome-tile dt { font-size:.78rem;color:#526b76; }
+.work-outcome-tile dd { margin:0;font-size:1.02rem;line-height:1.25;font-weight:720;overflow-wrap:anywhere; }
+.work-outcome-supported { border-top-color:#378b7e; background:#e9f4ef; }
+.work-outcome-supported .work-outcome-icon { background:#cde7dc;color:#236e61; }
+.work-outcome-uncertain { border-top-color:#5887b2; background:#ebf1f8; }
+.work-outcome-uncertain .work-outcome-icon { background:#d6e4f3;color:#375e91; }
+.work-outcome-review { border-top-color:#b99556; background:#faf5eb; }
+.work-outcome-review .work-outcome-icon { background:#f0e2c7;color:#805e28; }
+.work-progress-overview > div { background:#f6faf9; display:grid;gap:.2rem; }
+.work-progress-emblem { background:#dcece9;color:#256d70;margin-bottom:.15rem; }
+.work-progress-overview > div:nth-child(2) { background:#edf3f9; }
+.work-progress-overview > div:nth-child(2) .work-progress-emblem { background:#dce7f3;color:#426e92; }
+.work-progress-overview > div:nth-child(3) { background:#f6f2eb; }
+.work-progress-overview > div:nth-child(3) .work-progress-emblem { background:#eee2cb;color:#846b3d; }
+svg.work-progress-segments { display:block;width:100%;height:12px;border-radius:4px;overflow:hidden; }
+.work-progress-segments rect { fill:#9aafb7; }
+.work-progress-segments rect.work-progress-correct,.work-progress-segments rect.work-progress-supported,.work-progress-segments rect.work-progress-core_released { fill:#188178; }
+.work-progress-segments rect.work-progress-appropriate_uncertainty { fill:#367ca9; }
+.work-progress-segments rect.work-progress-partial { fill:#b7823c; }
+.work-progress-segments rect.work-progress-incorrect,.work-progress-segments rect.work-progress-insufficient,.work-progress-segments rect.work-progress-incomplete { fill:#a85c53; }
+.work-progress-segments rect.work-progress-none_cited,.work-progress-segments rect.work-progress-not_assessed { fill:#a5b2b8; }
+@media (max-width:720px) { .work-outcome-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;} .work-outcome-tile{padding:.5rem;} .work-outcome-tile dd{font-size:.89rem;} .work-debrief-hero{padding:.85rem;} .work-progress-overview{grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;} .work-progress-overview > div {padding:.45rem;} .work-progress-overview span{font-size:.69rem;} }
+.work-progress-count dt { display:flex;gap:.45rem;align-items:center; }
+.work-progress-dot { display:inline-block;flex:none;width:.65rem;height:.65rem;border-radius:50%;background:#a5b2b8; }
+.work-progress-dot.work-progress-correct,.work-progress-dot.work-progress-supported,.work-progress-dot.work-progress-core_released { background:#188178; }
+.work-progress-dot.work-progress-appropriate_uncertainty { background:#367ca9; }
+.work-progress-dot.work-progress-partial { background:#b7823c; }
+.work-progress-dot.work-progress-incorrect,.work-progress-dot.work-progress-insufficient,.work-progress-dot.work-progress-incomplete { background:#a85c53; }
+.work-progress-dot.work-progress-none_cited { background:#846b73; }
+.work-progress-segments rect.work-progress-none_cited { fill:#846b73; }

@@ -157,8 +157,19 @@ try {
   await page.waitForFunction(()=>/Submitted draft saved|Draft conflict/.test(document.querySelector(".work-draft-state")?.textContent||""));
   assert.equal(await page.getByRole("region",{name:"Draft storage"}).getByRole("status").textContent(),"Submitted draft saved","a normal single-tab submission must not create a draft conflict");
   assert.equal(await page.getByRole("region",{name:"Current patient context"}).count(),0);
+  if(!baseline){
+    const board=page.getByRole("region",{name:"Assessment outcome"});
+    await board.getByText("Diagnostic conclusion",{exact:true}).waitFor();
+    await board.getByText("Support from cited evidence",{exact:true}).waitFor();
+    await board.getByText("Investigation completion",{exact:true}).waitFor();
+  }
   await capture("07b-feedback");
   await nav("Learning progress");
+  if(!baseline){
+    assert.equal(await page.locator("svg.work-progress-segments").count(),3);
+    const widths=await page.locator("svg.work-progress-segments").evaluateAll(nodes=>nodes.map(el=>[...el.querySelectorAll("rect")].reduce((sum,r)=>sum+Number(r.getAttribute("width")),0)));
+    assert.deepEqual(widths,[100,100,100]);
+  }
   await capture("08-progress");
   await nav("Data sources"); await capture("09-data-sources");
   await nav("Developer sandbox"); await capture("10-developer");
