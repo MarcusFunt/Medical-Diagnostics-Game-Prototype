@@ -89,12 +89,12 @@ try {
   await page.getByRole("checkbox", { name: /Cite engineering_waveform/ }).check();
   await page.getByLabel("Leading diagnosis").selectOption("DX-A");
   await page.getByLabel("Alternative diagnosis").selectOption("DX-B");
-  await page.getByLabel("Reasoning", { exact: true }).fill("A saved engineering draft.");
+  await page.getByRole("textbox",{name:"Reasoning",exact:true}).fill("A saved engineering draft.");
   await saved(page);
   await page.reload(); await reasoning(page);
   assert.equal(await page.getByLabel("Leading diagnosis").inputValue(), "DX-A");
   assert.equal(await page.getByLabel("Alternative diagnosis").inputValue(), "DX-B");
-  assert.equal(await page.getByLabel("Reasoning", { exact: true }).inputValue(), "A saved engineering draft.");
+  assert.equal(await page.getByRole("textbox",{name:"Reasoning",exact:true}).inputValue(), "A saved engineering draft.");
   assert.equal(await page.getByRole("checkbox", { name: /Cite engineering_waveform/ }).isChecked(), true);
 
   // The committed response is lost. A reload must retry the identical command.
@@ -128,7 +128,7 @@ try {
   // Another tab advances the same encounter after the review was prepared.
   const url = await newPlay(page);
   await page.getByLabel("Leading diagnosis").selectOption("DX-A");
-  await page.getByLabel("Reasoning", { exact: true }).fill("Review before time advances.");
+  await page.getByRole("textbox",{name:"Reasoning",exact:true}).fill("Review before time advances.");
   await saved(page);
   await page.getByRole("button", { name: "Review submission" }).click();
   await page.getByRole("heading", { name: "Review submission" }).waitFor();
@@ -166,8 +166,8 @@ try {
   await left.getByText("Draft ready", { exact: true }).waitFor();
   await right.getByText("Draft ready", { exact: true }).waitFor();
   await Promise.all([
-    left.getByLabel("Reasoning", { exact: true }).fill("Left tab edit"),
-    right.getByLabel("Reasoning", { exact: true }).fill("Right tab edit"),
+    left.getByRole("textbox",{name:"Reasoning",exact:true}).fill("Left tab edit"),
+    right.getByRole("textbox",{name:"Reasoning",exact:true}).fill("Right tab edit"),
   ]);
   const conflictPage = await Promise.any([left, right].map(async tab => {
     await tab.getByRole("heading", { name: "Draft conflict" }).waitFor();
@@ -177,14 +177,14 @@ try {
   await conflictPage.getByRole("heading", { name: "Draft conflict" }).waitFor();
   await conflictPage.getByRole("button", { name: "Keep conflicting draft" }).click();
   await saved(conflictPage);
-  const retained = await conflictPage.getByLabel("Reasoning", { exact: true }).inputValue();
+  const retained = await conflictPage.getByRole("textbox",{name:"Reasoning",exact:true}).inputValue();
   assert.ok(["Left tab edit", "Right tab edit"].includes(retained));
   await conflictContext.close();
   console.log("Simultaneous edits and durable conflict recovery passed.");
 
   // Change only the isolated test database identity, retaining its encounter.
   await newPlay(page);
-  await page.getByLabel("Reasoning", { exact: true }).fill("Belongs to the original database.");
+  await page.getByRole("textbox",{name:"Reasoning",exact:true}).fill("Belongs to the original database.");
   await saved(page);
   await page.getByRole("button", { name: "Investigations", exact: true }).click();
   await page.route("**/api/action", async route => {
@@ -206,7 +206,7 @@ try {
   assert.equal(await page.getByRole("button", { name: "Retry same request" }).count(), 0);
   assert.equal(await page.evaluate(() => sessionStorage.getItem("medical-game.pending.v1")), pending);
   await page.getByText("Draft ready", { exact: true }).waitFor();
-  assert.equal(await page.getByLabel("Reasoning", { exact: true }).inputValue(), "");
+  assert.equal(await page.getByRole("textbox",{name:"Reasoning",exact:true}).inputValue(), "");
   await page.getByRole("button", { name: "Discard saved request after checking" }).click();
   assert.deepEqual(errors, []);
   await context.close();

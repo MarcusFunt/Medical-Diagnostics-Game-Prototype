@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { citationRows, updateCitations, MAX_CITATIONS } from "./citation-view.mjs";
+import { citationRows, updateCitations, MAX_CITATIONS, pinnedCitationRows } from "./citation-view.mjs";
 const item=(id,kind,label,body={})=>({id,kind,label,body,at_ms:10,source_ms:5,sha256:"x"});
 const rows=[item("abc","interview","Patient interview",{question:"Any coughing?",answer:"No cough."}),
  item("def","investigation","Chemistry panel",{measurements:[{name:"Creatinine",value:88,unit:"umol/L"}]}),
@@ -37,4 +37,14 @@ test("sixty-five citations cannot create an invalid persistent draft; removal is
  assert.equal(reduced.length,63);assert.equal(full.length,64);
  assert.equal(updateCitations(reduced,"extra",true).length,64);
  assert.equal(updateCitations(reduced,"missing",false),reduced);
+});
+
+test("pinned tray resolves exact unique currently released IDs in selection order",()=>{
+ const selection=Object.freeze(["jkl","abc","missing","def","abc"]);
+ assert.deepEqual(pinnedCitationRows(rows,selection).map(r=>r.id),["jkl","abc","def"]);
+ assert.deepEqual(selection,["jkl","abc","missing","def","abc"]);
+ assert.deepEqual(pinnedCitationRows([...rows,{...rows[1],label:"Duplicate source"}],selection).map(r=>r.id),["jkl","abc"]);
+ assert.deepEqual(pinnedCitationRows([...rows,{id:"def",kind:"invalid"}],selection).map(r=>r.id),["jkl","abc"]);
+ assert.deepEqual(pinnedCitationRows([],selection),[]);
+ assert.deepEqual(pinnedCitationRows(rows,["none"]),[]);
 });

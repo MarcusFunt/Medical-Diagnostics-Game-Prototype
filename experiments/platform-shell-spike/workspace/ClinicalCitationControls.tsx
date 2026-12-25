@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import { MAX_CITATIONS } from "./citation-view.mjs";
+import { GameIcon } from "./GameArtwork";
 
 export interface CitationControls {
   cited: string[];
@@ -16,7 +17,7 @@ export function EvidenceCitationToggle({id,label}:{id:string,label:string}) {
   return <div className="work-evidence-annotation">
     <button type="button" className="work-secondary" aria-pressed={selected}
       aria-label={`Cite ${label} ${id.slice(-8)}`} disabled={citation.disabled||full}
-      onClick={()=>citation.change(id,!selected)}>{selected?"Cited in reasoning":"Cite in reasoning"}</button>
+      onClick={()=>citation.change(id,!selected)}><span className="work-pin-toggle-icon"><GameIcon name="pin"/></span>{selected?"Cited in reasoning":"Cite in reasoning"}</button>
     {full&&<small>64 citations selected. Remove a citation to add another.</small>}
   </div>;
 }

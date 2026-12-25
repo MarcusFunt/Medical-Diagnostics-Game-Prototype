@@ -818,3 +818,64 @@ svg.work-progress-segments { display:block;width:100%;height:12px;border-radius:
   .work-history-jump,.work-diagnosis-jump { display:inline-flex; }
 }
 .work-reference-offscale { color:#745622;font-size:.73rem;font-weight:650;line-height:1.3;margin-top:.18rem; }
+
+/* The desk tray is a view of the existing citation draft, not an inventory
+   subsystem. Source observations open read-only in a native modal dialog. */
+.work-pin-tray { border:1px solid #c8dcd9;border-radius:.72rem;background:linear-gradient(145deg,#f1f8f6,#faf8f3);padding:.7rem;min-width:0;margin:.35rem 0 .45rem; }
+.work-pin-heading { display:flex;align-items:center;gap:.45rem;flex-wrap:wrap; }
+.work-pin-heading > div { flex:1;min-width:0; }
+.work-pin-heading h3 { margin:0;font-size:1rem;color:#194d57;line-height:1.15; }
+.work-pin-heading p { color:#517078;font-size:.73rem;line-height:1.3;margin-top:.18rem; }
+.work-pin-emblem { width:32px;height:32px;display:grid;place-items:center;background:#d8eae3;color:#236c66;border-radius:.55rem;flex:none; }
+.work-pin-emblem svg { width:20px;height:20px; }
+.work-pin-total { font-weight:700;font-size:.72rem;white-space:nowrap;color:#37685f;border:1px solid #bfdbd0;background:#e1f1e7;border-radius:20px;padding:.18rem .45rem; }
+.work-pin-empty { color:#587179;font-size:.77rem;line-height:1.43;margin:.55rem 0 0;padding:.6rem;border:1px dashed #c1d5d0;border-radius:.5rem;background:#fff9; }
+.work-pin-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.5rem;margin-top:.65rem; }
+.work-pin-card { position:relative;display:grid;gap:.27rem;background:#fff;border:1px solid #cfdedc;border-top:3px solid #76a99f;border-radius:.55rem;padding:.58rem;min-width:0;align-content:start; }
+.work-pin-card.work-pin-examination { border-top-color:#a293c0; }
+.work-pin-card.work-pin-investigation { border-top-color:#c8a772; }
+.work-pin-meta { display:flex;align-items:center;gap:.3rem;color:#376a61;font-size:.7rem;font-weight:650; }
+.work-pin-meta svg { width:15px;height:15px; }
+.work-pin-examination .work-pin-meta { color:#66518d; }
+.work-pin-investigation .work-pin-meta { color:#806437; }
+.work-pin-card h4 { margin:0;color:#163e4d;font-size:.92rem;line-height:1.2;overflow-wrap:anywhere; }
+.work-pin-card p { margin:0;color:#5a7078;font-size:.68rem;line-height:1.3;overflow-wrap:anywhere; }
+.work-pin-actions { display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.28rem; }
+.work-pin-actions button { min-height:36px;font-size:.74rem;line-height:1.15;padding:.3rem .5rem; }
+.work-pin-open { background:#235d64;color:#fff;border:1px solid #235d64;flex:1; }
+.work-pin-remove { flex:none; }
+.work-pin-expand { margin-top:.55rem;font-size:.79rem; }
+.work-pin-dialog { width:min(680px,calc(100vw - 1.3rem));max-width:calc(100vw - 1.3rem);max-height:calc(100dvh - 1.3rem);padding:0;border:1px solid #a8c8ca;border-radius:.9rem;background:#f9fcfb;color:#183d4b;box-shadow:0 20px 70px #122c4666;overflow:auto; }
+.work-pin-dialog::backdrop { background:#0f293caa; }
+.work-pin-dialog-header { position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:.8rem;background:#183c4d;color:#eef8f3;padding:.85rem 1rem; }
+.work-pin-dialog-header h2 { margin:.12rem 0 0;font-size:1.18rem;line-height:1.15; }
+.work-pin-dialog-header button { min-height:44px;flex:none;background:#dcefeb;color:#214f58;border-color:#a8d1c9; }
+.work-pin-dialog-content { padding:.85rem 1rem 1rem;overflow-wrap:anywhere;min-width:0; }
+.work-pin-dialog-content .work-clinical-evidence { margin:0; }
+@media(max-width:720px) {
+  .work-pin-grid { grid-template-columns:1fr; }
+  .work-pin-actions button { min-height:44px; }
+  .work-pin-dialog-header { padding:.6rem;gap:.4rem; }
+  .work-pin-dialog-header h2 { font-size:1rem; }
+  .work-pin-dialog-header .work-hero-kicker { font-size:.6rem; }
+  .work-pin-dialog-content { padding:.6rem; }
+}
+.work-pin-excerpt { background:#f0f5f4;border-radius:.37rem;padding:.43rem .5rem;font-size:.78rem!important;line-height:1.35!important;color:#254d58!important;overflow-wrap:anywhere; }
+.work-pin-excerpt > span { display:block;color:#56737c;text-transform:uppercase;letter-spacing:.045em;font-size:.65rem;font-weight:650;margin-bottom:.15rem; }
+.work-pin-excerpt dl { margin:.12rem 0 0; }
+.work-pin-excerpt dl > div { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.12rem .45rem;border-bottom:1px solid #dfe9e7;padding:.13rem 0; }
+.work-pin-excerpt dl > div:last-child { border-bottom:0; }
+.work-pin-excerpt dt { color:#415e68;font-size:.72rem; }
+.work-pin-excerpt dd { font-weight:700;margin:0;font-size:.8rem; }
+.work-reason-jumps { display:flex;flex-wrap:wrap;gap:.4rem; }
+.work-pinned-jump { display:none; }
+#pinned-evidence { scroll-margin-top:.75rem; }
+@media(max-width:720px) {
+  .work-pinned-jump { display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.35rem .65rem;background:#edf4f1;border-radius:.5rem;border:1px solid #badbd5;text-decoration:none;margin:.45rem 0 .1rem;font-weight:700;font-size:.84rem;color:#285d60; }
+}
+.work-pin-card { display:flex;flex-direction:column; }
+.work-pin-actions { margin-top:auto;padding-top:.28rem; }
+.work-evidence-annotation button { display:inline-flex;align-items:center;justify-content:center;gap:.4rem; }
+.work-pin-toggle-icon { display:inline-grid;place-items:center;flex:none;width:17px;height:17px; }
+.work-pin-toggle-icon svg { width:17px;height:17px; }
+@media(max-width:720px) { .work-lab-table-scroll th:first-child { width:41%; } .work-lab-table-scroll th:nth-child(2) { width:27%; } }

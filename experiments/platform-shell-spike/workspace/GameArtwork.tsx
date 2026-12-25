@@ -1,5 +1,5 @@
 import React from "react";
-type IconName = "library" | "overview" | "interview" | "examinations" | "investigations" | "reasoning" | "progress" | "data-sources" | "developer";
+type IconName = "library" | "overview" | "interview" | "examinations" | "investigations" | "reasoning" | "progress" | "data-sources" | "developer" | "pin";
 const paths: Record<IconName, React.ReactNode> = {
   library: <><rect x="3" y="5" width="7" height="15" rx="1"/><rect x="14" y="5" width="7" height="15" rx="1"/><path d="M6 9h1m10 0h1M6 13h1m10 0h1"/></>,
   overview: <><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8 10h8m-8 4h8m-8 4h5"/></>,
@@ -9,6 +9,7 @@ const paths: Record<IconName, React.ReactNode> = {
   reasoning: <><path d="M6 4h12v17H6zM9 8h6m-6 4h6m-6 4h3"/><path d="m15 17 2 2 4-5"/></>,
   progress: <><path d="M3 20h18M5 17v-5m5 5V8m5 9V5m5 12V3"/><path d="m3 8 5-4 4 1 6-4"/></>,
   "data-sources": <><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/></>,
+  pin: <><path d="m8 3 8 0-1 6 3 3v2H6v-2l3-3-1-6m4 11v7"/></>,
   developer: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></>,
 };
 export function GameIcon({name}: {name:IconName}) {

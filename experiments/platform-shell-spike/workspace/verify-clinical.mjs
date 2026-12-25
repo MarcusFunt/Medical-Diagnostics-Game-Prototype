@@ -115,7 +115,7 @@ try {
     "Serum ferritin", "Chest radiograph report"]) {
     await page.getByRole("checkbox", {name:new RegExp("Cite " + name)}).check();
   }
-  await page.getByLabel("Reasoning", {exact:true}).fill("Acute focal respiratory findings with low haemoglobin and ferritin.");
+  await page.getByRole("textbox",{name:"Reasoning",exact:true}).fill("Acute focal respiratory findings with low haemoglobin and ferritin.");
   await page.getByRole("button", {name:"Review submission"}).click();
   await page.getByRole("heading", {name:"Review submission"}).waitFor();
   await page.getByRole("button", {name:"Confirm submission"}).click();

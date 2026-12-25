@@ -534,7 +534,7 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
   ];
   const missing = draft.cited.filter(id => !released.some(item => item.id === id));
   return <section className="work-card"><h2>Prepare a diagnosis</h2>
-    {clinical && <a className="work-diagnosis-jump" href="#diagnosis-fields">Jump to diagnosis fields</a>}
+    {clinical && <div className="work-reason-jumps"><a className="work-diagnosis-jump" href="#diagnosis-fields">Jump to diagnosis fields</a>{draft.cited.length>0&&<a className="work-pinned-jump" href="#pinned-evidence">Jump to pinned evidence</a>}</div>}
     {clinical&&<section className="work-desk-banner" aria-label="Reasoning desk"><RoomArtwork variant="desk"/>
       <div><span className="work-hero-kicker">Clinical desk / Case review</span><p>Connect observations to your differential. Only evidence you have recorded is available for citation.</p></div>
     </section>}

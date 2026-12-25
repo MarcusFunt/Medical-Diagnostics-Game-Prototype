@@ -124,6 +124,10 @@ try {
     assert.equal(await page.locator(".work-chat-question").count(),1);
     assert.equal(await page.locator(".work-chat-answer").count(),1);
   }
+  if(!baseline){
+    const pin=page.getByRole("region",{name:"Interview history"}).getByRole("button",{name:/^Cite Patient report/});
+    await pin.click();await page.getByRole("region",{name:"Interview history"}).getByRole("button",{name:/^Cite Patient report/,pressed:true}).waitFor();
+  }
   await capture("03b-interview-history");
   const layout=await page.locator(".work-interview-layout").evaluate(el=>{
     const a=el.querySelector(".work-interview-composer").getBoundingClientRect();
@@ -189,6 +193,11 @@ try {
     if(out) await graph.screenshot({path:join(out,"06-visual-reference-intervals-320.png")});
     await page.setViewportSize({width:1440,height:900});
   }
+  if(!baseline){
+    const reports=page.getByRole("heading",{name:"Released reports"}).locator("..");
+    const pin=reports.getByRole("button",{name:/^Cite Full blood count/});
+    await pin.click();await reports.getByRole("button",{name:/^Cite Full blood count/,pressed:true}).waitFor();
+  }
   if(out) await page.screenshot({path:join(out,"06-released-report.png")});
   if(!baseline){
     await nav("Encounter");
@@ -207,15 +216,49 @@ try {
     assert.equal((await page.request.get(await desk.getAttribute("src"))).headers()["content-type"],"image/webp");
     assert.equal(await desk.getAttribute("aria-hidden"),"true");
   }
+  let pinnedLabId="",pinnedHistoryId="";
   if(!baseline){
+    const tray=page.getByRole("region",{name:"Pinned evidence"});
     const inventory=page.getByRole("region",{name:"Evidence inventory"});
-    await inventory.locator('[data-evidence-kind="interview"]').getByText("1 recorded",{exact:true}).waitFor();
+    const history=inventory.locator('[data-evidence-kind="interview"]');
     const lab=inventory.locator('[data-evidence-kind="investigation"]');
-    await lab.getByText("1 recorded",{exact:true}).waitFor();
-    await lab.getByText("0 cited",{exact:true}).waitFor();
+    await history.getByText("1 cited",{exact:true}).waitFor();await lab.getByText("1 cited",{exact:true}).waitFor();
+    const historyCard=tray.locator('[data-pin-kind="interview"]'),labCard=tray.locator('[data-pin-kind="investigation"]');
+    await historyCard.waitFor();await labCard.waitFor();
+    pinnedHistoryId=await historyCard.getAttribute("data-evidence-id");pinnedLabId=await labCard.getAttribute("data-evidence-id");
+    assert.ok(pinnedHistoryId&&pinnedLabId&&pinnedHistoryId!==pinnedLabId);
+    assert.equal(await tray.locator(".work-pin-card").count(),2);
+    await historyCard.getByText("Recorded excerpt",{exact:true}).waitFor();
+    await labCard.getByText("Haemoglobin",{exact:true}).waitFor();
+    const previewHb=await labCard.locator(".work-pin-excerpt dl > div").filter({hasText:"Haemoglobin"}).locator("dd").textContent();
+    await page.waitForFunction(()=>document.querySelector(".work-draft-state")?.textContent?.includes("Draft saved"));
+    await page.reload();await nav("Reasoning");
+    await tray.locator(".work-pin-card").nth(1).waitFor();
+    assert.deepEqual(await tray.locator(".work-pin-card").evaluateAll(nodes=>nodes.map(el=>el.getAttribute("data-evidence-id"))),[pinnedHistoryId,pinnedLabId]);
+    const dialog=page.getByRole("dialog",{name:"Pinned source observation"});
+    const openHistory=historyCard.getByRole("button",{name:/^Open source/});
+    await openHistory.click();await dialog.waitFor();
+    await dialog.getByText("What symptoms have you been experiencing?",{exact:true}).waitFor();
+    assert.ok((await dialog.textContent()).includes(pinnedHistoryId));
+    await page.keyboard.press("Escape");await dialog.waitFor({state:"hidden"});
+    await page.waitForFunction(label=>document.activeElement?.getAttribute("aria-label")===label,await openHistory.getAttribute("aria-label"));
+    await page.setViewportSize({width:320,height:844});
+    await page.getByRole("link",{name:"Jump to pinned evidence"}).click();
+    assert.equal(await page.evaluate(()=>location.hash),"#pinned-evidence");
+    const openLab=labCard.getByRole("button",{name:/^Open source/});
+    await openLab.click();await dialog.getByRole("rowheader",{name:"Haemoglobin",exact:true}).waitFor();
+    assert.ok((await dialog.textContent()).includes(pinnedLabId));
+    assert.equal(await dialog.getByRole("row").filter({hasText:"Haemoglobin"}).getByRole("cell").first().textContent(),previewHb);
+    assert.ok(await dialog.evaluate(el=>el.getBoundingClientRect().width<=document.documentElement.clientWidth),"Pinned source dialog fits phone");
+    if(out)await dialog.screenshot({path:join(out,"07-pinned-lab-source-320.png")});
+    await dialog.getByRole("button",{name:"Close source"}).click();await dialog.waitFor({state:"hidden"});
+    await page.setViewportSize({width:1440,height:900});
+    if(out)await tray.screenshot({path:join(out,"07-pinned-evidence-tray.png")});
+    await historyCard.getByRole("button",{name:/^Unpin/}).click();await history.getByText("0 cited",{exact:true}).waitFor();
+    assert.equal(await tray.locator(".work-pin-card").count(),1);
+    assert.equal(await labCard.getAttribute("data-evidence-id"),pinnedLabId);
     const citation=page.getByRole("region",{name:"Clinical evidence citation browser"}).getByRole("checkbox",{name:/^Cite Full blood count/});
-    await citation.check();await lab.getByText("1 cited",{exact:true}).waitFor();
-    await citation.uncheck();await lab.getByText("0 cited",{exact:true}).waitFor();
+    assert.equal(await citation.isChecked(),true);
   }
   await capture("07-reasoning");
   const reasoningLayout=await page.locator(".work-reasoning-grid").evaluate(el=>{
@@ -236,6 +279,11 @@ try {
   await nav("Reasoning");
   await page.getByLabel("Leading diagnosis").selectOption("unresolved_assessment");
   await page.getByRole("button",{name:"Review submission"}).click();
+  if(!baseline){
+    const review=page.getByRole("heading",{name:"Evidence to cite"}).locator("..");
+    await review.getByRole("listitem").filter({hasText:pinnedLabId}).waitFor();
+    assert.equal(await review.getByRole("listitem").filter({hasText:pinnedHistoryId}).count(),0);
+  }
   await page.getByRole("button",{name:"Confirm submission"}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   await page.waitForFunction(()=>/Submitted draft saved|Draft conflict/.test(document.querySelector(".work-draft-state")?.textContent||""));

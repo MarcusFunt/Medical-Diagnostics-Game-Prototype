@@ -72,11 +72,11 @@ try {
  await page.getByText("3 of 4 recorded evidence items cited. Showing 4.",{exact:true}).waitFor();
  await page.getByLabel("Evidence category").selectOption("cited");
  assert.equal(await page.getByRole("checkbox",{name:/^Cite /}).count(),3);
- await page.getByLabel("Reasoning",{exact:true}).fill("My observation notes, not a result.");
+ await page.getByRole("textbox",{name:"Reasoning",exact:true}).fill("My observation notes, not a result.");
  await page.getByText("Draft saved",{exact:true}).waitFor();
  await page.reload();await page.getByRole("button",{name:"Reasoning",exact:true}).click();
  await page.getByText("3 of 4 recorded evidence items cited. Showing 4.",{exact:true}).waitFor();
- assert.equal(await page.getByLabel("Reasoning",{exact:true}).inputValue(),"My observation notes, not a result.");
+ assert.equal(await page.getByRole("textbox",{name:"Reasoning",exact:true}).inputValue(),"My observation notes, not a result.");
  await page.getByRole("button",{name:"Investigations",exact:true}).click();
  await lab.and(page.locator('[aria-pressed="true"]')).waitFor();await lab.click();
  await lab.and(page.locator('[aria-pressed="false"]')).waitFor();
@@ -96,7 +96,7 @@ try {
  await page.getByRole("heading",{name:"Presenting patient"}).waitFor();
  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
  await page.getByText("0 of 0 recorded evidence items cited. Showing 0.",{exact:true}).waitFor();
- assert.equal(await page.getByLabel("Reasoning",{exact:true}).inputValue(),"");
+ assert.equal(await page.getByRole("textbox",{name:"Reasoning",exact:true}).inputValue(),"");
  assert.deepEqual(externalRequests,[]);assert.deepEqual(pageErrors,[]);
  console.log("Evidence annotation through exact interview/exam/released investigation, draft reload, removal and completed encounter passed.");
 } finally {

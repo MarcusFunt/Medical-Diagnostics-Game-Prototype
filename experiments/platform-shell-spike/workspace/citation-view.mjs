@@ -34,3 +34,19 @@ export function updateReleasedCitation(draft, projection, targetId, id, checked)
  const cited=updateCitations(draft.cited,id,checked);
  return cited===draft.cited?draft:{...draft,cited};
 }
+
+// A tray is only a projection of the existing selected IDs. Preserve selection
+// order and never guess a source for an unavailable or ambiguous identity.
+export function pinnedCitationRows(items,cited){
+  if(!Array.isArray(items)||!Array.isArray(cited))return [];
+  const counts=new Map(),unique=new Map();
+  for(const item of items)if(item&&typeof item.id==="string"&&item.id)
+    counts.set(item.id,(counts.get(item.id)||0)+1);
+  for(const item of items){
+    if(!item||typeof item.id!=="string"||counts.get(item.id)!==1||typeof item.label!=="string"||
+       !["interview","examination","investigation"].includes(item.kind)||!item.body||
+       typeof item.body!=="object"||Array.isArray(item.body))continue;
+    unique.set(item.id,item);
+  }
+  return [...new Set(cited)].flatMap(id=>unique.has(id)?[unique.get(id)]:[]);
+}

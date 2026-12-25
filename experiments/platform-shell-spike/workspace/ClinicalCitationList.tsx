@@ -3,6 +3,7 @@ import type { ClinicalEvidence } from "./client.mjs";
 import { citationRows, MAX_CITATIONS, type CitationFilter } from "./citation-view.mjs";
 import { ClinicalEvidenceCard, clinicalTime } from "./clinical-workspace";
 import { GameIcon } from "./GameArtwork";
+import { PinnedEvidenceTray } from "./PinnedEvidenceTray";
 
 const labelKind={interview:"History",examination:"Examination",investigation:"Investigation"};
 export function ClinicalCitationList({items,cited,change}:{items:ClinicalEvidence[];cited:string[];change:(id:string,checked:boolean)=>void}){
@@ -12,6 +13,7 @@ export function ClinicalCitationList({items,cited,change}:{items:ClinicalEvidenc
   const citedCount=items.filter(item=>cited.includes(item.id)).length;
   return <section className="work-citation-list" aria-label="Clinical evidence citation browser">
     <p className="work-muted" role="status">{citedCount} of {items.length} recorded evidence items cited. Showing {rows.length}.</p>
+    <PinnedEvidenceTray items={items} cited={cited} change={change}/>
     <section className="work-evidence-inventory" aria-label="Evidence inventory">
       {(["interview","examination","investigation"] as const).map(kind=>{
         const recorded=items.filter(item=>item.kind===kind);

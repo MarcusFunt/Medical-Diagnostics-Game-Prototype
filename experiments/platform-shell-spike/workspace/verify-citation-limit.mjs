@@ -66,6 +66,14 @@ print(json.dumps({"play":play}))
  await page.reload();await page.getByRole("button",{name:"Reasoning",exact:true}).click();
  await page.getByText("Draft saved",{exact:true}).waitFor();
  await region.getByText(/64 of 65 recorded evidence items cited/).waitFor();
+ const tray=page.getByRole("region",{name:"Pinned evidence"});
+ await tray.getByText("64 pinned",{exact:true}).waitFor();
+ assert.equal(await tray.locator(".work-pin-card").count(),6);
+ await tray.getByRole("button",{name:"Show all 64 pinned"}).click();
+ const pinnedIds=await tray.locator(".work-pin-card").evaluateAll(nodes=>nodes.map(el=>el.getAttribute("data-evidence-id")));
+ assert.equal(pinnedIds.length,64);assert.equal(new Set(pinnedIds).size,64);
+ await tray.getByRole("button",{name:"Show first six pinned"}).click();
+ assert.equal(await tray.locator(".work-pin-card").count(),6);
  assert.equal(await checks.nth(0).isDisabled(),true);assert.equal(await checks.nth(64).isChecked(),true);
  await page.getByRole("button",{name:"Review submission"}).click();
  await page.getByRole("heading",{name:"Review submission"}).waitFor();
