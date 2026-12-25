@@ -10,7 +10,7 @@ to print.
 Severities and durations are ranges. A case draws inside them from its seed, so
 two cases of the same condition are not the same patient.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Mapping
 
@@ -36,9 +36,11 @@ class Condition:
     # released evidence shows these, not whether a label matched.
     defining: tuple[str, ...]
     # Exposures the generator may state for this condition, with their range.
-    exposures: Mapping[str, tuple[float, float]] = MappingProxyType({})
+    exposures: Mapping[str, tuple[float, float]] = field(
+        default_factory=lambda: MappingProxyType({}))
     # What the patient says when asked, where the body cannot answer for itself.
-    narrative: Mapping[str, str] = MappingProxyType({})
+    narrative: Mapping[str, str] = field(
+        default_factory=lambda: MappingProxyType({}))
 
     def __post_init__(self):
         if (not self.condition_id or not self.label or not self.mechanisms
