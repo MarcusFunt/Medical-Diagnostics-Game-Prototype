@@ -168,6 +168,10 @@ BASELINES = {
     "baseline_ferritin": Variable("ug/L", 15, 260, 95),
     "baseline_transferrin": Variable("g/L", 1.9, 3.6, 2.7),
     "baseline_serum_iron": Variable("umol/L", 12, 28, 20),
+    # How briskly this gut delivers iron. With stores empty, the marrow
+    # lives on absorption alone, so this decides whether an established
+    # deficiency sits at a mild anaemia for years or collapses.
+    "iron_absorption_reserve": Variable("1", 0.3, 1.6, 1),
     "baseline_cell_width": Variable("%", 11.5, 14.5, 13),
     "marrow_turnover": Variable("1", 0.5, 2.2, 1),
     "baseline_clearance": Variable("L/h", 2, 9, 6),
@@ -222,7 +226,8 @@ DERIVED = {
     "dilution_factor": Variable("1", 0.6, 1.5),
     # Iron and the marrow
     "iron_stores": Variable("1", 0, 1),
-    "iron_availability": Variable("1", 0.03, 1.05),
+    "iron_supply_fraction": Variable("1", 0.02, 1.05),
+    "iron_availability": Variable("1", 0.02, 1.05),
     "erythropoietin_drive": Variable("1", 0.3, 1.6),
     "marrow_output": Variable("1", 0.03, 1.3),
     "red_cell_mass_ratio": Variable("1", 0.04, 1.2),
@@ -428,8 +433,18 @@ _PHYSIOLOGY_RULES = (
     # ---- Iron and the marrow --------------------------------------------
     _r("iron_stores", ("iron_deficit_drive",), "1",
        lambda v: _clamp(1 - v["iron_deficit_drive"], 0, 1)),
-    _r("iron_availability", ("iron_stores", "inflammation_drive"), "1",
-       lambda v: _clamp(v["iron_stores"] * (1 - 0.6 * v["inflammation_drive"]), 0.03, 1.05)),
+    # Stores and supply are different facts. Ferritin reports the stores; the
+    # marrow lives on what reaches it, which once the stores are empty is
+    # whatever the gut absorbs against the ongoing loss. This is why an empty
+    # ferritin sits beside a haemoglobin of 109 for years in one patient and
+    # beside 40 in another.
+    # What the marrow would get with the stores completely empty: absorption
+    # against the ongoing loss, and nothing else.
+    _r("iron_supply_fraction", ("iron_absorption_reserve",), "1",
+       lambda v: _clamp(0.315 * v["iron_absorption_reserve"] - 0.075, 0.02, 1.05)),
+    _r("iron_availability", ("iron_stores", "iron_supply_fraction", "inflammation_drive"), "1",
+       lambda v: _clamp((v["iron_stores"] + (1 - v["iron_stores"]) * v["iron_supply_fraction"])
+                        * (1 - 0.6 * v["inflammation_drive"]), 0.02, 1.05)),
     # Failing kidneys make less erythropoietin; a low haemoglobin asks for more.
     _r("erythropoietin_drive", ("nephron_loss_drive", "tubular_drive"), "1",
        lambda v: _clamp((1 - 0.45 * v["nephron_loss_drive"]) * (1 - 0.1 * v["tubular_drive"]),

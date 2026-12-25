@@ -120,12 +120,12 @@ Error is measured in tolerances, not per cent: 0.03 for arterial pH, 1.5 mmol/L
 for sodium, 2 points for pulse oximetry, 6% elsewhere. The search is
 deterministic, so one kernel always yields one patient.
 
-Set-points the source does not state can be searched alongside severity, and
-`elapsed_hours` is the one that matters most: how long an illness has been
-running decides how far its consequences have developed, and a case report very
-often does not say. It is what lets an empty ferritin sit beside a haemoglobin
-of 109, which is an everyday combination and impossible if the two are tied to
-stores alone.
+Set-points the source does not state can be searched alongside severity, with
+bounds where the source constrains one without stating it. `elapsed_hours` is
+the one to be careful with: it is how long the mechanisms have been acting at
+their current severity, not how long the patient has been unwell, and leaving
+it unbounded lets the fit explain any awkward value by making the illness
+recent. Bound it wherever the history says anything at all.
 
 What it cannot match it names. A kernel the body cannot reproduce is a fact
 about the model's coverage and is returned rather than approximated.
@@ -175,6 +175,20 @@ appears without anyone authoring it.
 - **Fitting.** Determinism, parsimony, derivation of the unstated rest of the
   patient, and honest reporting of an unreachable kernel.
 
+### Stores are not supply
+
+Ferritin reports the iron stores. The marrow lives on what actually reaches
+it, which once the stores are empty is whatever the gut absorbs against the
+ongoing loss. The two are modelled separately, through an individual
+`iron_absorption_reserve`, because the alternative cannot represent an
+everyday patient: an empty ferritin sits beside a haemoglobin of 109 for years
+in one person and beside 40 in another, and tying the haemoglobin to the store
+level alone forces those to be the same patient.
+
+The general shape of that mistake is worth remembering while extending this
+model. Where two measurements of one system appear to contradict each other,
+the usual cause is that one variable is standing for two different facts.
+
 ### Reachable severity
 
 Iron availability acts on the marrow through a steep curve rather than a
@@ -188,6 +202,16 @@ emptier than empty, so a ferritin of 3 µg/L pins the mechanism at its ceiling
 whatever else is true, and the severity of the resulting anaemia then comes
 from duration rather than from a higher number. A fitted severity of 1.0 is
 therefore not by itself evidence that the model has run out of range.
+
+## Known limits found by real cases
+
+**A published iron deficiency, haemoglobin 7% low.** Held to the chronic
+duration its history implies, the model reproduces 19 of the 20 values that
+case report states and lands the haemoglobin at 102 against a reported 109. In
+the model a serum iron of 3.9 µmol/L forces a lower haemoglobin than this
+patient actually had. The fit reaches 109 exactly only by making the deficit a
+fortnight old, which contradicts the report, so the shortfall is left visible
+and pinned as a test rather than fitted away.
 
 ## Limits
 

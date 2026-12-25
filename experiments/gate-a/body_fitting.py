@@ -174,7 +174,7 @@ def _solve_setpoint(severities, adjusted, target, wanted, steps=28):
     return error
 
 
-def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9):
+def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9, cycles=3):
     """Search for the patient that reproduces `targets`.
 
     `targets` maps an observable name to the value the kernel states.
@@ -183,9 +183,14 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9)
     `baselines` fixes individual set-points that are already known, such as a
     reported weight; the fit leaves those alone.
     `adjustable` names set-points the source does not state and the fit may
-    search alongside severity, `elapsed_hours` above all: how long an illness
-    has been running decides how far its consequences have developed, and a
-    case report very often does not say.
+    search alongside severity, `elapsed_hours` above all: how long the
+    mechanisms have been acting at their current severity decides how far their
+    consequences have developed, and a case report very often does not say. It
+    may be a mapping from name to (low, high) where the source constrains one
+    without stating it, such as a history that makes a deficit chronic even
+    though no date is given. Searching a duration without such a bound lets the
+    fit explain an abnormal value by making the illness recent, which can
+    contradict the history, so bound it where the history says anything at all.
     """
     if (not isinstance(targets, Mapping) or not targets
             or any(name not in body.DERIVED or not _finite(value)
@@ -203,8 +208,17 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9)
     if unknown:
         raise ValueError("unknown baseline: " + ", ".join(sorted(unknown)))
     searched = tuple(sorted(set(adjustable)))
+    searched_bounds = {}
     for name in searched:
         fixed.pop(name, None)
+        spec = body.BASELINES[name]
+        low, high = spec.minimum, spec.maximum
+        if isinstance(adjustable, Mapping) and adjustable[name] is not None:
+            low, high = adjustable[name]
+            if (not _finite(low) or not _finite(high) or low > high
+                    or low < spec.minimum or high > spec.maximum):
+                raise ValueError("invalid adjustable bounds: " + name)
+        searched_bounds[name] = (low, high)
 
     order = tuple(sorted(limits)) + searched
     severities = {name: 0.0 for name in order if name in limits}
@@ -212,7 +226,8 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9)
     iterations = 0
 
     for name in searched:
-        adjusted.setdefault(name, body.BASELINES[name].baseline)
+        low, high = searched_bounds[name]
+        adjusted[name] = min(high, max(low, adjusted.get(name, body.BASELINES[name].baseline)))
 
     # A value a healthy person could have is a person, not a disease. Before
     # any mechanism is considered, see whether one of this patient's own
@@ -238,11 +253,12 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9)
 
     # Stage one: coordinate descent over mechanism severity. Each mechanism is
     # scanned on a grid, then the grid is narrowed around the best point.
+    # Stage two then absorbs the remainder into set-points, and the pair is
+    # repeated: until a set-point has taken up what it can, a target it will
+    # absorb would otherwise pull the mechanisms away from the true answer.
     bounds = {name: (0.0, limits[name]) for name in limits}
-    bounds.update({name: (body.BASELINES[name].minimum, body.BASELINES[name].maximum)
-                   for name in searched})
-    span = dict(bounds)
-
+    del best
+    bounds.update(searched_bounds)
     def read(name):
         return severities[name] if name in limits else adjusted[name]
 
@@ -252,7 +268,10 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9)
         else:
             adjusted[name] = value
 
-    for _ in range(rounds):
+    for cycle in range(cycles):
+      span = dict(bounds)
+      best = _cost(_evaluate(severities, adjusted), targets, severities.values())
+      for _ in range(rounds):
         improved = False
         for name in order:
             low, high = span[name]
@@ -274,13 +293,12 @@ def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9)
         if not improved:
             break
 
-    # Stage two: move the patient's own set-points, within their healthy range,
-    # to absorb what the disease could not explain. A kernel reporting a
-    # haemoglobin of 118 in a well patient is a person, not a disease.
-    values = _evaluate(severities, adjusted)
-    for target in sorted(targets):
+      # Stage two: move the patient's own set-points, within their healthy
+      # range, to absorb what the disease could not explain.
+      values = _evaluate(severities, adjusted)
+      for target in sorted(targets):
         setpoint = SETPOINT_FOR.get(target)
-        if setpoint is None or setpoint in fixed:
+        if setpoint is None or setpoint in fixed or setpoint in searched:
             continue
         wanted = targets[target]
         if _error(target, wanted, values[target]) <= 1:

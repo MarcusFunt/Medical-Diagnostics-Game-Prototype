@@ -386,6 +386,29 @@ class SymptomTest(unittest.TestCase):
 
 
 class FittingTest(unittest.TestCase):
+    def test_a_bounded_duration_is_respected(self):
+        result = fitting.fit({"haemoglobin": 109.0, "ferritin": 3.0},
+                             {"iron_deficiency": 1.0},
+                             {"age_years": 31.0, "male": 0.0},
+                             adjustable={"elapsed_hours": (4380.0, 8760.0)})
+        self.assertGreaterEqual(result.baselines["elapsed_hours"], 4380.0)
+        self.assertLessEqual(result.baselines["elapsed_hours"], 8760.0)
+        with self.assertRaises(ValueError):
+            fitting.fit({"haemoglobin": 109.0}, {"iron_deficiency": 1.0},
+                        adjustable={"elapsed_hours": (0.0, 1e9)})
+
+    def test_the_same_stores_can_mean_different_anaemias(self):
+        """Empty stores with brisk absorption are not empty stores without it."""
+        brisk = body.evaluate({"iron_deficiency": 0.95},
+                              {"elapsed_hours": 8760.0,
+                               "iron_absorption_reserve": 1.6}).values
+        poor = body.evaluate({"iron_deficiency": 0.95},
+                             {"elapsed_hours": 8760.0,
+                              "iron_absorption_reserve": 0.4}).values
+        self.assertLess(brisk["ferritin"], 5)
+        self.assertLess(poor["ferritin"], 5)
+        self.assertGreater(brisk["haemoglobin"] - poor["haemoglobin"], 50)
+
     def test_a_partial_kernel_is_solved_to_mechanisms(self):
         result = fitting.fit({"sodium": 118.0, "urine_osmolality": 620.0},
                              ["water_retention"], {"elapsed_hours": 120.0})
@@ -499,15 +522,25 @@ class KernelShapeTest(unittest.TestCase):
                               "temperature": 36.7, "pulse_oximetry": 100.0},
                              {"iron_deficiency": 1.0, "menstrual_iron_loss": 1.0,
                               "chronic_blood_loss": 1.0},
-                             baselines, adjustable=("elapsed_hours",))
-        self.assertEqual(result.unmatched, ())
+                             baselines,
+                             # The report gives no duration, but the history
+                             # makes the deficit chronic, so the fit may settle
+                             # one only within the last six months to a year.
+                             adjustable={"iron_absorption_reserve": None,
+                                         "elapsed_hours": (4380.0, 8760.0)})
         self.assertTrue(result.mechanisms)
-        # The report gives no duration for the anaemia, so the fit settles one.
-        # Empty stores beside a haemoglobin of 109 can only mean the loss has
-        # not been running long.
-        self.assertLess(result.baselines["elapsed_hours"], 2000)
+        # Known limit, recorded rather than fitted away. Held to a chronic
+        # duration, 19 of the 20 reported values match and the haemoglobin
+        # lands about 7% low: in this model a serum iron of 3.9 umol/L forces
+        # a lower haemoglobin than this patient actually had. The fit reaches
+        # 109 exactly only by making the deficit a fortnight old, which
+        # contradicts the report, so the shortfall is left visible.
+        self.assertEqual(result.unmatched, ("haemoglobin",))
+        self.assertGreater(result.values["haemoglobin"], 109.0 * 0.92)
+        self.assertGreaterEqual(result.baselines["elapsed_hours"], 4380.0)
         # Nothing in the kernel mentions the chemistry, the thyroid or the
         # inflammatory markers, and all of them have to come out normal.
+        self.assertAlmostEqual(result.values["ferritin"], 3.0, delta=0.2)
         self.assertTrue(_in(result.values["sodium"], 135, 145))
         self.assertTrue(_in(result.values["thyrotropin"], 0.4, 4.0))
         self.assertTrue(_in(result.values["c_reactive_protein"], 0.2, 5))
@@ -527,8 +560,8 @@ class KernelShapeTest(unittest.TestCase):
         """Published cases reach a haemoglobin that would once have failed to fit."""
         result = fitting.fit({"haemoglobin": 25.0, "mcv": 62.0, "ferritin": 2.0},
                              {"iron_deficiency": 1.0, "chronic_blood_loss": 1.0},
-                             {"age_years": 44.0, "male": 0.0},
-                             adjustable=("elapsed_hours",))
+                             {"age_years": 44.0, "male": 0.0, "elapsed_hours": 8760.0},
+                             adjustable=("iron_absorption_reserve",))
         self.assertEqual(result.unmatched, ())
         self.assertGreater(result.values["heart_rate"], 90)
 
