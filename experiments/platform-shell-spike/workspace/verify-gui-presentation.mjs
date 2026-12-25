@@ -50,6 +50,12 @@ try {
       await page.evaluate(()=>window.scrollTo(0,0));
       const size=await page.evaluate(()=>[document.documentElement.clientWidth,document.documentElement.scrollWidth]);
       assert.ok(size[1]<=size[0]+1,name+" overflows at "+width+": "+size);
+      if(!baseline&&width<=390){
+        const navLayout=await page.getByRole("navigation",{name:"Workspace sections"}).evaluate(el=>({height:el.getBoundingClientRect().height,buttons:[...el.querySelectorAll("button")].map(b=>({width:b.getBoundingClientRect().width,height:b.getBoundingClientRect().height,iconVisible:!!b.querySelector(".work-nav-icon svg")?.getBoundingClientRect().width,label:b.getAttribute("aria-label")}))}));
+        assert.ok(navLayout.height<=112,"Mobile navigation fits in two compact rows, not a tall menu: "+JSON.stringify(navLayout));
+        assert.equal(navLayout.buttons.length,9);
+        assert.ok(navLayout.buttons.every(b=>b.height>=44&&b.width>=44&&b.iconVisible&&b.label),"All mobile destinations remain usable with labels and icons");
+      }
       if(out) await page.screenshot({path:join(out,name+"-"+width+".png")});
     }
     await page.setViewportSize({width:1440,height:900});

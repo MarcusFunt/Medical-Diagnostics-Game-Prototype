@@ -61,6 +61,8 @@ const navGroups = [
 ];
 
 
+const shortNavLabels:Record<Section,string>={library:"Cases",progress:"Progress",overview:"Ward",interview:"History",examinations:"Exam",investigations:"Tests",reasoning:"Reason", "data-sources":"Sources",developer:"Tools"};
+
 function Sidebar({ state, section, navigate }: {
   state: Snapshot; section: Section; navigate: (id: Section) => void;
 }) {
@@ -70,11 +72,11 @@ function Sidebar({ state, section, navigate }: {
     <nav aria-label="Workspace sections" className="work-nav">
       {navGroups.map(group => <div className="work-nav-group" key={group.title}>
         <p className="work-nav-caption">{group.title}</p>
-        {sections.filter(s => group.ids.includes(s.id)).map(s => <button key={s.id} aria-current={section === s.id ? "page" : undefined}
+        {sections.filter(s => group.ids.includes(s.id)).map(s => <button key={s.id} aria-label={s.label} aria-current={section === s.id ? "page" : undefined}
         disabled={state.busy || state.phase !== "ready" ||
           (s.id !== "library" && s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && s.id !== "progress" && !state.projection) ||
           (s.id === "examinations" && !state.projection?.data.clinical)} onClick={() => navigate(s.id)}>
-          <span className="work-nav-icon" aria-hidden="true"><GameIcon name={s.id}/></span><span>{s.label}</span>
+          <span className="work-nav-icon" aria-hidden="true"><GameIcon name={s.id}/></span><span className="work-nav-label">{s.label}</span><span className="work-nav-short" aria-hidden="true">{shortNavLabels[s.id]}</span>
         </button>)}
       </div>)}
     </nav>
@@ -174,6 +176,7 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
   return <div className="work-interview-layout">
     <section className="work-card work-interview-composer" aria-label="Patient interview">
       <h2>Patient interview</h2>
+      {!!history.length && <a className="work-history-jump" href="#latest-patient-answer">Read latest response</a>}
       <div className="work-interview-scene"><RoomArtwork/><div><span className="work-context-caption">At the bedside</span><p className="work-muted">Patient statements are subjective reports from the fictional encounter.</p></div></div>
       {clinical && <p>Questions are answered from the patient’s case history.</p>}
       <p role="status">{state.auth.connected
@@ -209,7 +212,6 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
         </button>
       </div>}
       {state.interviewIssue && <p className="work-recovery" role="alert">{state.interviewIssue}</p>}
-      {!!history.length && <a className="work-history-jump" href="#latest-patient-answer">Read latest response</a>}
     </section>
     <section className="work-card work-transcript" aria-label="Interview history">
       <div className="work-card-heading"><h2>Interview history</h2><span className="work-transcript-count">{history.length} {history.length===1?"turn":"turns"}</span></div>
@@ -532,6 +534,7 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
   ];
   const missing = draft.cited.filter(id => !released.some(item => item.id === id));
   return <section className="work-card"><h2>Prepare a diagnosis</h2>
+    {clinical && <a className="work-diagnosis-jump" href="#diagnosis-fields">Jump to diagnosis fields</a>}
     {clinical&&<section className="work-desk-banner" aria-label="Reasoning desk"><RoomArtwork variant="desk"/>
       <div><span className="work-hero-kicker">Clinical desk / Case review</span><p>Connect observations to your differential. Only evidence you have recorded is available for citation.</p></div>
     </section>}
@@ -541,7 +544,6 @@ function Reasoning({ state, view, session, startReview, error, busy }: {
       In judgment practice, you can defer a specific diagnosis; choosing this option clears the alternative and concurrent diagnoses. It is not a guess: cite the completed core investigations, offered examinations and grounded patient-history reports. Deferral is credited only when the available evidence does not support a modeled conclusion.
     </p>}
     <form className={clinical?"work-form work-reasoning-form":"work-form"} onSubmit={event => { event.preventDefault(); startReview(); }}>
-      {clinical && <a className="work-diagnosis-jump" href="#diagnosis-fields">Jump to diagnosis fields</a>}
       <fieldset className={clinical?"work-reasoning-grid":undefined} disabled={disabled}>
         {(clinical || p.data.platform || p.data.pulse_investigations) && <fieldset className="work-evidence"><legend>{clinical ? "Recorded clinical evidence" : "Released artifact evidence"}</legend>
           {clinical && <ClinicalCitationList key={p.target_id} items={clinical.evidence} cited={draft.cited}

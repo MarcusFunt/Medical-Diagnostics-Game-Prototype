@@ -802,3 +802,18 @@ svg.work-progress-segments { display:block;width:100%;height:12px;border-radius:
   .work-lab-table-scroll th:nth-child(2) { width:28%; }
   .work-lab-table-scroll th,.work-lab-table-scroll td { padding:.35rem .25rem;font-size:.81rem; }
 }
+
+/* Compact game-style phone navigation. Visible short labels support the full
+   accessible names; the same controls remain keyboard and touch operable. */
+.work-nav-short { display:none; }
+@media(max-width:720px) {
+  .work-sidebar .work-nav { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.15rem; }
+  .work-sidebar .work-nav button { flex-direction:column;justify-content:center;align-items:center;gap:.22rem;min-height:48px;padding:.3rem .1rem;font-size:.68rem;line-height:1.04; }
+  .work-sidebar .work-nav-icon { display:inline-grid;place-items:center;width:20px;height:20px;font-size:1rem; }
+  .work-sidebar .work-nav-icon svg { width:18px;height:18px; }
+  .work-nav-label { display:none; }
+  .work-nav-short { display:inline-block;max-width:100%;overflow-wrap:normal; }
+  .work-sidebar button[aria-current="page"] .work-nav-icon { color:#b9f1dc; }
+  .work-history-jump,.work-diagnosis-jump { align-items:center;justify-content:center;min-height:44px;padding:.35rem .65rem;background:#e4f2ee;border-radius:.5rem;border:1px solid #badbd5;text-decoration:none;margin:.45rem 0 .1rem; }
+  .work-history-jump,.work-diagnosis-jump { display:inline-flex; }
+}
