@@ -224,10 +224,10 @@ DERIVED = {
     "iron_stores": Variable("1", 0, 1),
     "iron_availability": Variable("1", 0.03, 1.05),
     "erythropoietin_drive": Variable("1", 0.3, 1.6),
-    "marrow_output": Variable("1", 0.1, 1.3),
-    "red_cell_mass_ratio": Variable("1", 0.2, 1.2),
+    "marrow_output": Variable("1", 0.03, 1.3),
+    "red_cell_mass_ratio": Variable("1", 0.04, 1.2),
     # Full blood count
-    "haemoglobin": Variable("g/L", 25, 225),
+    "haemoglobin": Variable("g/L", 10, 225),
     "mcv": Variable("fL", 58, 128),
     "red_cells": Variable("10^12/L", 0.8, 7.5),
     "haematocrit": Variable("%", 8, 68),
@@ -438,13 +438,13 @@ _PHYSIOLOGY_RULES = (
        ("marrow_reserve", "iron_availability", "inflammation_drive", "marrow_suppression_drive",
         "megaloblastic_drive", "erythropoietin_drive", "undernutrition_drive", "thyroid_deficit_drive"), "1",
        lambda v: _clamp(v["marrow_reserve"]
-                        * (1 - 0.44 * (1 - v["iron_availability"]))
+                        * (1 - 0.93 * (1 - v["iron_availability"]) ** 2.6)
                         * (1 - 0.16 * v["inflammation_drive"])
                         * (1 - 0.62 * v["marrow_suppression_drive"])
                         * (1 - 0.42 * v["megaloblastic_drive"])
                         * (1 - 0.12 * v["undernutrition_drive"])
                         * (1 - 0.08 * v["thyroid_deficit_drive"])
-                        * v["erythropoietin_drive"], 0.1, 1.3)),
+                        * v["erythropoietin_drive"], 0.03, 1.3)),
     # A hypoproliferative anaemia takes weeks to appear, haemolysis days, and a
     # bleed shows only once plasma has refilled. Pneumonia on day one does not
     # come with the anaemia of chronic disease.
@@ -457,12 +457,12 @@ _PHYSIOLOGY_RULES = (
         "plasma_refill", "anaemia_progress"), "1",
        lambda v: _clamp(1 - (1 - v["marrow_output"]) * v["anaemia_progress"]
                         - 0.46 * v["haemolysis_drive"] * v["haemolysis_progress"]
-                        - 0.42 * v["blood_loss_drive"] * v["plasma_refill"], 0.2, 1.2)),
+                        - 0.42 * v["blood_loss_drive"] * v["plasma_refill"], 0.04, 1.2)),
     # ---- Full blood count ------------------------------------------------
     # Concentration, not mass: dehydration raises it and water retention lowers it.
     _r("haemoglobin", ("baseline_haemoglobin", "red_cell_mass_ratio", "dilution_factor"), "g/L",
        lambda v: _clamp(v["baseline_haemoglobin"] * v["red_cell_mass_ratio"] / v["dilution_factor"],
-                        25, 225)),
+                        10, 225)),
     _r("mcv", ("baseline_mcv", "iron_stores", "megaloblastic_drive", "alcohol_drive",
                "inflammation_drive", "thyroid_deficit_drive", "anaemia_progress"), "fL",
        lambda v: _clamp(v["baseline_mcv"]
@@ -568,9 +568,9 @@ _PHYSIOLOGY_RULES = (
     _r("oxygen_demand", ("haemoglobin", "baseline_haemoglobin", "temperature", "baseline_temperature",
                          "thyroid_excess_drive", "thyroid_deficit_drive", "infection_drive"), "1",
        lambda v: _clamp(1
-                        + 0.55 * max(0.0, 1 - v["haemoglobin"] / v["baseline_haemoglobin"])
+                        + 0.80 * max(0.0, 1 - v["haemoglobin"] / v["baseline_haemoglobin"])
                         + 0.09 * max(0.0, v["temperature"] - v["baseline_temperature"])
-                        + 0.35 * v["thyroid_excess_drive"] - 0.18 * v["thyroid_deficit_drive"]
+                        + 0.35 * v["thyroid_excess_drive"] - 0.26 * v["thyroid_deficit_drive"]
                         + 0.12 * v["infection_drive"], 0.7, 2.4)),
     _r("heart_rate", ("baseline_heart_rate", "oxygen_demand", "stroke_volume_ratio",
                       "volume_loss_drive", "blood_loss_drive", "hypoxic_drive", "acidosis_shift"), "1/min",

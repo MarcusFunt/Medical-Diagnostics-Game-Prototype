@@ -174,7 +174,7 @@ def _solve_setpoint(severities, adjusted, target, wanted, steps=28):
     return error
 
 
-def fit(targets, candidates, baselines=None, *, rounds=6, grid=9):
+def fit(targets, candidates, baselines=None, *, adjustable=(), rounds=6, grid=9):
     """Search for the patient that reproduces `targets`.
 
     `targets` maps an observable name to the value the kernel states.
@@ -182,6 +182,10 @@ def fit(targets, candidates, baselines=None, *, rounds=6, grid=9):
     of names or as a mapping from name to an upper bound on severity.
     `baselines` fixes individual set-points that are already known, such as a
     reported weight; the fit leaves those alone.
+    `adjustable` names set-points the source does not state and the fit may
+    search alongside severity, `elapsed_hours` above all: how long an illness
+    has been running decides how far its consequences have developed, and a
+    case report very often does not say.
     """
     if (not isinstance(targets, Mapping) or not targets
             or any(name not in body.DERIVED or not _finite(value)
@@ -195,14 +199,20 @@ def fit(targets, candidates, baselines=None, *, rounds=6, grid=9):
                           for name, limit in limits.items())):
         raise ValueError("invalid fit candidates")
     fixed = dict(baselines or {})
-    unknown = set(fixed) - body.BASELINE_KEYS
+    unknown = (set(fixed) | set(adjustable)) - body.BASELINE_KEYS
     if unknown:
         raise ValueError("unknown baseline: " + ", ".join(sorted(unknown)))
+    searched = tuple(sorted(set(adjustable)))
+    for name in searched:
+        fixed.pop(name, None)
 
-    order = tuple(sorted(limits))
-    severities = {name: 0.0 for name in order}
+    order = tuple(sorted(limits)) + searched
+    severities = {name: 0.0 for name in order if name in limits}
     adjusted = dict(fixed)
     iterations = 0
+
+    for name in searched:
+        adjusted.setdefault(name, body.BASELINES[name].baseline)
 
     # A value a healthy person could have is a person, not a disease. Before
     # any mechanism is considered, see whether one of this patient's own
@@ -228,25 +238,39 @@ def fit(targets, candidates, baselines=None, *, rounds=6, grid=9):
 
     # Stage one: coordinate descent over mechanism severity. Each mechanism is
     # scanned on a grid, then the grid is narrowed around the best point.
-    span = {name: (0.0, limits[name]) for name in order}
+    bounds = {name: (0.0, limits[name]) for name in limits}
+    bounds.update({name: (body.BASELINES[name].minimum, body.BASELINES[name].maximum)
+                   for name in searched})
+    span = dict(bounds)
+
+    def read(name):
+        return severities[name] if name in limits else adjusted[name]
+
+    def write(name, value):
+        if name in limits:
+            severities[name] = value
+        else:
+            adjusted[name] = value
+
     for _ in range(rounds):
         improved = False
         for name in order:
             low, high = span[name]
-            current = severities[name]
+            floor, ceiling = bounds[name]
+            current = read(name)
             step = (high - low) / (grid - 1)
             for index in range(grid):
                 trial = low + index * step
                 if trial == current:
                     continue
-                severities[name] = trial
+                write(name, trial)
                 iterations += 1
                 cost = _cost(_evaluate(severities, adjusted), targets, severities.values())
                 if cost < best - 1e-12:
                     best, current, improved = cost, trial, True
-            severities[name] = current
-            width = max(step, limits[name] / 64)
-            span[name] = (max(0.0, current - width), min(limits[name], current + width))
+            write(name, current)
+            width = max(step, (ceiling - floor) / 64)
+            span[name] = (max(floor, current - width), min(ceiling, current + width))
         if not improved:
             break
 

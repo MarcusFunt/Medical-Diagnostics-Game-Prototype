@@ -499,9 +499,13 @@ class KernelShapeTest(unittest.TestCase):
                               "temperature": 36.7, "pulse_oximetry": 100.0},
                              {"iron_deficiency": 1.0, "menstrual_iron_loss": 1.0,
                               "chronic_blood_loss": 1.0},
-                             baselines)
+                             baselines, adjustable=("elapsed_hours",))
         self.assertEqual(result.unmatched, ())
         self.assertTrue(result.mechanisms)
+        # The report gives no duration for the anaemia, so the fit settles one.
+        # Empty stores beside a haemoglobin of 109 can only mean the loss has
+        # not been running long.
+        self.assertLess(result.baselines["elapsed_hours"], 2000)
         # Nothing in the kernel mentions the chemistry, the thyroid or the
         # inflammatory markers, and all of them have to come out normal.
         self.assertTrue(_in(result.values["sodium"], 135, 145))
@@ -518,6 +522,15 @@ class KernelShapeTest(unittest.TestCase):
         smoker = body.evaluate(heavy).values
         former = body.evaluate(quit_long_ago).values
         self.assertLess(smoker["peak_flow_ratio"], former["peak_flow_ratio"])
+
+    def test_a_profound_anaemia_is_reachable(self):
+        """Published cases reach a haemoglobin that would once have failed to fit."""
+        result = fitting.fit({"haemoglobin": 25.0, "mcv": 62.0, "ferritin": 2.0},
+                             {"iron_deficiency": 1.0, "chronic_blood_loss": 1.0},
+                             {"age_years": 44.0, "male": 0.0},
+                             adjustable=("elapsed_hours",))
+        self.assertEqual(result.unmatched, ())
+        self.assertGreater(result.values["heart_rate"], 90)
 
     def test_the_illness_wins_where_it_and_the_history_name_the_same_mechanism(self):
         import body_spec

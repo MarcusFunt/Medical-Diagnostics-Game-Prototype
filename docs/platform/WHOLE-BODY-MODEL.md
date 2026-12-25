@@ -120,6 +120,13 @@ Error is measured in tolerances, not per cent: 0.03 for arterial pH, 1.5 mmol/L
 for sodium, 2 points for pulse oximetry, 6% elsewhere. The search is
 deterministic, so one kernel always yields one patient.
 
+Set-points the source does not state can be searched alongside severity, and
+`elapsed_hours` is the one that matters most: how long an illness has been
+running decides how far its consequences have developed, and a case report very
+often does not say. It is what lets an empty ferritin sit beside a haemoglobin
+of 109, which is an everyday combination and impossible if the two are tied to
+stores alone.
+
 What it cannot match it names. A kernel the body cannot reproduce is a fact
 about the model's coverage and is returned rather than approximated.
 
@@ -167,6 +174,20 @@ appears without anyone authoring it.
   corticotropin.
 - **Fitting.** Determinism, parsimony, derivation of the unstated rest of the
   patient, and honest reporting of an unreachable kernel.
+
+### Reachable severity
+
+Iron availability acts on the marrow through a steep curve rather than a
+linear term: stores empty first with the haemoglobin nearly held, and only
+then does it fall away. This is the order the measurements change in, and it
+is what makes a published haemoglobin of 18 g/L reachable; a linear term
+stopped at about 80.
+
+Note what "severity 1.0" means for a depletion mechanism. Stores cannot be
+emptier than empty, so a ferritin of 3 µg/L pins the mechanism at its ceiling
+whatever else is true, and the severity of the resulting anaemia then comes
+from duration rather than from a higher number. A fitted severity of 1.0 is
+therefore not by itself evidence that the model has run out of range.
 
 ## Limits
 
