@@ -53,6 +53,16 @@ function encounterKind(state:Snapshot) {
   return recoveryBlocked(state)?"Restore blocked":!state.projection?"No encounter selected":
     state.projection.data.clinical?"Fictional clinical case":"Engineering fixture";
 }
+const navGroups = [
+  { title: "Practice", ids: ["library", "progress"] },
+  { title: "Patient chart", ids: ["overview", "interview", "examinations", "investigations", "reasoning"] },
+  { title: "Workbench", ids: ["data-sources", "developer"] },
+];
+const navIcons: Record<Section, string> = {
+  library:"▤", overview:"◉", interview:"▱", examinations:"✚",
+  investigations:"⌕", reasoning:"◇", progress:"▥", "data-sources":"▧", developer:"⌘",
+};
+
 function Sidebar({ state, section, navigate }: {
   state: Snapshot; section: Section; navigate: (id: Section) => void;
 }) {
@@ -60,10 +70,15 @@ function Sidebar({ state, section, navigate }: {
     <div className="work-brand"><span className="work-mark" aria-hidden="true">+</span>
       <div><strong>Medical Diagnostics</strong><small>Clinical workspace</small></div></div>
     <nav aria-label="Workspace sections" className="work-nav">
-      {sections.map(s => <button key={s.id} aria-current={section === s.id ? "page" : undefined}
+      {navGroups.map(group => <div className="work-nav-group" key={group.title}>
+        <p className="work-nav-caption">{group.title}</p>
+        {sections.filter(s => group.ids.includes(s.id)).map(s => <button key={s.id} aria-current={section === s.id ? "page" : undefined}
         disabled={state.busy || state.phase !== "ready" ||
           (s.id !== "library" && s.id !== "overview" && s.id !== "developer" && s.id !== "data-sources" && s.id !== "progress" && !state.projection) ||
-          (s.id === "examinations" && !state.projection?.data.clinical)} onClick={() => navigate(s.id)}>{s.label}</button>)}
+          (s.id === "examinations" && !state.projection?.data.clinical)} onClick={() => navigate(s.id)}>
+          <span className="work-nav-icon" aria-hidden="true">{navIcons[s.id]}</span><span>{s.label}</span>
+        </button>)}
+      </div>)}
     </nav>
     <div className="work-side-group work-current-summary">
       <h2>Current encounter</h2>
@@ -75,6 +90,27 @@ function Sidebar({ state, section, navigate }: {
     <div className="work-side-group"><a href="/models/">Open model lab</a></div>
     <a className="work-legacy-link" href="/">Open existing player</a>
   </aside>;
+}
+
+// Render only the committed, player-safe presentation; never the hidden case model.
+function PatientContext({ projection }: { projection: Projection }) {
+  const c = projection.data.clinical!;
+  const v = c.current_vitals;
+  const pending = c.orders.filter(o => ["ordered", "processing"].includes(o.status)).length;
+  return <section className="work-patient-context" aria-label="Current patient context">
+    <div className="work-patient-identity"><span className="work-context-caption">Current patient</span>
+      <strong>{c.presentation.chief_complaint}</strong>
+      <small>{c.presentation.age} years · {c.presentation.sex} · {c.presentation.setting}</small>
+    </div>
+    <dl className="work-context-vitals" aria-label="Committed current observations">
+      <div><dt>Pulse</dt><dd>{v.heart_rate}<small> /min</small></dd></div>
+      <div><dt>BP</dt><dd>{v.blood_pressure}<small> mmHg</small></dd></div>
+      <div><dt>SpO₂</dt><dd>{v.spo2_percent}<small>%</small></dd></div>
+      <div><dt>Resp.</dt><dd>{v.respiratory_rate}<small> /min</small></dd></div>
+      <div><dt>Temp.</dt><dd>{v.temperature_c}<small> °C</small></dd></div>
+    </dl>
+    <div className="work-context-counts"><span>{c.evidence.length} recorded observations</span><span>{pending} pending {pending === 1 ? "investigation" : "investigations"}</span></div>
+  </section>;
 }
 
 function DataSources({ state }: { state: Snapshot }) {
@@ -150,7 +186,7 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
       <div className="work-actions">
         {state.auth.provider ? <a href="/models/">Configure {state.auth.provider} in model lab</a> : state.auth.connected
           ? <button className="work-secondary" disabled={locked} onClick={() => void client.signOut()}>Disconnect interview</button>
-          : <button disabled={locked} onClick={signIn}>Sign in to interview</button>}
+          : <button className={clinical?"work-secondary":undefined} disabled={locked} onClick={signIn}>Sign in to interview</button>}
       </div>
       {!active && <p className="work-recovery">This encounter cannot accept new interview questions.</p>}
       <form className="work-form" onSubmit={event => { event.preventDefault(); void client.askPatient(clinical && useModel); }}>
@@ -161,7 +197,7 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
             onChange={event => client.setInterviewQuestion(event.target.value)} />
           <small id="patient-question-help">Up to {clinical ? 2000 : 500} characters · {state.interviewQuestion.length} / {clinical ? 2000 : 500}.
             {clinical ? " Ask several questions together. Up to 24 parts are supported." : ""} Draft saved in this tab.</small>
-          {clinical && <label><input type="checkbox" checked={useModel} disabled={!state.auth.connected}
+          {clinical && <label className="work-check-label"><input type="checkbox" checked={useModel} disabled={!state.auth.connected}
             onChange={event => setUseModel(event.target.checked)} /> Use connected model to interpret the question</label>}
           <button type="submit" disabled={((!clinical || useModel) && !state.auth.connected) || state.interviewDraftError || !state.interviewQuestion.trim()}>
             Ask patient
@@ -179,11 +215,11 @@ function Interview({ state, signIn }: { state: Snapshot; signIn: () => void }) {
     <section className="work-card" aria-label="Interview history">
       <h2>Interview history</h2>
       {history.length ? <ol className="work-interview-history">{history.map((turn, index) =>
-        <li key={index}><p><strong>Question</strong> · {formatTime(turn.at_ms)}</p>
-          <p className="work-interview-text">{turn.question}</p>
-          <p><strong>Patient · subjective report</strong></p>
+        <li key={index}><div className="work-chat-question"><p><strong>Question</strong> · {formatTime(turn.at_ms)}</p>
+          <p className="work-interview-text">{turn.question}</p></div>
+          <div className="work-chat-answer"><p><strong>Patient · subjective report</strong></p>
           <p className="work-interview-text">{turn.answer}</p>
-          {turn.evidence_id&&<EvidenceCitationToggle id={turn.evidence_id} label="Patient report"/>}
+          {turn.evidence_id&&<EvidenceCitationToggle id={turn.evidence_id} label="Patient report"/>}</div>
         </li>)}</ol> : <p>No patient responses have been recorded.</p>}
     </section>
   </>;
@@ -733,6 +769,9 @@ function App() {
           section === "library" ? "Choose an assessment or return to an existing encounter" : section === "progress" ? "Validated fictional practice history" : state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
       </div>{section !== "developer" && section !== "progress" && section !== "library" && state.projection && !recoveryBlocked(state) && <div className="work-clock"><span>Clinical time</span><strong>{state.projection?.data.clinical ? clinicalTime(state.projection.elapsed_ms) : formatTime(state.projection?.elapsed_ms)}</strong></div>}</header>
       {section !== "developer" && <div className="work-notice" role="status" aria-live="polite">{state.message}</div>}
+      {state.phase === "ready" && !state.issue && projection?.data.clinical && projection.status === "active" && !recoveryBlocked(state) &&
+        ["interview","examinations","investigations","reasoning"].includes(section) &&
+        <PatientContext projection={projection} />}
       {["overview","interview","examinations","investigations","reasoning"].includes(section)&&
         !recoveryBlocked(state)&&state.projection?.data.clinical&&trajectoryAtHorizon(state.projection.elapsed_ms)&&
         <p className="work-recovery" role="note" aria-label="Model time boundary">
@@ -756,7 +795,7 @@ function App() {
       </section>}
       {signInResult === "failed" && section === "interview" &&
         <p className="work-recovery" role="alert">Sign-in did not complete. You can try again.</p>}
-      {section === "library" && <CaseLibrary state={state} enabled={client.canAct()} select={id=>void select(id)} start={(id,provider,condition)=>void start(id,provider,condition)} />}
+      {section === "library" && <CaseLibrary state={state} enabled={client.canAct()} select={id=>void select(id)} resume={()=>navigate("overview")} start={(id,provider,condition)=>void start(id,provider,condition)} />}
       {section === "overview" && <Overview projection={state.projection} navigate={navigate} />}
       {section === "data-sources" && <DataSources state={state} />}
       {section === "progress" && <LearningProgress summary={state.clinicalProgress} refresh={() => void client.refresh()} canRefresh={client.canAct()} />}

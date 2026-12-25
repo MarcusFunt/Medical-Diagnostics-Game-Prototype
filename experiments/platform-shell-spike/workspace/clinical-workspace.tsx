@@ -15,14 +15,15 @@ export function clinicalTime(ms: number) {
   return hours ? hours + " h" + (minutes % 60 ? " " + minutes % 60 + " min" : "") : minutes + " min";
 }
 
-function Vitals({ value }: { value: ClinicalVitals }) {
+function Vitals({ value, tiles=false }: { value: ClinicalVitals; tiles?:boolean }) {
   const values = [
     ["Temperature", value.temperature_c + " °C"], ["Respiratory rate", value.respiratory_rate + " /min"],
     ["SpO₂", value.spo2_percent + "%"], ["Pulse", value.heart_rate + " /min"],
     ["Blood pressure", value.blood_pressure + " mmHg"],
   ];
-  return <dl className="work-review-details">{values.map(([label, reading]) =>
-    <React.Fragment key={label}><dt>{label}</dt><dd>{reading}</dd></React.Fragment>)}</dl>;
+  return <dl className={tiles?"work-vital-tiles":"work-review-details"}>{values.map(([label, reading]) =>
+    tiles ? <div key={label}><dt>{label}</dt><dd>{reading}</dd></div> :
+      <React.Fragment key={label}><dt>{label}</dt><dd>{reading}</dd></React.Fragment>)}</dl>;
 }
 
 export function ClinicalOverview({ projection, navigate }: {
@@ -31,10 +32,10 @@ export function ClinicalOverview({ projection, navigate }: {
   const c = projection.data.clinical!;
   const focusedJudgment=["focused-judgment/adrenal/1","focused-judgment/thyroid/1","focused-judgment/nutrition/1"].includes(c.presentation.practice_version ?? "");
   return <>
-    <section className="work-card"><h2>Presenting patient</h2>
-      <p><strong>{c.presentation.chief_complaint}</strong></p>
+    <section className="work-card work-presenting"><h2>Presenting patient</h2>
+      <p className="work-complaint"><strong>{c.presentation.chief_complaint}</strong></p>
       <p>{c.presentation.age} years · {c.presentation.sex} · {c.presentation.setting}</p>
-      <h3>Current observations</h3><Vitals value={c.current_vitals} />
+      <h3>Current observations</h3><Vitals value={c.current_vitals} tiles />
       <p className="work-muted">Fictional teaching encounter. Findings and results share a versioned case model.</p>
       {c.presentation.practice_version && projection.status === "active" &&
         <p className="work-muted">{focusedJudgment
@@ -248,13 +249,7 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
       <div className="work-actions"><button className="work-secondary" onClick={()=>jump("clinical-orders")}>View orders</button>
         <button className="work-secondary" onClick={()=>jump("clinical-released")}>View released reports</button></div>
       {!filtered.length&&<p>No matching investigation choices.</p>}
-      <ul className="work-list">{filtered.map(test => {
-        const pending = c.orders.some(o => o.test_id === test.id && ["ordered", "processing"].includes(o.status));
-        return <li key={test.id}><strong>{test.label}</strong>
-          <button disabled={disabled || pending} onClick={() =>
-            void client.command("order_clinical_investigation", { test_id: test.id })}>Order</button></li>;
-      })}</ul>
-      <div className="work-actions" aria-label="Advance clinical time">
+      <div className="work-actions work-time-actions" role="group" aria-label="Advance clinical time">
         {[["5 min", 300000], ["15 min", 900000], ["1 h", 3600000]].map(([label, duration]) =>
           <button key={label} className="work-secondary" disabled={disabled}
             onClick={() => void client.command("wait", { duration_ms: duration })}>Advance {label}</button>)}
@@ -265,6 +260,12 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
         }}>Advance to next expected report ({clinicalTime(next.durationMs)})</button>}
       </div>
       {next&&<p className="work-muted">{next.count} pending report{next.count===1?"":"s"} expected at {clinicalTime(next.atMs)}. Other scheduled activity may occur; no report is guaranteed until released.</p>}
+      <ul className="work-list work-investigation-catalog">{filtered.map(test => {
+        const pending = c.orders.some(o => o.test_id === test.id && ["ordered", "processing"].includes(o.status));
+        return <li key={test.id}><strong>{test.label}</strong>
+          <button disabled={disabled || pending} onClick={() =>
+            void client.command("order_clinical_investigation", { test_id: test.id })}>Order</button></li>;
+      })}</ul>
     </section>
     <section className="work-card"><h2 id="clinical-orders" tabIndex={-1}>Investigation orders</h2>
       {c.orders.length ? <ul className="work-list">{c.orders.map(order => {

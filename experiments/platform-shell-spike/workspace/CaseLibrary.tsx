@@ -3,20 +3,20 @@ import type { Snapshot } from "./client.mjs";
 import { formatTime } from "./view-model.mjs";
 import { groupGenerationRoutes,indexCaseLibrary,libraryWindow,LIBRARY_BATCH } from "./case-library.mjs";
 
-type Props={state:Snapshot;enabled:boolean;select:(id:string)=>void;start:(id:string,provider?:string,condition?:string)=>void};
+type Props={state:Snapshot;enabled:boolean;select:(id:string)=>void;resume:()=>void;start:(id:string,provider?:string,condition?:string)=>void};
 type Route=Snapshot["generationRoutes"][number];
 const statusLabel=(status:string)=>status==="encounter_complete"?"Completed":status==="restore_blocked"?"Restore blocked":status==="active"?"Active":status;
 
 function RouteCard({route,start,enabled,recommended=false}:{route:Route;start:Props["start"];enabled:boolean;recommended?:boolean}){
   return <article className={recommended?"work-case-card work-case-featured":"work-case-card"}>
-    {recommended&&<span className="work-case-tag">Newest mixed practice format</span>}
-    <h3>{route.label.replace(/^(Start |Generate )/,"")}</h3>
+    {recommended&&<span className="work-case-tag">Recommended · broad practice</span>}
+    <h3>{route.label.replace(/^(Start |Generate )/,"").replace(/^./, c=>c.toUpperCase())}</h3>
     <p>{route.description}</p>
     <button disabled={!enabled} onClick={()=>start(route.id)}>{route.label}</button>
   </article>;
 }
 
-export function CaseLibrary({state,enabled,select,start}:Props){
+export function CaseLibrary({state,enabled,select,resume,start}:Props){
   const [query,setQuery]=useState("");
   const [status,setStatus]=useState("all");
   const [condition,setCondition]=useState("");
@@ -25,11 +25,21 @@ export function CaseLibrary({state,enabled,select,start}:Props){
   const changeQuery=(value:string)=>{setQuery(value);setSavedLimit(LIBRARY_BATCH);setPublishedLimit(LIBRARY_BATCH);};
   const changeStatus=(value:string)=>{setStatus(value);setSavedLimit(LIBRARY_BATCH);};
   const {mixed:practices,judgment,focused,recommended}=groupGenerationRoutes(state.generationRoutes,query);
+  const primary=practices.filter(route=>route.id===recommended||route.id==="new-practice-overlap");
+  const previous=practices.filter(route=>!primary.includes(route));
   const routes=[...practices,...judgment,...focused];
   const {published,sessions}=indexCaseLibrary(state,query,status);
   const saved=libraryWindow(sessions,savedLimit),available=libraryWindow(published,publishedLimit);
   const fixture=state.catalog.includes("Fixture-A");
+  const current=state.projection?.status==="active" && state.issue!=="restore_blocked" &&
+    state.projection.data.continuation_status!=="restore_blocked" ? state.projection.data.clinical : undefined;
   return <>
+    {current && <section className="work-resume" aria-label="Continue current case">
+      <div><span className="work-context-caption">In progress · fictional assessment</span>
+        <h2>{current.presentation.chief_complaint}</h2>
+        <p>{current.presentation.age} years · {current.presentation.sex} · {formatTime(state.projection!.elapsed_ms)}</p>
+      </div><button disabled={!enabled} onClick={resume}>Resume current encounter</button>
+    </section>}
     <section className="work-card work-case-search">
       <div><h2>Find a fictional assessment</h2><p className="work-muted">Choose an unseen mixed case, focus on a system, or continue an existing encounter.</p></div>
       <label>Filter clinical cases<input type="search" value={query} onChange={event=>changeQuery(event.target.value)} placeholder="e.g. renal, anaemia, respiratory"/></label>
@@ -46,8 +56,11 @@ export function CaseLibrary({state,enabled,select,start}:Props){
     {state.generationRoutes.length===0&&<section className="work-card"><h2>Case generation unavailable</h2><p>Existing encounters remain accessible.</p></section>}
     {!!practices.length&&<section className="work-card" id="library-practice">
       <h2>Mixed practice</h2><p className="work-muted">The underlying family is not announced until case feedback. Earlier formats remain available for saved-game continuity.</p>
-      <div className="work-case-grid">{practices.map(route=><RouteCard key={route.id} route={route} start={start} enabled={enabled}
-        recommended={route.id===recommended}/>)}</div>
+      {!!primary.length&&<div className="work-case-grid work-current-practices">{primary.map(route=><RouteCard key={route.id} route={route} start={start} enabled={enabled}
+        recommended={route.id===recommended}/>)}</div>}
+      {!!previous.length&&<><h3 className="work-archive-heading">Earlier practice formats</h3>
+        <p className="work-muted">Available for comparison and continuity with older encounters.</p>
+        <div className="work-case-grid work-previous-practices">{previous.map(route=><RouteCard key={route.id} route={route} start={start} enabled={enabled}/>)}</div></>}
     </section>}
     {!!judgment.length&&<section className="work-card" id="library-judgment"><h2>Focused judgment practice</h2>
       <p className="work-muted">The broad family is known. Assess uncertain findings with fictional laboratory variation and defer a specific conclusion only when the evidence warrants it.</p>

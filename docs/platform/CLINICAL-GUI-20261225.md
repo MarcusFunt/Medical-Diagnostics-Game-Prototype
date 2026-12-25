@@ -1,0 +1,30 @@
+# Clinical game interface consolidation (2026-12-25)
+
+## Which interface to use
+The playable clinical game is the React/TypeScript workspace at `/workspace/`. It uses the same server and Gate A authority as the existing engineering player. Open it for fictional diagnostic practice.
+
+| Interface | Role | Decision |
+|---|---|---|
+| `/workspace/` | Current clinical game, case library, interview, examination, investigations, reasoning, progress and optional developer sandbox | Preferred game interface; improve in place |
+| `/` | Original JavaScript engineering player with fixture workflow and native monitor | Preserve for compatibility and regression |
+| `/models/` | Model connection / configuration lab | Keep separate from diagnosis |
+| `experiments/platform-shell-spike` standalone preview | Historical JavaScript/React comparison with engineering fixtures | Design reference, not a second game |
+| Retired Python HTTP harness (legacy README) | Authority engineering experiment | Do not revive |
+| Old `Diagnostic game/main.py` on Marcus Computer | Independent command-line prototype issuing unconstrained LLM prompts | Do not integrate into the evidence-bound game |
+
+This is a user-interface update, not a change to the authoritative simulation, available case families, generated evidence, provider contracts, grading, or persistence. Existing routes and saved version identities remain intact. No new clinical validation is implied.
+
+## Design choices
+
+- Group navigation into practice, patient chart and workbench; keep all pages accessible by keyboard.
+- A patient summary on active clinical workflow pages uses only the committed, player-safe presentation and observations; hide it when recovery is blocked or the client is not ready.
+- Clinical overview displays direct, unit-bearing values without adding medical interpretations. The current encounter can be resumed from the library.
+- Highlight the broad thirteen-family practice and targeted seven-family overlap practice; older formats remain available and separately labeled.
+- Investigation clock controls sit above the menu rather than below dozens of tests. Keep the existing order/release/cancellation semantics and offer direct navigation to orders and reports. The desktop catalogue is two columns, mobile one.
+- Distinguish interview questions from patient responses without interpreting or modifying either. Do not require model login for the existing local clinical interview.
+- Maintain the original comparison and historical modes. No new dependencies, no new network calls and no changes to the runtime authority.
+
+## Verification
+Build from the workspace package and use the pinned verification launcher. The new `test:gui-presentation-browser` script starts a local server with a disposable fictional database and tests the actual production React build at 1440, 390 and 320 px. Set `GUI_SCREENSHOTS` to an empty local output folder to retain screenshots. Keep screenshots and local test databases out of commits. The legacy and model lab routes remain available at their existing addresses.
+
+This is educational software, not a validated clinical simulator or an assessment of clinical competence.

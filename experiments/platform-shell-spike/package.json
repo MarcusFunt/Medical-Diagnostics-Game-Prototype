@@ -28,7 +28,8 @@
     "test:focused-judgment-browser": "node workspace/verify-focused-judgment.mjs",
     "test:overlap-practice-browser": "node workspace/verify-overlap-practice.mjs",
     "test:library-scale-browser": "node workspace/verify-library-scale.mjs",
-    "test:workspace-keyboard-browser": "node workspace/verify-workspace-keyboard.mjs && node workspace/verify-workspace-keyboard.mjs --shared"
+    "test:workspace-keyboard-browser": "node workspace/verify-workspace-keyboard.mjs && node workspace/verify-workspace-keyboard.mjs --shared",
+    "test:gui-presentation-browser": "node workspace/verify-gui-presentation.mjs"
   },
   "dependencies": {
     "react": "19.3.1",
