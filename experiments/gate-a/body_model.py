@@ -167,6 +167,7 @@ BASELINES = {
     "baseline_platelets": Variable("10^9/L", 140, 420, 252),
     "baseline_ferritin": Variable("ug/L", 15, 260, 95),
     "baseline_transferrin": Variable("g/L", 1.9, 3.6, 2.7),
+    "baseline_serum_iron": Variable("umol/L", 12, 28, 20),
     "baseline_cell_width": Variable("%", 11.5, 14.5, 13),
     "marrow_turnover": Variable("1", 0.5, 2.2, 1),
     "baseline_clearance": Variable("L/h", 2, 9, 6),
@@ -505,8 +506,10 @@ _PHYSIOLOGY_RULES = (
        lambda v: _clamp(v["baseline_ferritin"] * (0.02 + 0.98 * v["iron_stores"] ** 2.5)
                         * (1 + 4.5 * v["inflammation_drive"] + 1.5 * v["infection_drive"]
                            + 1.2 * v["hepatocellular_drive"]), 2, 2000)),
-    _r("serum_iron", ("iron_availability", "inflammation_drive", "infection_drive"), "umol/L",
-       lambda v: _clamp(20 * v["iron_availability"] * (1 - 0.35 * v["inflammation_drive"])
+    _r("serum_iron", ("baseline_serum_iron", "iron_availability", "inflammation_drive",
+                      "infection_drive"), "umol/L",
+       lambda v: _clamp(v["baseline_serum_iron"] * v["iron_availability"]
+                        * (1 - 0.35 * v["inflammation_drive"])
                         * (1 - 0.3 * v["infection_drive"]), 0.5, 45)),
     _r("transferrin", ("baseline_transferrin", "iron_stores", "inflammation_drive",
                        "undernutrition_drive", "synthetic_drive"), "g/L",
@@ -525,7 +528,7 @@ _PHYSIOLOGY_RULES = (
        ("baseline_cell_width", "iron_stores", "megaloblastic_drive", "haemolysis_drive",
         "reticulocyte_fraction", "anaemia_progress"), "%",
        lambda v: _clamp(v["baseline_cell_width"]
-                        + (4.5 * (1 - v["iron_stores"]) + 3.5 * v["megaloblastic_drive"]
+                        + (3.0 * (1 - v["iron_stores"]) + 3.5 * v["megaloblastic_drive"]
                            + 6 * (1 - v["iron_stores"]) * v["megaloblastic_drive"])
                         * v["anaemia_progress"]
                         + 0.9 * v["haemolysis_drive"]

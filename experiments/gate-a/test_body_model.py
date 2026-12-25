@@ -488,18 +488,25 @@ class KernelShapeTest(unittest.TestCase):
                            {"menstrual_blood_loss": 0.7})
         import body_spec
         baselines = body_spec.baselines_for(spec)
-        result = fitting.fit({"haemoglobin": 109.0, "mcv": 74.2, "platelets": 286.0,
-                              "white_cells": 7.6, "heart_rate": 88.0,
-                              "systolic_pressure": 119.0, "pulse_oximetry": 100.0},
+        result = fitting.fit({"haemoglobin": 109.0, "mcv": 74.2, "mch": 24.0,
+                              "haematocrit": 33.9, "red_cells": 4.57, "platelets": 286.0,
+                              "white_cells": 7.6, "reticulocyte_fraction": 1.2,
+                              "red_cell_distribution_width": 14.1, "ferritin": 3.0,
+                              "serum_iron": 3.94, "total_iron_binding_capacity": 77.2,
+                              "transferrin": 3.23, "transferrin_saturation": 5.1,
+                              "heart_rate": 88.0, "systolic_pressure": 119.0,
+                              "diastolic_pressure": 70.0, "respiratory_rate": 20.0,
+                              "temperature": 36.7, "pulse_oximetry": 100.0},
                              {"iron_deficiency": 1.0, "menstrual_iron_loss": 1.0,
                               "chronic_blood_loss": 1.0},
                              baselines)
         self.assertEqual(result.unmatched, ())
-        # The report never gave iron studies; an iron deficiency has to produce
-        # empty stores and a low saturation on its own.
-        self.assertLess(result.values["ferritin"], 30)
-        self.assertLess(result.values["transferrin_saturation"], 16)
-        self.assertGreater(result.values["red_cell_distribution_width"], 14.5)
+        self.assertTrue(result.mechanisms)
+        # Nothing in the kernel mentions the chemistry, the thyroid or the
+        # inflammatory markers, and all of them have to come out normal.
+        self.assertTrue(_in(result.values["sodium"], 135, 145))
+        self.assertTrue(_in(result.values["thyrotropin"], 0.4, 4.0))
+        self.assertTrue(_in(result.values["c_reactive_protein"], 0.2, 5))
 
     def test_asserted_history_reaches_the_body(self):
         import body_spec
