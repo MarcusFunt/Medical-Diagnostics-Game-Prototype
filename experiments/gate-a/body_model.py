@@ -165,9 +165,9 @@ BASELINES = {
     # timescale of the process it drives, and a patient usually carries
     # processes of different ages at once: a kidney failing for a year and an
     # infection two days old. One clock made the second reset the first.
-    "marrow_hours": Variable("h", 0, 8760, 8760),
-    "haemolysis_hours": Variable("h", 0, 8760, 336),
-    "acute_hours": Variable("h", 0, 8760, 24),
+    "marrow_hours": Variable("h", 0, 87600, 8760),
+    "haemolysis_hours": Variable("h", 0, 87600, 336),
+    "acute_hours": Variable("h", 0, 87600, 24),
     "marrow_reserve": Variable("1", 0.6, 1.2, 1),
     "baseline_haemoglobin": Variable("g/L", 105, 178, 140),
     "baseline_mcv": Variable("fL", 78, 100, 90),
@@ -611,12 +611,14 @@ _PHYSIOLOGY_RULES = (
                         + 0.35 * v["thyroid_excess_drive"] - 0.26 * v["thyroid_deficit_drive"]
                         + 0.12 * v["infection_drive"], 0.7, 2.4)),
     _r("heart_rate", ("baseline_heart_rate", "oxygen_demand", "stroke_volume_ratio",
-                      "volume_loss_drive", "blood_loss_drive", "hypoxic_drive", "acidosis_shift"), "1/min",
+                      "volume_loss_drive", "blood_loss_drive", "hypoxic_drive", "acidosis_shift",
+                      "obstruction_drive"), "1/min",
        lambda v: _clamp(v["baseline_heart_rate"]
                         * (1 + 0.72 * (v["oxygen_demand"] - 1)
                            + 0.45 * max(0.0, 1 - v["stroke_volume_ratio"])
                            + 0.18 * v["volume_loss_drive"] + 0.22 * v["blood_loss_drive"]
-                           + 0.19 * v["hypoxic_drive"] + 0.08 * max(0.0, v["acidosis_shift"])),
+                           + 0.19 * v["hypoxic_drive"] + 0.08 * max(0.0, v["acidosis_shift"])
+                           + 0.2 * v["obstruction_drive"]),
                         35, 190)),
     _r("cardiac_output", ("baseline_cardiac_output", "stroke_volume_ratio", "heart_rate",
                           "baseline_heart_rate"), "L/min",
@@ -852,8 +854,8 @@ _PHYSIOLOGY_RULES = (
     _r("shunt_fraction", ("consolidation_drive", "congestion_drive", "obstruction_drive"), "1",
        lambda v: _clamp(0.02 + 0.26 * v["consolidation_drive"] + 0.22 * v["congestion_drive"]
                         + 0.1 * v["obstruction_drive"], 0.01, 0.6)),
-    _r("hypoxic_drive", ("shunt_fraction",), "1",
-       lambda v: _clamp(3.2 * (v["shunt_fraction"] - 0.05), 0, 1)),
+    _r("hypoxic_drive", ("shunt_fraction", "obstruction_drive"), "1",
+       lambda v: _clamp(3.2 * (v["shunt_fraction"] - 0.05) + 0.6 * v["obstruction_drive"], 0, 1)),
     # Lungs that are themselves diseased cannot buy off a metabolic acidosis.
     _r("ventilatory_capacity", ("hypoventilation_drive", "obstruction_drive", "consolidation_drive",
                                 "undernutrition_drive"), "1",
@@ -892,11 +894,14 @@ _PHYSIOLOGY_RULES = (
                         * v["cardiac_output"] / v["baseline_cardiac_output"], 0.1, 2)),
     _r("respiratory_rate", ("baseline_respiratory_rate", "hypoxic_drive", "acidosis_shift",
                             "temperature", "baseline_temperature", "ventilatory_capacity",
-                            "congestion_drive"), "1/min",
+                            "congestion_drive", "obstruction_drive",
+                            "hypoventilation_drive"), "1/min",
        lambda v: _clamp(v["baseline_respiratory_rate"]
                         + (11 * v["hypoxic_drive"] + 9 * max(0.0, v["acidosis_shift"])
                            + 1.8 * max(0.0, v["temperature"] - v["baseline_temperature"])
-                           + 4 * v["congestion_drive"]) * (0.5 + 0.5 * v["ventilatory_capacity"]),
+                           + 4 * v["congestion_drive"]
+                           + 7 * v["obstruction_drive"]) * (0.5 + 0.5 * v["ventilatory_capacity"])
+                        - 6.5 * v["hypoventilation_drive"],
                         7, 46)),
     _r("peak_flow_ratio", ("obstruction_drive", "age_years"), "1",
        lambda v: _clamp((1 - 0.62 * v["obstruction_drive"]) * (1 - 0.001 * max(0, v["age_years"] - 40)),

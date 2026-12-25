@@ -28,6 +28,10 @@ SPEC_SCHEMA = "whole-body-spec/1"
 
 SEXES = ("female", "male")
 
+# Ten years. A mechanism can be much older than the encounter it presents in,
+# and a one-year illness plus the encounter's own hours must still fit.
+MAX_HOURS = 87600.0
+
 # Set-points the contract's own fields own. A `baselines` override of one of
 # these would let a validated patient evaluate as a different person.
 PROTECTED_BASELINES = frozenset((
@@ -118,10 +122,10 @@ class DiseaseLoad:
         if (not isinstance(self.mechanisms, Mapping)
                 or any(not isinstance(key, str) or not key or not _finite(value)
                        or not 0 < value <= 1 for key, value in self.mechanisms.items())
-                or not _finite(self.elapsed_hours) or not 0 <= self.elapsed_hours <= 8760
+                or not _finite(self.elapsed_hours) or not 0 <= self.elapsed_hours <= MAX_HOURS
                 or not isinstance(self.durations, Mapping)
                 or any(key not in self.mechanisms or not _finite(value)
-                       or not 0 <= value <= 8760 for key, value in self.durations.items())):
+                       or not 0 <= value <= MAX_HOURS for key, value in self.durations.items())):
             raise ValueError("invalid disease load")
         object.__setattr__(self, "mechanisms", MappingProxyType(dict(self.mechanisms)))
         object.__setattr__(self, "durations", MappingProxyType(dict(self.durations)))

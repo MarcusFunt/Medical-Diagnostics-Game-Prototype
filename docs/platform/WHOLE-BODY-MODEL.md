@@ -260,6 +260,20 @@ paraesthesia. The `haematinics` panel reports all four markers. The generic
 and `folate_deficiency` for that reason: a case that left the cause unstated
 produced a patient whose own measurements contradicted their marrow.
 
+### Effort, not only gas exchange
+
+Breathing rate and pulse answer to the work of breathing as well as to the
+blood gases. An earlier version derived both from gas exchange alone, so a
+severe asthma attack came out with a rate of 16 and a pulse of 75 beside a
+saturation of 86%, while the examination said the breathing was laboured.
+Airflow obstruction now drives the chemoreceptors directly, since the drive
+cannot be derived from the resulting saturation without a cycle, and it adds
+to both the rate and the pulse: a maximal attack gives a rate of 26, a pulse of
+98 and a saturation of 89. The same fault had a mirror image, found while
+checking the fix: a depressed respiratory centre kept a normal rate while its
+carbon dioxide climbed to 63 mmHg. Hypoventilation now slows the rate, as it
+does in the patient.
+
 ## Calibration and validation
 
 These are not the same thing and the difference matters here. The model was
