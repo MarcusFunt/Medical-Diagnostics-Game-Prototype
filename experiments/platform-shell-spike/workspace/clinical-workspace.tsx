@@ -97,7 +97,7 @@ function ReferenceIntervalPlots({item}:{item:ClinicalEvidence}){
   return <details className="work-reference-plots">
     <summary>Visualize recorded reference intervals ({rows.length})</summary>
     <section className="work-reference-graph" aria-label="Plotted reference intervals">
-      <p className="work-muted">Recorded fictional values and their provided teaching intervals. Each track is scaled independently; no normal or abnormal classification is made. Context-dependent, one-sided and historical entries are not plotted; the table remains authoritative.</p>
+      <p className="work-muted">Recorded fictional values and their provided teaching intervals. Each measurement uses a fixed interval-relative scale; repeated results with the same interval use the same band. An outward arrow means the value is beyond the displayed scale, not a severity or normal or abnormal classification. Context-dependent, one-sided and historical entries are not plotted; the table remains authoritative.</p>
       <div className="work-reference-key"><span><i className="work-band-key" aria-hidden="true"/>Provided interval</span><span><i className="work-marker-key" aria-hidden="true"/>Recorded value</span></div>
       <div className="work-reference-grid">{rows.map(({measurement:m,geometry:g},index)=><article className="work-reference-tile" key={m.name+index}>
         <h4>{m.name}</h4>
@@ -106,10 +106,12 @@ function ReferenceIntervalPlots({item}:{item:ClinicalEvidence}){
           <rect x="6" y="7" width="88" height="5" rx="2.5" fill="#d5e0e5"/>
           <rect x={g.lowX} y="7" width={g.highX-g.lowX} height="5" fill="#8bc1b7"/>
           <path d={"M"+g.lowX+" 5v9M"+g.highX+" 5v9"} stroke="#356b67" strokeWidth=".7"/>
-          <path d={"M"+g.valueX+" 2v15"} stroke="#233f55" strokeWidth=".8"/>
-          <circle cx={g.valueX} cy="9.5" r="2.5" fill="#efb95e" stroke="#30495d" strokeWidth=".8"/>
+          {g.offscale?<path d={g.offscale==="below"?"M2 9.5l5-4v3h4v2H7v3Z":"M98 9.5l-5-4v3h-4v2h4v3Z"} fill="#efb95e" stroke="#30495d" strokeWidth=".8" strokeLinejoin="round"/>:
+            <><path d={"M"+g.valueX+" 2v15"} stroke="#233f55" strokeWidth=".8"/>
+              <circle cx={g.valueX} cy="9.5" r="2.5" fill="#efb95e" stroke="#30495d" strokeWidth=".8"/></>}
         </svg>
         <div className="work-reference-label">Interval: {referenceText(m.reference,m.unit)}</div>
+        {g.offscale&&<div className="work-reference-offscale">{g.offscale==="below"?"Below":"Above"} displayed scale</div>}
       </article>)}</div>
     </section>
   </details>;

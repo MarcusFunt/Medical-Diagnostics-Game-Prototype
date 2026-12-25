@@ -16,10 +16,14 @@ export function referenceIntervalGeometry(measurement,historical=false){
   if(!match)return null;
   const lower=Number(match[1]),upper=Number(match[2]),value=measurement.value;
   if(!Number.isFinite(lower)||!Number.isFinite(upper)||lower>=upper)return null;
-  const min=Math.min(lower,value),max=Math.max(upper,value),span=max-min;
+  const span=upper-lower;
   if(!Number.isFinite(span)||span<=0)return null;
-  // Normalize before scaling to avoid overflows for extreme numeric values.
-  const x=v=>Math.max(6,Math.min(94,6+88*((v-min)/span)));
-  const lowX=x(lower),highX=x(upper),valueX=x(value);
-  return [lowX,highX,valueX].every(Number.isFinite)?{lower,upper,lowX,highX,valueX}:null;
+  // The provided interval always occupies x=30..70. The margins are
+  // 0.6 interval widths on either side, independent of the recorded value.
+  const rawX=30+40*((value-lower)/span);
+  if(Number.isNaN(rawX))return null;
+  // Floating point rounding at the plotted edges must not create an arrow.
+  const offscale=rawX<6-1e-9?"below":rawX>94+1e-9?"above":null;
+  const valueX=Math.max(6,Math.min(94,rawX));
+  return {lower,upper,lowX:30,highX:70,valueX,offscale};
 }

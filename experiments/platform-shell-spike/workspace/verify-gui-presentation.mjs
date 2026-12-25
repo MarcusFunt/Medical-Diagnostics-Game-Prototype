@@ -173,6 +173,7 @@ try {
     await graph.getByText("Haemoglobin",{exact:true}).waitFor();
     const graphics=graph.locator("svg");
     assert.ok(await graphics.count()>=5,"CBC contains multiple bounded reported intervals");
+    assert.ok(await graphics.evaluateAll(nodes=>nodes.every(svg=>{const band=svg.querySelectorAll("rect")[1];return band?.getAttribute("x")==="30"&&band?.getAttribute("width")==="40";})),"All recorded reference bands remain fixed on their interval-relative tracks");
     assert.equal(await graph.getByText(/normal|abnormal/i).count(),1,"Only the explanatory limitation mentions normal classification");
     if(out) await graph.screenshot({path:join(out,"06-visual-reference-intervals.png")});
     await page.setViewportSize({width:320,height:844});
