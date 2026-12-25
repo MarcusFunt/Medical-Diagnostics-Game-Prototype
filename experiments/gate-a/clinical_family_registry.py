@@ -15,6 +15,30 @@ import nutrition_population
 import nutrition_pathology
 import nutrition_clinical
 import nutrition_evidence
+import whole_body_population
+import whole_body_clinical
+import whole_body_evidence
+import whole_body_catalogue
+
+# The questions a whole-body patient can answer beyond the standard seventeen.
+# Each one resolves against the body, so none of them is ever "I'm not sure".
+WHOLE_BODY_TOPICS=[
+ ('nausea',r'nausea|nauseous|sick to (?:your|the )?stomach|feeling sick|vomit'),
+ ('confusion',r'confus|muddl|disorient|mental fog|thinking clearly'),
+ ('dizziness',r'dizz|light.?headed|faint|vertigo'),
+ ('palpitations',r'palpitat|heart.*(?:rac|pound|beat|flutter)'),
+ ('itch',r'itch|prurit|scratch'),
+ ('numbness',r'tingl|numb|pins and needles|paresthes|paraesthes|sensation in (?:your |the )?(?:feet|hands)'),
+ ('jaundice',r'jaundic|yellow(?:ish|ing)?.{0,20}(?:eye|skin)|(?:eye|skin).{0,20}yellow'),
+ ('dark_urine',r'dark(?:er)? (?:colou?r(?:ed)? )?(?:urine|pee)|(?:urine|pee).{0,30}dark'),
+ ('pale_stool',r'pale(?:r)? (?:stool|faeces|feces|poo)|(?:stool|faeces|feces|poo).{0,30}pale'),
+ ('swelling',r'swell|oedema|edema|ankle|puffy'),
+ ('salt_craving',r'salt.*crav|crav.*salt|salty food'),
+ ('weight_change',r'weight|clothes.*(?:loos|tight)'),
+ ('cold_intolerance',r'cold intoleran|feel(?:ing)? the cold|too cold|chilly'),
+ ('heat_intolerance',r'heat intoleran|feel(?:ing)? the heat|too hot|sweating more'),
+ ('abdominal_discomfort',r'(?:tummy|abdom|belly|stomach).{0,20}(?:pain|ache|discomfort|tender)|pain.{0,20}(?:tummy|abdom|belly)'),
+]
 
 @dataclass(frozen=True)
 class MarkerFamily:
@@ -35,6 +59,18 @@ class MarkerFamily:
     gaps:tuple[tuple[str,str],...]
     reused_panels:frozenset[str]=frozenset()
     exam_labels:Mapping=field(default_factory=dict)
+    # A family may serve a wider age range than the original authored cases,
+    # and may report findings in its own category set rather than present or
+    # absent. A family whose released measurements carry their own observation
+    # code can be graded from the code instead of a display label.
+    age_range:tuple[int,int]=(30,68)
+    categories:Mapping=field(default_factory=dict)
+    coded_panels:frozenset[str]=frozenset()
+    qualitative_panels:Mapping=field(default_factory=dict)
+    # A family whose patient is stored with the saved game is verified against
+    # the stored values rather than recomputed, so a change to the underlying
+    # model cannot invalidate a save that is already under way.
+    stored_values:bool=False
 
     def __post_init__(self):
         if self.version!=self.population.VERSION or len(set(self.condition_ids))!=len(self.condition_ids) or not set(self.condition_ids)<=set(self.clinical.DIAGNOSES):raise ValueError('invalid family identity')
@@ -47,8 +83,19 @@ class MarkerFamily:
         if not required_keys<=set(self.units) or not set(self.qualitative)<=set(self.units) or any(self.units[k] is not None for k in self.qualitative):raise ValueError('invalid marker family state contract')
         if len(set(self.exams))!=len(self.exams) or len({name for name,_ in self.topics})!=len(self.topics):raise ValueError('duplicate family examination or topic')
         if not isinstance(self.reused_panels,frozenset) or not self.reused_panels<=set(self.clinical.PANELS) or not set(self.exam_labels)<=set(self.exams):raise ValueError("invalid shared panel or exam declaration")
+        if (type(self.age_range) is not tuple or len(self.age_range)!=2
+                or not 18<=self.age_range[0]<=self.age_range[1]<=95
+                or not set(self.categories)<=set(self.units)
+                or any(self.units[k] is not None or not isinstance(v,frozenset) or not v
+                       or any(type(x) is not str for x in v) for k,v in self.categories.items())
+                or not self.coded_panels<=set(self.clinical.PANELS)
+                or not set(self.qualitative_panels)<=set(self.clinical.PANELS)
+                or any(k not in self.categories for rows in self.qualitative_panels.values() for k,_ in rows)):
+            raise ValueError("invalid family age, category or coded-panel declaration")
         object.__setattr__(self,'units',MappingProxyType(dict(self.units)))
         object.__setattr__(self,'exam_labels',MappingProxyType(dict(self.exam_labels)))
+        object.__setattr__(self,'categories',MappingProxyType(dict(self.categories)))
+        object.__setattr__(self,'qualitative_panels',MappingProxyType(dict(self.qualitative_panels)))
 
 THYROID=MarkerFamily(thyroid_population.VERSION,thyroid_population,thyroid_clinical,thyroid_evidence,
  (thyroid_pathology.PRIMARY,thyroid_pathology.CENTRAL,thyroid_pathology.EXCESS,thyroid_pathology.ILLNESS),
@@ -75,6 +122,20 @@ NUTRITION=MarkerFamily(nutrition_population.VERSION,nutrition_population,nutriti
   ('MRI / EMG / full neurological localization / measured GFR','Written sensation and gait observations are limited fictional findings. No anatomical imaging, measured nerve conduction, true GFR or independent neurological diagnosis.')),
  reused_panels=frozenset({'cbc','ferritin'}),exam_labels={'neuro_sensation_gait':'Sensation and gait examination'})
 
+WHOLE_BODY=MarkerFamily(whole_body_population.VERSION,whole_body_population,whole_body_clinical,whole_body_evidence,
+ tuple(whole_body_catalogue.DIAGNOSES),dict(whole_body_clinical.UNITS),tuple(whole_body_clinical.CATEGORY_KEYS),
+ whole_body_clinical.EXAMS,tuple(WHOLE_BODY_TOPICS),
+ 'new-whole-body','Adult whole-body assessment','Generate whole-body assessment',
+ 'Feeling unwell, cause not yet established',
+ 'One simulated body produces every result, finding and answer, so an irrelevant investigation reads normal instead of being absent and no test is a free clue.',
+ (('Imaging, electrocardiography, histology and microbiology',
+   'Not derived from the body model and therefore not offered at all, rather than offered and answered with "not modeled".'),
+  ('Treatment, response to treatment and disease course within the encounter',
+   'The body is evaluated at one point in clinical time from each mechanism\'s own duration. Internally consistent; not clinically validated.')),
+ exam_labels=dict(whole_body_clinical.EXAM_LABELS),age_range=whole_body_population.AGE_RANGE,
+ categories=dict(whole_body_clinical.CATEGORIES),coded_panels=whole_body_clinical.CODED_PANELS,
+ qualitative_panels=dict(whole_body_clinical.QUALITATIVE_PANELS),stored_values=True)
+
 def build_registry(families):
     versions={};routes=set();panels=set();diagnoses=set();units={};shared={};new_exams=set()
     for family in families:
@@ -90,7 +151,7 @@ def build_registry(families):
         versions[family.version]=family;routes.add(family.route);panels.update(owned);diagnoses.update(family.clinical.DIAGNOSES);units.update(family.units);new_exams.update(family.exam_labels)
     return MappingProxyType(versions)
 
-FAMILIES=build_registry((THYROID,NUTRITION))
+FAMILIES=build_registry((THYROID,NUTRITION,WHOLE_BODY))
 
 
 def family_for(version):return FAMILIES.get(version) if type(version) is str else None
@@ -105,4 +166,4 @@ PANELS=MappingProxyType({d:spec for family in FAMILIES.values() for d,spec in fa
 REUSED_PANELS=MappingProxyType({d:family.clinical.PANELS[d] for family in FAMILIES.values() for d in family.reused_panels})
 EXAM_LABELS=MappingProxyType({d:label for family in FAMILIES.values() for d,label in family.exam_labels.items()})
 STATE_UNITS=MappingProxyType({'state.'+k:v for family in FAMILIES.values() for k,v in family.units.items()})
-STATE_CATEGORIES=MappingProxyType({'state.'+k:{'present','absent'} for family in FAMILIES.values() for k in family.qualitative})
+STATE_CATEGORIES=MappingProxyType({'state.'+k:set(family.categories.get(k,('present','absent'))) for family in FAMILIES.values() for k in family.qualitative})

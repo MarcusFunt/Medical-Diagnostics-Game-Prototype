@@ -297,9 +297,43 @@ class DirectionTest(unittest.TestCase):
 
     def test_obstruction_retains_carbon_dioxide_and_lowers_peak_flow(self):
         v = self.values({"airway_obstruction": 0.85})
-        self.assertGreater(v["arterial_pco2"], 48)
-        self.assertLess(v["arterial_ph"], 7.36)
+        self.assertGreater(v["arterial_pco2"], 45)
+        self.assertLess(v["arterial_ph"], 7.38)
         self.assertLess(v["peak_flow_ratio"], 0.6)
+        # Frank hypercapnia belongs at the life-threatening end, where the
+        # breathing is already fast and the patient is tiring.
+        severe = self.values({"airway_obstruction": 1.0})
+        self.assertGreater(severe["arterial_pco2"], 48)
+        self.assertLess(severe["arterial_ph"], 7.36)
+
+    def test_an_attack_makes_the_patient_breathe_fast_and_the_heart_race(self):
+        """Laboured breathing cannot sit beside a resting rate and pulse."""
+        well = self.values({})
+        attack = self.values({"airway_obstruction": 1.0})
+        self.assertGreater(attack["respiratory_rate"], 24)
+        self.assertGreater(attack["heart_rate"], well["heart_rate"] + 20)
+        self.assertLess(attack["pulse_oximetry"], 92)
+        moderate = self.values({"airway_obstruction": 0.5})
+        self.assertGreater(moderate["respiratory_rate"], well["respiratory_rate"] + 4)
+        self.assertLess(moderate["respiratory_rate"], attack["respiratory_rate"])
+
+    def test_thyroid_excess_races_the_heart_at_rest(self):
+        """Hormone acts on the heart itself, not only through oxygen demand."""
+        well = self.values({})
+        toxic = self.values({"thyrotoxicosis": 1.0}, 2000.0)
+        self.assertGreater(toxic["free_thyroxine"], 30)
+        self.assertGreater(toxic["heart_rate"], 110)
+        self.assertGreater(toxic["heart_rate"], well["heart_rate"] + 35)
+        mild = self.values({"thyrotoxicosis": 0.4}, 2000.0)
+        self.assertGreater(mild["heart_rate"], well["heart_rate"] + 10)
+        self.assertLess(mild["heart_rate"], toxic["heart_rate"])
+
+    def test_a_depressed_respiratory_centre_breathes_slowly(self):
+        """The other half of the same fault: a rate that ignored the drive."""
+        well = self.values({})
+        depressed = self.values({"alveolar_hypoventilation": 0.9})
+        self.assertLess(depressed["respiratory_rate"], well["respiratory_rate"] - 4)
+        self.assertGreater(depressed["arterial_pco2"], 55)
 
     def test_heart_failure_raises_the_peptide_and_lowers_the_ejection_fraction(self):
         v = self.values({"systolic_dysfunction": 0.7, "impaired_filling": 0.5,
@@ -736,6 +770,18 @@ class SpecIntegrityTest(unittest.TestCase):
                                     (spec.exposures, "menstrual_blood_loss", 0.1)):
             with self.assertRaises(TypeError):
                 mapping[key] = value
+
+    def test_a_chronic_illness_may_be_older_than_a_year(self):
+        """A year plus the encounter's own hours has to fit."""
+        import body_spec
+
+        spec = PatientSpec(self.constitution(),
+                           DiseaseLoad({"chronic_nephropathy": 0.8}, elapsed_hours=30.0,
+                                       durations={"chronic_nephropathy": 43800.0}))
+        self.assertEqual(body_spec.clocks_for(spec)["marrow_hours"], 43800.0)
+        with self.assertRaises(ValueError):
+            DiseaseLoad({"chronic_nephropathy": 0.8},
+                        durations={"chronic_nephropathy": body_spec.MAX_HOURS + 1})
 
     def test_a_duration_must_belong_to_a_mechanism_of_the_case(self):
         with self.assertRaises(ValueError):
