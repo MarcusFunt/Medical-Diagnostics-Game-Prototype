@@ -27,6 +27,7 @@ export function CaseLibrary({state,enabled,select,resume,start}:Props){
   const changeStatus=(value:string)=>{setStatus(value);setSavedLimit(LIBRARY_BATCH);};
   const {mixed:practices,judgment,focused,recommended}=groupGenerationRoutes(state.generationRoutes,query);
   const primary=practices.filter(route=>route.id===recommended||route.id==="new-practice-overlap");
+  const recommendedRoute=practices.find(route=>route.id===recommended);
   const previous=practices.filter(route=>!primary.includes(route));
   const routes=[...practices,...judgment,...focused];
   const {published,sessions}=indexCaseLibrary(state,query,status);
@@ -35,14 +36,14 @@ export function CaseLibrary({state,enabled,select,resume,start}:Props){
   const current=state.phase==="ready" && !state.issue && state.projection?.status==="active" &&
     state.projection.data.continuation_status!=="restore_blocked" ? state.projection.data.clinical : undefined;
   return <>
-    {!current && <PracticeHero/>}
+    {!current && <PracticeHero recommendedLabel={recommendedRoute?.label} onStart={recommendedRoute?()=>start(recommendedRoute.id):undefined} enabled={enabled}/>}
     {current && <section className="work-resume" aria-label="Continue current case">
       <div><span className="work-context-caption">In progress · fictional assessment</span>
         <h2>{current.presentation.chief_complaint}</h2>
         <p>{current.presentation.age} years · {current.presentation.sex} · {formatTime(state.projection!.elapsed_ms)}</p>
       </div><button disabled={!enabled} onClick={resume}>Resume current encounter</button>
     </section>}
-    <section className="work-card work-case-search">
+    <section className="work-card work-case-search" id="library-search" tabIndex={-1}>
       <div><h2>Find a fictional assessment</h2><p className="work-muted">Choose an unseen mixed case, focus on a system, or continue an existing encounter.</p></div>
       <label>Filter clinical cases<input type="search" value={query} onChange={event=>changeQuery(event.target.value)} placeholder="e.g. renal, anaemia, respiratory"/></label>
       {query&&<button className="work-secondary" onClick={()=>changeQuery("")}>Clear filter</button>}

@@ -87,11 +87,16 @@ export function RoomArtwork({variant="room"}:{variant?:"room"|"library"|"lab"|"d
     {variant==="library"&&<g transform="translate(218 68) rotate(-8)"><rect width="66" height="90" rx="6" fill="#f2e7ce" stroke="#b7c8be" strokeWidth="2"/><rect x="18" y="-4" width="30" height="12" rx="4" fill="#aec6c3"/><path d="M12 26h42M12 39h35M12 52h42M12 65h27" stroke="#6b9396" strokeWidth="3" strokeLinecap="round"/><path d="M45 73l5 5 9-12" fill="none" stroke="#377c76" strokeWidth="3" strokeLinecap="round"/></g>}
   </svg>;
 }
-export function PracticeHero() {
+export function PracticeHero({recommendedLabel,onStart,enabled=false}:{recommendedLabel?:string;onStart?:()=>void;enabled?:boolean}) {
   return <section className="work-game-hero" aria-label="Diagnostic practice introduction">
     <div className="work-hero-copy"><span className="work-hero-kicker">Clinical simulation / Training ward</span>
       <h2>Every patient has a story.</h2><p>Build a differential from the history, examine the patient, order investigations and defend your conclusion.</p>
+      {recommendedLabel&&onStart&&<div className="work-hero-launch">
+        <button type="button" className="work-hero-start" disabled={!enabled} onClick={onStart}><GameIcon name="library"/>Start recommended practice</button>
+        <span className="work-hero-mode">Mode: {recommendedLabel.replace(/^Start /,"")}</span>
+      </div>}
       <div className="work-hero-tags"><span>Fictional patients</span><span>Evidence-led reasoning</span><span>Simulated time</span></div>
+      <a className="work-hero-browse" href="#library-search">Browse or filter case formats</a>
     </div><RoomArtwork variant="library"/>
   </section>;
 }

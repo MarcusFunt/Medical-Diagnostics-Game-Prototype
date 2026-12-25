@@ -879,3 +879,21 @@ svg.work-progress-segments { display:block;width:100%;height:12px;border-radius:
 .work-pin-toggle-icon { display:inline-grid;place-items:center;flex:none;width:17px;height:17px; }
 .work-pin-toggle-icon svg { width:17px;height:17px; }
 @media(max-width:720px) { .work-lab-table-scroll th:first-child { width:41%; } .work-lab-table-scroll th:nth-child(2) { width:27%; } }
+
+/* A deliberate game launch from the opening scene. The action always uses the
+   recommended public route in the current filtered catalog, never hidden truth. */
+.work-hero-launch { display:flex;flex-wrap:wrap;gap:.45rem .75rem;align-items:center;margin:.15rem 0; }
+.work-hero-start { display:inline-flex;align-items:center;justify-content:center;gap:.5rem;background:#b9e8d8;color:#193e43;border:1px solid #8ccfbd;min-height:44px;padding:.6rem .8rem;font-weight:750;border-radius:.6rem; }
+.work-hero-start svg { width:20px;height:20px;flex:none; }
+.work-hero-start:not(:disabled):hover { background:#d5f1e7;filter:none; }
+.work-hero-mode { color:#d5e6e5;font-size:.81rem;line-height:1.28; }
+.work-hero-browse { color:#c3e8dd;font-size:.8rem;font-weight:650;text-underline-offset:.2em;align-self:start; }
+.work-game-hero .work-room-art { height:100%;min-height:218px;object-fit:cover; }
+#library-search { scroll-margin-top:.75rem; }
+@media(max-width:720px) {
+  .work-hero-launch { display:grid;gap:.35rem; }
+  .work-hero-start { width:100%;font-size:.83rem;padding:.55rem .5rem; }
+  .work-hero-mode { font-size:.75rem; }
+  .work-hero-browse { min-height:36px;display:inline-flex;align-items:center; }
+  .work-game-hero .work-room-art { height:125px;min-height:0; }
+}

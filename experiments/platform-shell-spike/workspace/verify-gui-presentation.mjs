@@ -56,6 +56,12 @@ try {
         assert.equal(navLayout.buttons.length,9);
         assert.ok(navLayout.buttons.every(b=>b.height>=44&&b.width>=44&&b.iconVisible&&b.label),"All mobile destinations remain usable with labels and icons");
       }
+      if(!baseline&&name==="01-library"){
+        const start=page.getByRole("button",{name:"Start recommended practice",exact:true});
+        const box=await start.boundingBox();
+        assert.ok(box&&box.y>=0&&box.y+box.height<=(width===1440?900:844),"Recommended launch is visible without scrolling at "+width);
+        assert.ok(await start.isEnabled());
+      }
       if(out) await page.screenshot({path:join(out,name+"-"+width+".png")});
     }
     await page.setViewportSize({width:1440,height:900});
@@ -78,9 +84,17 @@ try {
     assert.equal(artworkResponse.headers()["content-type"],"image/webp");
     assert.equal((await page.request.get("http://127.0.0.1:"+port+"/workspace/assets/arbitrary.webp")).status(),404);
   }
+  if(!baseline){
+    const hero=page.getByRole("region",{name:"Diagnostic practice introduction"});
+    await hero.getByText(/Thirteen-family shared practice/i).waitFor();
+    await page.getByLabel("Filter clinical cases").fill("no-synthetic-case-matches-this");
+    assert.equal(await hero.getByRole("button",{name:"Start recommended practice",exact:true}).count(),0,"Quick launch must respect the current filter");
+    await page.getByRole("button",{name:"Clear filter",exact:true}).click();
+    await hero.getByRole("button",{name:"Start recommended practice",exact:true}).waitFor();
+  }
   await capture("01-library");
   await page.evaluate(()=>{const original=crypto.randomUUID.bind(crypto);crypto.randomUUID=()=>{crypto.randomUUID=original;return "22f5859e-4ab1-4f90-b2bf-00000000000e";};});
-  await page.getByRole("button",{name:"Start thirteen-family shared practice",exact:true}).click();
+  await page.getByRole("button",{name:baseline?"Start thirteen-family shared practice":"Start recommended practice",exact:true}).click();
   await page.getByRole("heading",{name:"Presenting patient"}).waitFor();
   if(!baseline) {
     const ward=page.getByRole("region",{name:"Assessment stations"});
