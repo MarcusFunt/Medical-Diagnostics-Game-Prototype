@@ -160,6 +160,21 @@ try {
   if(!baseline) await page.getByRole("region",{name:"Current patient context"}).getByText("0 pending investigations",{exact:true}).waitFor();
   if(!baseline) await page.getByRole("region",{name:"Investigation dispatch board"}).getByText("1 released",{exact:true}).waitFor();
   await page.getByRole("button",{name:"View released reports",exact:true}).click();
+  if(!baseline){
+    const plots=page.locator(".work-reference-plots");
+    await plots.getByText(/Visualize recorded reference intervals/).click();
+    const graph=page.getByRole("region",{name:"Plotted reference intervals"});
+    await graph.getByText("Haemoglobin",{exact:true}).waitFor();
+    const graphics=graph.locator("svg");
+    assert.ok(await graphics.count()>=5,"CBC contains multiple bounded reported intervals");
+    assert.equal(await graph.getByText(/normal|abnormal/i).count(),1,"Only the explanatory limitation mentions normal classification");
+    if(out) await graph.screenshot({path:join(out,"06-visual-reference-intervals.png")});
+    await page.setViewportSize({width:320,height:844});
+    await graph.scrollIntoViewIfNeeded();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),"Open reference plots fit a 320px viewport");
+    if(out) await graph.screenshot({path:join(out,"06-visual-reference-intervals-320.png")});
+    await page.setViewportSize({width:1440,height:900});
+  }
   if(out) await page.screenshot({path:join(out,"06-released-report.png")});
   await nav("Reasoning");
   if(!baseline){

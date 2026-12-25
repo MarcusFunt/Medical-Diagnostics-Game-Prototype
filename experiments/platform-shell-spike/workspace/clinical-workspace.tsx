@@ -7,7 +7,7 @@ import { timelineEntries, timelineFilter, nextRelease, trajectoryAtHorizon } fro
 import { filterInvestigations, investigationGroups } from "./investigation-search.mjs";
 import { EvidenceCitationToggle } from "./ClinicalCitationControls";
 import { StudyExportControls } from "./StudyExportControls";
-import { valueText, referenceText } from "./laboratory-display.mjs";
+import { valueText, referenceText, referenceIntervalGeometry } from "./laboratory-display.mjs";
 import { GameIcon, RoomArtwork } from "./GameArtwork";
 
 export function clinicalTime(ms: number) {
@@ -87,7 +87,35 @@ export function ClinicalOverview({ projection, navigate }: {
   </>;
 }
 
-export function ClinicalEvidenceCard({ item, client, allowCitation=false }: { item: ClinicalEvidence; client?: WorkspaceClient; allowCitation?:boolean }) {
+function ReferenceIntervalPlots({item}:{item:ClinicalEvidence}){
+  if(item.kind!=="investigation"||item.body.collection_context?.kind==="historical_chart")return null;
+  const rows=(item.body.measurements??[]).flatMap(measurement=>{
+    const geometry=referenceIntervalGeometry(measurement);
+    return geometry?[{measurement,geometry}]:[];
+  });
+  if(!rows.length)return null;
+  return <details className="work-reference-plots">
+    <summary>Visualize recorded reference intervals ({rows.length})</summary>
+    <section className="work-reference-graph" aria-label="Plotted reference intervals">
+      <p className="work-muted">Recorded fictional values and their provided teaching intervals. Each track is scaled independently; no normal or abnormal classification is made. Context-dependent, one-sided and historical entries are not plotted; the table remains authoritative.</p>
+      <div className="work-reference-key"><span><i className="work-band-key" aria-hidden="true"/>Provided interval</span><span><i className="work-marker-key" aria-hidden="true"/>Recorded value</span></div>
+      <div className="work-reference-grid">{rows.map(({measurement:m,geometry:g},index)=><article className="work-reference-tile" key={m.name+index}>
+        <h4>{m.name}</h4>
+        <div className="work-reference-reading">{valueText(m.value,m.unit)}</div>
+        <svg viewBox="0 0 100 19" className="work-reference-track" aria-hidden="true" focusable="false">
+          <rect x="6" y="7" width="88" height="5" rx="2.5" fill="#d5e0e5"/>
+          <rect x={g.lowX} y="7" width={g.highX-g.lowX} height="5" fill="#8bc1b7"/>
+          <path d={"M"+g.lowX+" 5v9M"+g.highX+" 5v9"} stroke="#356b67" strokeWidth=".7"/>
+          <path d={"M"+g.valueX+" 2v15"} stroke="#233f55" strokeWidth=".8"/>
+          <circle cx={g.valueX} cy="9.5" r="2.5" fill="#efb95e" stroke="#30495d" strokeWidth=".8"/>
+        </svg>
+        <div className="work-reference-label">Interval: {referenceText(m.reference,m.unit)}</div>
+      </article>)}</div>
+    </section>
+  </details>;
+}
+
+export function ClinicalEvidenceCard({ item, client, allowCitation=false, visualizeReference=false }: { item: ClinicalEvidence; client?: WorkspaceClient; allowCitation?:boolean; visualizeReference?:boolean }) {
   return <article className="work-clinical-evidence">
     <h3>{item.label}</h3>
     <p className="work-muted">{item.id} · recorded {clinicalTime(item.at_ms)}
@@ -101,6 +129,7 @@ export function ClinicalEvidenceCard({ item, client, allowCitation=false }: { it
     {item.body.measurements && <table><thead><tr><th>Measurement</th><th>Result</th><th>{item.body.collection_context?.kind === "historical_chart" ? "Record" : "Reference"}</th></tr></thead>
       <tbody>{item.body.measurements.map(m => <tr key={m.name}><th scope="row">{m.name}</th>
         <td>{valueText(m.value,m.unit)}</td><td>{referenceText(m.reference,m.unit,item.body.collection_context?.kind === "historical_chart")}</td></tr>)}</tbody></table>}
+    {visualizeReference&&<ReferenceIntervalPlots item={item}/>}
     {item.body.qualitative && <table><thead><tr><th>Test</th><th>Result</th><th>Reference</th></tr></thead>
       <tbody>{item.body.qualitative.map(m => <tr key={m.name}><th scope="row">{m.name}</th>
         <td>{m.value}</td><td>{m.reference}</td></tr>)}</tbody></table>}
@@ -323,7 +352,7 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
     <ClinicalMeasurementHistory projection={projection} />
     <section className="work-card"><h2 id="clinical-released" tabIndex={-1}>Released reports</h2>
       {c.evidence.some(e => e.kind === "investigation")
-        ? c.evidence.filter(e => e.kind === "investigation").map(e => <ClinicalEvidenceCard key={e.id} item={e} client={client} allowCitation/>)
+        ? c.evidence.filter(e => e.kind === "investigation").map(e => <ClinicalEvidenceCard key={e.id} item={e} client={client} allowCitation visualizeReference/>)
         : <p>No reports have been released.</p>}
     </section>
     {!!c.unavailable_modalities?.length && <section className="work-card">
