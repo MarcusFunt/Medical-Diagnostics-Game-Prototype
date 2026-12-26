@@ -738,9 +738,15 @@ class ClockTest(unittest.TestCase):
                               body_spec.baselines_for(chronic)).values
         with_infection = body.evaluate(body_spec.mechanisms_for(both),
                                        body_spec.baselines_for(both)).values
-        self.assertLess(alone["haemoglobin"], 100)
-        # The kidney's anaemia is still a year old, not a day old.
-        self.assertLess(with_infection["haemoglobin"], 100)
+        recent = PatientSpec(self.constitution(),
+                             DiseaseLoad({"chronic_nephropathy": 0.85}, 24.0))
+        fresh = body.evaluate(body_spec.mechanisms_for(recent),
+                              body_spec.baselines_for(recent)).values
+        # A year of failing kidneys is anaemic; a day of it is not yet.
+        self.assertLess(alone["haemoglobin"], 115)
+        self.assertGreater(fresh["haemoglobin"], alone["haemoglobin"] + 20)
+        # Adding today's infection must not make the kidney a day old either.
+        self.assertLess(with_infection["haemoglobin"], 115)
         self.assertGreater(with_infection["c_reactive_protein"],
                            alone["c_reactive_protein"] + 50)
 

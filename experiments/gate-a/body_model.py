@@ -102,7 +102,7 @@ _MECHANISM_EFFECTS = {
     "chronic_blood_loss": {"iron_deficit": 0.8, "blood_loss": 0.15},
     # Infection and inflammation
     "systemic_infection": {"infection": 1.0, "inflammation": 0.8, "lactate": 0.35},
-    "pneumonic_consolidation": {"consolidation": 1.0, "infection": 0.6, "inflammation": 0.7},
+    "pneumonic_consolidation": {"consolidation": 1.0, "infection": 0.85, "inflammation": 0.8},
     # Airways and gas exchange
     "airway_obstruction": {"obstruction": 1.0},
     "pulmonary_congestion": {"congestion": 1.0},
@@ -496,9 +496,13 @@ _PHYSIOLOGY_RULES = (
        lambda v: _clamp((v["iron_stores"] + (1 - v["iron_stores"]) * v["iron_supply_fraction"])
                         * (1 - 0.6 * v["inflammation_drive"]), 0.02, 1.05)),
     # Failing kidneys make less erythropoietin; a low haemoglobin asks for more.
+    # The surviving kidney keeps making erythropoietin until a good deal of it
+    # has gone, which is why mild chronic kidney disease is not anaemic and
+    # advanced disease is. Taken as a straight line from the first nephron lost,
+    # a creatinine of 100 came with a haemoglobin of 121.
     _r("erythropoietin_drive", ("nephron_loss_drive", "tubular_drive"), "1",
-       lambda v: _clamp((1 - 0.45 * v["nephron_loss_drive"]) * (1 - 0.1 * v["tubular_drive"]),
-                        0.3, 1.6)),
+       lambda v: _clamp((1 - 0.38 * _clamp((v["nephron_loss_drive"] - 0.22) / 0.78, 0, 1) ** 1.5)
+                        * (1 - 0.1 * v["tubular_drive"]), 0.3, 1.6)),
     _r("marrow_output",
        ("marrow_reserve", "iron_availability", "inflammation_drive", "marrow_suppression_drive",
         "megaloblastic_drive", "erythropoietin_drive", "undernutrition_drive", "thyroid_deficit_drive"), "1",
@@ -546,7 +550,7 @@ _PHYSIOLOGY_RULES = (
     _r("white_cells", ("baseline_white_cells", "infection_drive", "inflammation_drive",
                        "marrow_suppression_drive", "cortisol_loss_drive"), "10^9/L",
        lambda v: _clamp(v["baseline_white_cells"]
-                        * (1 + 1.25 * v["infection_drive"] + 0.22 * v["inflammation_drive"]
+                        * (1 + 1.8 * v["infection_drive"] + 0.22 * v["inflammation_drive"]
                            - 0.55 * v["marrow_suppression_drive"] - 0.12 * v["cortisol_loss_drive"]),
                         0.8, 45)),
     _r("neutrophil_fraction", ("infection_drive", "inflammation_drive", "cortisol_loss_drive"), "1",
@@ -674,12 +678,12 @@ _PHYSIOLOGY_RULES = (
        lambda v: _clamp(v["baseline_systolic"]
                         * (1 - 0.30 * max(0.0, 1 - v["stroke_volume_ratio"])
                            - 0.14 * v["volume_loss_drive"] - 0.13 * v["blood_loss_drive"]
-                           - 0.12 * v["cortisol_loss_drive"] - 0.10 * v["infection_drive"]), 58, 230)),
+                           - 0.12 * v["cortisol_loss_drive"] - 0.20 * v["infection_drive"]), 58, 230)),
     _r("diastolic_pressure", ("baseline_diastolic", "volume_loss_drive", "blood_loss_drive",
                               "cortisol_loss_drive", "infection_drive", "systolic_pressure"), "mmHg",
        lambda v: _clamp(min(v["baseline_diastolic"]
                             * (1 - 0.16 * v["volume_loss_drive"] - 0.15 * v["blood_loss_drive"]
-                               - 0.13 * v["cortisol_loss_drive"] - 0.14 * v["infection_drive"]),
+                               - 0.13 * v["cortisol_loss_drive"] - 0.26 * v["infection_drive"]),
                             v["systolic_pressure"] - 18), 30, 135)),
     _r("mean_arterial_pressure", ("systolic_pressure", "diastolic_pressure"), "mmHg",
        lambda v: _clamp((v["systolic_pressure"] + 2 * v["diastolic_pressure"]) / 3, 40, 165)),
@@ -1023,7 +1027,7 @@ _PHYSIOLOGY_RULES = (
     # ---- Temperature and whole-body signs --------------------------------
     _r("temperature", ("baseline_temperature", "infection_drive", "inflammation_drive",
                        "thyroid_deficit_drive", "thyroid_excess_drive"), "Cel",
-       lambda v: _clamp(v["baseline_temperature"] + 2.0 * v["infection_drive"]
+       lambda v: _clamp(v["baseline_temperature"] + 2.4 * v["infection_drive"]
                         + 0.35 * v["inflammation_drive"] - 0.6 * v["thyroid_deficit_drive"]
                         + 0.5 * v["thyroid_excess_drive"], 34.2, 41.8)),
     _r("oedema_score", ("filling_pressure_ratio", "albumin", "water_retention_drive",
