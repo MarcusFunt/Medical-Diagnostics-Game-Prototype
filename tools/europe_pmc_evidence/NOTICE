@@ -1,0 +1,10 @@
+Europe PMC evidence collection
+
+Workflow adapted from GTAgentClinic, v0.4.0
+Copyright 2026 ETH Medical AI Lab and the GTAgentClinic contributors
+https://github.com/eth-medical-ai-lab/GTAgentClinic
+
+The upstream code is licensed under Apache License 2.0. This Python
+implementation adds local cache integrity and source identity checks.
+Clinical cases and publications retain their individual licenses.
+See GTAgentClinic's CITATION.cff and NOTICE for attribution guidance.
