@@ -51,7 +51,8 @@ MODEL = "whole-body/1"
 # mechanisms saturates instead of leaving the modelled range.
 LOADS = (
     "iron_deficit", "inflammation", "infection", "marrow_suppression",
-    "megaloblastic", "haemolysis", "blood_loss", "plasma_expansion",
+    "megaloblastic", "cobalamin_deficit", "folate_deficit",
+    "haemolysis", "blood_loss", "plasma_expansion",
     "volume_loss", "sodium_loss", "water_retention", "free_water_loss",
     "perfusion_loss", "tubular", "nephron_loss",
     "consolidation", "obstruction", "congestion", "hypoventilation",
@@ -90,8 +91,9 @@ _MECHANISM_EFFECTS = {
     "chronic_inflammation": {"inflammation": 1.0},
     "haemolysis": {"haemolysis": 1.0},
     "marrow_suppression": {"marrow_suppression": 1.0},
-    "megaloblastic_deficiency": {"megaloblastic": 1.0},
-    "acute_blood_loss": {"blood_loss": 1.0, "volume_loss": 0.35},
+    "cobalamin_deficiency": {"megaloblastic": 1.0, "cobalamin_deficit": 1.0},
+    "folate_deficiency": {"megaloblastic": 1.0, "folate_deficit": 1.0},
+    "acute_blood_loss": {"blood_loss": 1.0},
     "chronic_blood_loss": {"iron_deficit": 0.8, "blood_loss": 0.15},
     # Infection and inflammation
     "systemic_infection": {"infection": 1.0, "inflammation": 0.8, "lactate": 0.35},
@@ -159,7 +161,13 @@ BASELINES = {
     "male": Variable("1", 0, 1, 0),
     "weight_kg": Variable("kg", 35, 200, 72),
     "height_cm": Variable("cm", 140, 210, 172),
-    "elapsed_hours": Variable("h", 0, 8760, 24),
+    # Three clocks, not one. A mechanism's consequences develop on the
+    # timescale of the process it drives, and a patient usually carries
+    # processes of different ages at once: a kidney failing for a year and an
+    # infection two days old. One clock made the second reset the first.
+    "marrow_hours": Variable("h", 0, 8760, 8760),
+    "haemolysis_hours": Variable("h", 0, 8760, 336),
+    "acute_hours": Variable("h", 0, 8760, 24),
     "marrow_reserve": Variable("1", 0.6, 1.2, 1),
     "baseline_haemoglobin": Variable("g/L", 105, 178, 140),
     "baseline_mcv": Variable("fL", 78, 100, 90),
@@ -173,6 +181,8 @@ BASELINES = {
     # deficiency sits at a mild anaemia for years or collapses.
     "iron_absorption_reserve": Variable("1", 0.3, 1.6, 1),
     "baseline_cell_width": Variable("%", 11.5, 14.5, 13),
+    "baseline_cobalamin": Variable("pmol/L", 150, 650, 330),
+    "baseline_folate": Variable("nmol/L", 8, 45, 22),
     "marrow_turnover": Variable("1", 0.5, 2.2, 1),
     "baseline_clearance": Variable("L/h", 2, 9, 6),
     "baseline_creatinine": Variable("umol/L", 45, 115, 78),
@@ -219,11 +229,12 @@ DERIVED = {
     "isotonic_deficit": Variable("L", 0, 12),
     "free_water_balance": Variable("L", -14, 14),
     "haemorrhage_volume": Variable("L", 0, 5),
+    "blood_loss_fraction": Variable("1", 0, 0.45),
     "plasma_refill": Variable("1", 0, 1),
     "anaemia_progress": Variable("1", 0, 1),
     "haemolysis_progress": Variable("1", 0, 1),
-    "plasma_volume_ratio": Variable("1", 0.6, 1.45),
-    "dilution_factor": Variable("1", 0.6, 1.5),
+    "plasma_volume_ratio": Variable("1", 0.5, 1.45),
+    "dilution_factor": Variable("1", 0.5, 1.5),
     # Iron and the marrow
     "iron_stores": Variable("1", 0, 1),
     "iron_supply_fraction": Variable("1", 0.02, 1.05),
@@ -234,9 +245,9 @@ DERIVED = {
     # Full blood count
     "haemoglobin": Variable("g/L", 10, 225),
     "mcv": Variable("fL", 58, 128),
-    "red_cells": Variable("10^12/L", 0.8, 7.5),
-    "haematocrit": Variable("%", 8, 68),
-    "mch": Variable("pg", 14, 44),
+    "red_cells": Variable("10^12/L", 0.15, 15.6),
+    "haematocrit": Variable("%", 1.0, 200),
+    "mch": Variable("pg", 14.4, 51.3),
     "mchc": Variable("g/L", 250, 400),
     "white_cells": Variable("10^9/L", 0.8, 45),
     "neutrophil_fraction": Variable("1", 0.2, 0.95),
@@ -310,13 +321,13 @@ DERIVED = {
     "lactate": Variable("mmol/L", 0.3, 18),
     "unmeasured_anions": Variable("mmol/L", 4, 45),
     "bicarbonate": Variable("mmol/L", 4, 48),
-    "chloride": Variable("mmol/L", 65, 135),
-    "anion_gap": Variable("mmol/L", 2, 45),
+    "chloride": Variable("mmol/L", 4, 180),
+    "anion_gap": Variable("mmol/L", 2, 46),
     "shunt_fraction": Variable("1", 0.01, 0.6),
     "hypoxic_drive": Variable("1", 0, 1),
     "ventilatory_capacity": Variable("1", 0.1, 1.05),
     "arterial_pco2": Variable("mmHg", 12, 110),
-    "arterial_ph": Variable("1", 6.7, 7.8),
+    "arterial_ph": Variable("1", 6.1, 8.3),
     "alveolar_po2": Variable("mmHg", 20, 150),
     "alveolar_arterial_gradient": Variable("mmHg", 4, 130),
     "arterial_po2": Variable("mmHg", 25, 135),
@@ -365,6 +376,13 @@ DERIVED = {
     "symptom_dizziness": Variable("1", 0, 1),
     "symptom_palpitations": Variable("1", 0, 1),
     "symptom_itch": Variable("1", 0, 1),
+    "symptom_paraesthesia": Variable("1", 0, 1),
+    "serum_cobalamin": Variable("pmol/L", 15, 900),
+    "serum_folate": Variable("nmol/L", 0.5, 60),
+    "methylmalonic_acid": Variable("umol/L", 0.03, 25),
+    "homocysteine": Variable("umol/L", 3, 160),
+    "clearance_ratio": Variable("1", 0.01, 2.0),
+    "vibration_sense": Variable("1", 0, 1),
     "symptom_jaundice": Variable("1", 0, 1),
     "symptom_dark_urine": Variable("1", 0, 1),
     "symptom_pale_stool": Variable("1", 0, 1),
@@ -418,18 +436,23 @@ _PHYSIOLOGY_RULES = (
     _r("haemorrhage_volume", ("blood_volume", "blood_loss_drive"), "L",
        lambda v: _clamp(0.32 * v["blood_volume"] * v["blood_loss_drive"], 0, 5)),
     # Plasma refills after a bleed, which is why the haemoglobin falls late.
-    _r("plasma_refill", ("elapsed_hours",), "1",
-       lambda v: _clamp(-math.expm1(-v["elapsed_hours"] / 10), 0, 1)),
+    # The fraction of the circulating volume shed. Cells and plasma leave
+    # together, so the haemoglobin does not move at first; plasma is then
+    # replaced and the cell deficit is what remains.
+    _r("blood_loss_fraction", ("haemorrhage_volume", "blood_volume"), "1",
+       lambda v: _clamp(v["haemorrhage_volume"] / v["blood_volume"], 0, 0.45)),
+    _r("plasma_refill", ("acute_hours",), "1",
+       lambda v: _clamp(-math.expm1(-v["acute_hours"] / 10), 0, 1)),
     _r("plasma_volume_ratio",
-       ("extracellular_water", "isotonic_deficit", "haemorrhage_volume", "free_water_balance",
+       ("extracellular_water", "isotonic_deficit", "blood_loss_fraction", "free_water_balance",
         "plasma_refill", "plasma_expansion_drive"), "1",
        lambda v: _clamp(1
                         - v["isotonic_deficit"] / (0.75 * v["extracellular_water"])
-                        - v["haemorrhage_volume"] * (1 - v["plasma_refill"]) / (0.75 * v["extracellular_water"])
+                        - v["blood_loss_fraction"] * (1 - v["plasma_refill"])
                         + 0.55 * v["free_water_balance"] / v["extracellular_water"]
-                        + 0.18 * v["plasma_expansion_drive"], 0.6, 1.45)),
+                        + 0.18 * v["plasma_expansion_drive"], 0.5, 1.45)),
     _r("dilution_factor", ("plasma_volume_ratio",), "1",
-       lambda v: _clamp(v["plasma_volume_ratio"], 0.6, 1.5)),
+       lambda v: _clamp(v["plasma_volume_ratio"], 0.5, 1.5)),
     # ---- Iron and the marrow --------------------------------------------
     _r("iron_stores", ("iron_deficit_drive",), "1",
        lambda v: _clamp(1 - v["iron_deficit_drive"], 0, 1)),
@@ -463,16 +486,16 @@ _PHYSIOLOGY_RULES = (
     # A hypoproliferative anaemia takes weeks to appear, haemolysis days, and a
     # bleed shows only once plasma has refilled. Pneumonia on day one does not
     # come with the anaemia of chronic disease.
-    _r("anaemia_progress", ("elapsed_hours",), "1",
-       lambda v: _clamp(-math.expm1(-v["elapsed_hours"] / 504), 0, 1)),
-    _r("haemolysis_progress", ("elapsed_hours",), "1",
-       lambda v: _clamp(-math.expm1(-v["elapsed_hours"] / 168), 0, 1)),
+    _r("anaemia_progress", ("marrow_hours",), "1",
+       lambda v: _clamp(-math.expm1(-v["marrow_hours"] / 504), 0, 1)),
+    _r("haemolysis_progress", ("haemolysis_hours",), "1",
+       lambda v: _clamp(-math.expm1(-v["haemolysis_hours"] / 168), 0, 1)),
     _r("red_cell_mass_ratio",
-       ("marrow_output", "haemolysis_drive", "haemolysis_progress", "blood_loss_drive",
-        "plasma_refill", "anaemia_progress"), "1",
+       ("marrow_output", "haemolysis_drive", "haemolysis_progress", "blood_loss_fraction",
+        "anaemia_progress"), "1",
        lambda v: _clamp(1 - (1 - v["marrow_output"]) * v["anaemia_progress"]
                         - 0.46 * v["haemolysis_drive"] * v["haemolysis_progress"]
-                        - 0.42 * v["blood_loss_drive"] * v["plasma_refill"], 0.04, 1.2)),
+                        - v["blood_loss_fraction"], 0.04, 1.2)),
     # ---- Full blood count ------------------------------------------------
     # Concentration, not mass: dehydration raises it and water retention lowers it.
     _r("haemoglobin", ("baseline_haemoglobin", "red_cell_mass_ratio", "dilution_factor"), "g/L",
@@ -485,14 +508,14 @@ _PHYSIOLOGY_RULES = (
                            - 2.5 * v["inflammation_drive"]) * v["anaemia_progress"]
                         + 4.5 * v["alcohol_drive"] + 1.5 * v["thyroid_deficit_drive"], 58, 128)),
     _r("red_cells", ("haemoglobin", "mcv", "mchc"), "10^12/L",
-       lambda v: _clamp(v["haemoglobin"] * 100 / (v["mchc"] * v["mcv"] / 10), 0.8, 7.5)),
+       lambda v: _clamp(v["haemoglobin"] * 100 / (v["mchc"] * v["mcv"] / 10), 0.15, 15.6)),
     _r("mchc", ("iron_stores", "megaloblastic_drive", "anaemia_progress"), "g/L",
        lambda v: _clamp(338 + (- 32 * (1 - v["iron_stores"]) + 6 * v["megaloblastic_drive"])
                         * v["anaemia_progress"], 250, 400)),
     _r("haematocrit", ("red_cells", "mcv"), "%",
-       lambda v: _clamp(v["red_cells"] * v["mcv"] / 10, 8, 68)),
+       lambda v: _clamp(v["red_cells"] * v["mcv"] / 10, 1.0, 200)),
     _r("mch", ("haemoglobin", "red_cells"), "pg",
-       lambda v: _clamp(v["haemoglobin"] / v["red_cells"], 14, 44)),
+       lambda v: _clamp(v["haemoglobin"] / v["red_cells"], 14.4, 51.3)),
     _r("white_cells", ("baseline_white_cells", "infection_drive", "inflammation_drive",
                        "marrow_suppression_drive", "cortisol_loss_drive"), "10^9/L",
        lambda v: _clamp(v["baseline_white_cells"]
@@ -663,11 +686,11 @@ _PHYSIOLOGY_RULES = (
        lambda v: _clamp(v["baseline_creatinine"] * v["baseline_clearance"] / v["chronic_clearance"],
                         45, 1400)),
     _r("creatinine", ("steady_creatinine", "chronic_clearance", "effective_clearance",
-                      "total_body_water", "elapsed_hours", "undernutrition_drive"), "umol/L",
+                      "total_body_water", "acute_hours", "undernutrition_drive"), "umol/L",
        lambda v: _clamp(kinetic_concentration(
            v["steady_creatinine"],
            v["steady_creatinine"] * v["chronic_clearance"] * (1 - 0.25 * v["undernutrition_drive"]),
-           v["effective_clearance"], 0.6 * v["total_body_water"], v["elapsed_hours"]), 30, 1600)),
+           v["effective_clearance"], 0.6 * v["total_body_water"], v["acute_hours"]), 30, 1600)),
     # Urea is handled separately: it is reabsorbed when the kidney is dry and
     # produced faster after a bleed, so the ratio to creatinine carries
     # information without being pathognomonic.
@@ -686,16 +709,16 @@ _PHYSIOLOGY_RULES = (
        lambda v: _clamp(v["baseline_urea_nitrogen"] * v["baseline_clearance"] / v["chronic_clearance"],
                         4, 260)),
     _r("urea_nitrogen", ("steady_urea_nitrogen", "chronic_clearance", "urea_clearance_fraction",
-                         "urea_production_ratio", "total_body_water", "elapsed_hours"), "mg/dL",
+                         "urea_production_ratio", "total_body_water", "acute_hours"), "mg/dL",
        lambda v: _clamp(kinetic_concentration(
            10 * v["steady_urea_nitrogen"],
            10 * v["steady_urea_nitrogen"] * v["chronic_clearance"] * v["urea_production_ratio"],
            max(0.05, v["chronic_clearance"] * v["urea_clearance_fraction"]),
-           0.9 * v["total_body_water"], v["elapsed_hours"]) / 10, 2, 300)),
+           0.9 * v["total_body_water"], v["acute_hours"]) / 10, 2, 300)),
     _r("urea", ("urea_nitrogen",), "mmol/L",
        lambda v: _clamp(v["urea_nitrogen"] * 0.357, 0.7, 107)),
-    _r("retention_progress", ("elapsed_hours",), "1",
-       lambda v: _clamp(-math.expm1(-v["elapsed_hours"] / 12), 0, 1)),
+    _r("retention_progress", ("acute_hours",), "1",
+       lambda v: _clamp(-math.expm1(-v["acute_hours"] / 12), 0, 1)),
     _r("urine_output", ("baseline_urine_output", "perfusion_loss_drive", "tubular_drive",
                         "nephron_loss_drive", "free_water_loss_drive", "glucose_excess",
                         "water_retention_drive"), "mL/kg/h",
@@ -822,9 +845,9 @@ _PHYSIOLOGY_RULES = (
     # Chloride is derived last so that the measured gap is always consistent
     # with the acids actually present.
     _r("chloride", ("sodium", "bicarbonate", "unmeasured_anions"), "mmol/L",
-       lambda v: _clamp(v["sodium"] - v["bicarbonate"] - v["unmeasured_anions"], 65, 135)),
+       lambda v: _clamp(v["sodium"] - v["bicarbonate"] - v["unmeasured_anions"], 4, 180)),
     _r("anion_gap", ("sodium", "chloride", "bicarbonate"), "mmol/L",
-       lambda v: _clamp(v["sodium"] - v["chloride"] - v["bicarbonate"], 2, 45)),
+       lambda v: _clamp(v["sodium"] - v["chloride"] - v["bicarbonate"], 2, 46)),
     # ---- Gas exchange ----------------------------------------------------
     _r("shunt_fraction", ("consolidation_drive", "congestion_drive", "obstruction_drive"), "1",
        lambda v: _clamp(0.02 + 0.26 * v["consolidation_drive"] + 0.22 * v["congestion_drive"]
@@ -845,7 +868,7 @@ _PHYSIOLOGY_RULES = (
                         - (8 * v["hypoxic_drive"] + 3 * v["infection_drive"]) * v["ventilatory_capacity"]
                         + 26 * v["hypoventilation_drive"] + 13 * v["obstruction_drive"], 12, 110)),
     _r("arterial_ph", ("bicarbonate", "arterial_pco2"), "1",
-       lambda v: _clamp(6.1 + math.log10(v["bicarbonate"] / (0.0301 * v["arterial_pco2"])), 6.7, 7.8)),
+       lambda v: _clamp(6.1 + math.log10(v["bicarbonate"] / (0.0301 * v["arterial_pco2"])), 6.1, 8.3)),
     _r("alveolar_po2", ("arterial_pco2",), "mmHg",
        lambda v: _clamp(149.7 - v["arterial_pco2"] / 0.8, 20, 150)),
     _r("alveolar_arterial_gradient", ("age_years", "shunt_fraction"), "mmHg",
@@ -1018,6 +1041,34 @@ _PHYSIOLOGY_RULES = (
        lambda v: _clamp(0.02 * max(0.0, v["heart_rate"] - v["baseline_heart_rate"] - 15)
                         + 0.5 * v["thyroid_excess_drive"]
                         + 0.2 * max(0.0, v["potassium"] - 6), 0, 1)),
+    # Both deficiencies raise homocysteine; only the cobalamin arm raises
+    # methylmalonic acid, which is how the two are separated when the blood
+    # film and the red cell size look the same.
+    _r("serum_cobalamin", ("baseline_cobalamin", "cobalamin_deficit_drive"), "pmol/L",
+       lambda v: _clamp(v["baseline_cobalamin"] * (1 - 0.88 * v["cobalamin_deficit_drive"]),
+                        15, 900)),
+    _r("serum_folate", ("baseline_folate", "folate_deficit_drive", "alcohol_drive",
+                        "undernutrition_drive"), "nmol/L",
+       lambda v: _clamp(v["baseline_folate"] * (1 - 0.85 * v["folate_deficit_drive"])
+                        * (1 - 0.3 * v["alcohol_drive"]) * (1 - 0.25 * v["undernutrition_drive"]),
+                        0.5, 60)),
+    _r("methylmalonic_acid", ("cobalamin_deficit_drive", "clearance_ratio"), "umol/L",
+       lambda v: _clamp(0.15 * (1 + 14 * v["cobalamin_deficit_drive"] ** 1.4)
+                        * (1 + 1.4 * max(0.0, 1 - v["clearance_ratio"])), 0.03, 25)),
+    _r("homocysteine", ("cobalamin_deficit_drive", "folate_deficit_drive",
+                        "clearance_ratio"), "umol/L",
+       lambda v: _clamp(8.5 * (1 + 2.6 * v["cobalamin_deficit_drive"]
+                               + 2.2 * v["folate_deficit_drive"])
+                        * (1 + 0.9 * max(0.0, 1 - v["clearance_ratio"])), 3, 160)),
+    _r("clearance_ratio", ("effective_clearance", "baseline_clearance"), "1",
+       lambda v: _clamp(v["effective_clearance"] / v["baseline_clearance"], 0.01, 2.0)),
+    # Subacute combined degeneration of the cord: a cobalamin deficiency harms
+    # the posterior columns, a folate deficiency does not.
+    _r("symptom_paraesthesia", ("cobalamin_deficit_drive", "anaemia_progress"), "1",
+       lambda v: _clamp(v["cobalamin_deficit_drive"] * (0.25 + 0.75 * v["anaemia_progress"]),
+                        0, 1)),
+    _r("vibration_sense", ("cobalamin_deficit_drive", "anaemia_progress"), "1",
+       lambda v: _clamp(1 - 0.9 * v["cobalamin_deficit_drive"] * v["anaemia_progress"], 0, 1)),
     _r("symptom_itch", ("cholestasis_drive", "uraemic_acid_load"), "1",
        lambda v: _clamp(0.9 * v["cholestasis_drive"] + 0.4 * v["uraemic_acid_load"], 0, 1)),
     _r("symptom_jaundice", ("total_bilirubin",), "1",
@@ -1052,6 +1103,31 @@ _PHYSIOLOGY_RULES = (
 )
 
 RULES = _DRIVE_RULES + _PHYSIOLOGY_RULES
+
+# Which clock each process runs on. A mechanism's consequences develop on the
+# timescale of the process it drives, so a mechanism inherits the clocks of the
+# loads it contributes to.
+MARROW_LOADS = frozenset(("iron_deficit", "inflammation", "marrow_suppression", "megaloblastic",
+                          "cobalamin_deficit", "folate_deficit",
+                          "nephron_loss", "undernutrition", "thyroid_deficit"))
+HAEMOLYSIS_LOADS = frozenset(("haemolysis",))
+CLOCKS = ("marrow_hours", "haemolysis_hours", "acute_hours")
+
+
+def clocks_of(mechanism):
+    """The clocks a mechanism's own duration should set."""
+    if mechanism not in MECHANISMS:
+        raise ValueError("unknown mechanism: " + str(mechanism))
+    loads = {effect.target[:-5] for effect in MECHANISMS[mechanism].effects}
+    clocks = set()
+    if loads & MARROW_LOADS:
+        clocks.add("marrow_hours")
+    if loads & HAEMOLYSIS_LOADS:
+        clocks.add("haemolysis_hours")
+    if loads - MARROW_LOADS - HAEMOLYSIS_LOADS:
+        clocks.add("acute_hours")
+    return frozenset(clocks)
+
 
 OBSERVABLE_KEYS = tuple(sorted(DERIVED))
 SYMPTOM_KEYS = tuple(sorted(name for name in DERIVED if name.startswith("symptom_")))
