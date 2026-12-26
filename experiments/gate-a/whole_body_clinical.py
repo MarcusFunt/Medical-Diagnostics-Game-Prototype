@@ -98,6 +98,15 @@ for _code, _label, _unit, _places in observations.VITALS:
     DECIMALS[_key] = _places
     UNITS[_key] = _unit
 
+# Observables a panel used to report and no longer does. They stay in the
+# shared patient so that an encounter saved before the change still opens: a
+# stored save is verified against the keys it holds.
+for _code, _unit, _places in (("urea_nitrogen", "mg/dL", 1),):
+    _key = PREFIX + _code
+    STATE_KEYS[_key] = _code
+    DECIMALS[_key] = _places
+    UNITS[_key] = _unit
+
 # Findings the examination and the interview read, which no panel reports.
 import body_model as _body
 
@@ -169,8 +178,7 @@ def examine(values, exam_id):
     if exam_id not in EXAMS:
         raise ValueError("unavailable whole-body examination")
     findings = observations.examination(_state(values), exam_id)
-    lines = [str(name).replace("_", " ").capitalize() + ": " + str(finding)
-             for name, finding in findings.items()]
+    lines = [observations.finding_line(name, finding) for name, finding in findings.items()]
     lines.append("Examination findings are derived from the same body state as the "
                  "investigations, so they cannot contradict a released result.")
     body = {"findings": lines}

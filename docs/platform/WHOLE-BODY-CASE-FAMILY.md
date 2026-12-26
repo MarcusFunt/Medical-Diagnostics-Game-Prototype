@@ -48,6 +48,24 @@ written after the body is fixed.
 - **A wider range of people.** Ages run from 18 to 90, against the authored
   families' 30 to 68, because nothing has to be written per patient.
 
+## What the player reads
+
+- **The diagnosis list is the family's own.** The original nine labels are not
+  merged in beside it (`MarkerFamily.own_catalogue`), so iron deficiency
+  anaemia and community-acquired pneumonia are each listed once and "Heart
+  failure" no longer sits next to "Systolic heart failure". The list ends with
+  "Abnormality present, cause unresolved".
+- **One unit per analyte.** Urea is reported in mmol/L on every panel that
+  carries it. It was blood urea nitrogen in mg/dL on the chemistry panel and
+  urea in mmol/L on the osmolality panel, in the same patient.
+- **Examination findings are written out**, with a display label and a unit:
+  "Capillary refill: 1.6 s", not "Capillary refill seconds: 1.6". An added
+  sound over the chest is named, so an asthmatic chest reports a widespread
+  expiratory wheeze and a congested one fine inspiratory crackles.
+- **The card says what the patient came in with**, derived from the same
+  complaints the patient volunteers when asked, rather than "Feeling unwell,
+  cause not yet established" on every case.
+
 ## Grading
 
 Diagnoses are graded from **observation codes**, not from the words on a report.

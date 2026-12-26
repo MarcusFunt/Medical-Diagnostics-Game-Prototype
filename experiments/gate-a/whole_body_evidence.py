@@ -59,7 +59,7 @@ HIGH = {
     "conjugated_bilirubin": ("high_conjugated_bilirubin", 7.0),
     "lactate_dehydrogenase": ("high_lactate_dehydrogenase", 250.0),
     "creatinine": ("high_creatinine", {"female": 90.0, "male": 110.0}),
-    "urea_nitrogen": ("high_urea", 20.0),
+    "urea": ("high_urea", 7.1),
     "potassium": ("high_potassium", 5.1),
     "anion_gap": ("high_anion_gap", 18.0),
     "chloride": ("high_chloride", 107.0),

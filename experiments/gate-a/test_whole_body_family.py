@@ -191,6 +191,95 @@ def whole_body_examination(model, exam_id):
     return body["findings"]
 
 
+class DisplayTest(unittest.TestCase):
+    """What the player actually reads. Playing the game is what found these."""
+
+    def test_the_diagnosis_list_offers_each_condition_once(self):
+        model = case_model(0)
+        offered = clinical.diagnosis_catalog_for(model)
+        labels = list(offered.values())
+        self.assertEqual(sorted(labels), sorted(set(labels)))
+        # The original nine labels are not merged in beside the catalogue, so
+        # neither iron deficiency anaemia nor pneumonia is listed twice, and
+        # "Heart failure" no longer sits next to "Systolic heart failure".
+        self.assertNotIn("pneumonia", offered)
+        self.assertNotIn("heart_failure", offered)
+        self.assertEqual(set(offered), set(catalogue.ALL_DIAGNOSES))
+        self.assertIn(catalogue.UNRESOLVED, offered)
+        for seed in SEEDS:
+            self.assertIn(case_model(seed)["phenotype"]["condition"], offered)
+
+    def test_urea_is_reported_in_one_unit(self):
+        model = case_model(11)
+        rows = {}
+        for item in released(model):
+            for row in item["body"]["measurements"]:
+                if row["code"] in ("urea", "urea_nitrogen"):
+                    rows.setdefault(row["code"], set()).add((row["value"], row["unit"]))
+        self.assertEqual(set(rows), {"urea"})
+        self.assertEqual(len(rows["urea"]), 1, "the same patient reported two ureas")
+        self.assertEqual(next(iter(rows["urea"]))[1], "mmol/L")
+        # The role that reads it moved with it, or a raised urea would vanish.
+        high = next(seed for seed in range(200) if case_model(seed)["phenotype"]["condition"]
+                    == "chronic_kidney_disease")
+        roles = evidence.evidence_roles(released(case_model(high)), case_model(high)["sex"])
+        self.assertIn("high_urea", roles)
+
+    def test_every_examination_finding_is_written_for_a_reader(self):
+        for seed in SEEDS:
+            model = case_model(seed)
+            values = patient.snapshot(model, "p", "cv", 0, 0)["values"]
+            for exam_id in whole_body.EXAMS:
+                body, _ = whole_body.examine(values, exam_id)
+                for line in body["findings"][:-1]:
+                    label = line.split(":")[0]
+                    with self.subTest(exam=exam_id, line=line):
+                        # No internal name, and no unit buried in the label.
+                        self.assertNotIn("_", label)
+                        self.assertFalse(label.endswith((" mmhg", " seconds", " cm")))
+                        self.assertEqual(label, label.strip())
+                        self.assertTrue(label[0].isupper())
+
+    def test_a_measured_finding_carries_its_unit(self):
+        model = case_model(0)
+        values = patient.snapshot(model, "p", "cv", 0, 0)["values"]
+        lines = []
+        for exam_id in ("general", "cardiovascular", "respiratory"):
+            body, _ = whole_body.examine(values, exam_id)
+            lines.extend(body["findings"])
+        for expected in ("Capillary refill: ", " s", "Postural systolic drop: ", " mmHg",
+                         "Respiratory rate: ", " breaths/min", "Oxygen saturation: ", " %"):
+            self.assertTrue(any(expected in line for line in lines), expected)
+
+    def test_the_added_sound_over_the_chest_is_named(self):
+        """A wheeze and crackles are different findings, not both "widespread"."""
+        sounds = {}
+        for condition in ("acute_asthma", "systolic_heart_failure"):
+            seed = next(seed for seed in range(200)
+                        if case_model(seed)["phenotype"]["condition"] == condition)
+            model = case_model(seed)
+            values = patient.snapshot(model, "p", "cv", 0, 0)["values"]
+            body, _ = whole_body.examine(values, "respiratory")
+            sounds[condition] = next(line for line in body["findings"] if "Added sounds" in line)
+        self.assertIn("wheeze", sounds["acute_asthma"])
+        self.assertIn("crackles", sounds["systolic_heart_failure"])
+
+    def test_the_card_says_what_the_patient_came_in_with(self):
+        generic = 0
+        for seed in SEEDS:
+            model = case_model(seed)
+            complaint = clinical.presentation(model)["chief_complaint"]
+            spoken = patient.knowledge_for(model)["presenting"]["text"]
+            with self.subTest(condition=model["phenotype"]["condition"]):
+                if "not felt right" in spoken:
+                    generic += 1
+                    continue
+                self.assertNotIn("cause not yet established", complaint)
+                self.assertTrue(complaint[0].isupper())
+                self.assertFalse(complaint.endswith("."))
+        self.assertLess(generic, len(SEEDS) // 2)
+
+
 class PlaythroughTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

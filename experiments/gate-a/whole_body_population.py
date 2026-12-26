@@ -100,6 +100,39 @@ def trajectory(model, time_ms):
     return observed
 
 
+# How the complaint is written on the presentation card, as a department would
+# triage it. The patient's own words for the same thing are their answer to the
+# first question.
+_COMPLAINTS = {
+    "breath": "shortness of breath", "fatigue": "tiredness", "chest_pain": "chest pain",
+    "cough": "cough", "sputum": "productive cough", "fever": "fever",
+    "thirst": "thirst", "urination": "passing water often", "nausea": "nausea",
+    "confusion": "confusion", "dizziness": "dizziness", "palpitations": "palpitations",
+    "itch": "itching", "numbness": "pins and needles in the feet",
+    "jaundice": "yellow eyes", "dark_urine": "dark urine", "pale_stool": "pale stools",
+    "swelling": "ankle swelling", "salt_craving": "craving salt",
+    "weight_change": "weight loss", "cold_intolerance": "feeling the cold",
+    "heat_intolerance": "feeling too hot", "abdominal_discomfort": "abdominal pain",
+}
+
+
+def chief_complaint(model):
+    """What the patient says first, written as the complaint on the card.
+
+    The card used to read "Feeling unwell, cause not yet established" for every
+    patient, including one who volunteers breathlessness, a cough and a fever
+    the moment they are asked.
+    """
+    import body_observations as observations
+
+    complaints = observations.presenting_complaints(values(model))
+    if not complaints:
+        return "Feeling unwell, nothing specific volunteered"
+    spoken = [_COMPLAINTS[topic] for topic in complaints]
+    return (", ".join(spoken[:-1]) + " and " + spoken[-1] if len(spoken) > 1
+            else spoken[0]).capitalize()
+
+
 def symptom_report(model):
     """Everything the patient can say, from the body and from its own history."""
     import whole_body_clinical as clinical

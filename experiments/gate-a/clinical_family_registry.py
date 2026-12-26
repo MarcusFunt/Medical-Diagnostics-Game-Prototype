@@ -71,6 +71,11 @@ class MarkerFamily:
     # the stored values rather than recomputed, so a change to the underlying
     # model cannot invalidate a save that is already under way.
     stored_values:bool=False
+    # A family whose catalogue already names every condition it can produce
+    # offers that catalogue alone. Merging the original nine labels in beside it
+    # listed iron deficiency anaemia and community-acquired pneumonia twice, and
+    # put "Heart failure" next to "Systolic heart failure".
+    own_catalogue:bool=False
 
     def __post_init__(self):
         if self.version!=self.population.VERSION or len(set(self.condition_ids))!=len(self.condition_ids) or not set(self.condition_ids)<=set(self.clinical.DIAGNOSES):raise ValueError('invalid family identity')
@@ -134,7 +139,7 @@ WHOLE_BODY=MarkerFamily(whole_body_population.VERSION,whole_body_population,whol
    'The body is evaluated at one point in clinical time from each mechanism\'s own duration. Internally consistent; not clinically validated.')),
  exam_labels=dict(whole_body_clinical.EXAM_LABELS),age_range=whole_body_population.AGE_RANGE,
  categories=dict(whole_body_clinical.CATEGORIES),coded_panels=whole_body_clinical.CODED_PANELS,
- qualitative_panels=dict(whole_body_clinical.QUALITATIVE_PANELS),stored_values=True)
+ qualitative_panels=dict(whole_body_clinical.QUALITATIVE_PANELS),stored_values=True,own_catalogue=True)
 
 def build_registry(families):
     versions={};routes=set();panels=set();diagnoses=set();units={};shared={};new_exams=set()

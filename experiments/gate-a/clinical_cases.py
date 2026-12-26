@@ -152,7 +152,7 @@ def diagnosis_catalog_for(model, practice=False):
     if practice == EXPANDED_PRACTICE_VERSION:
         return {**DIAGNOSES, **ACID_BASE_DIAGNOSES, **renal_clinical.DIAGNOSES}
     family=extensions.family_for(model["version"])
-    if family:return {**DIAGNOSES,**family.clinical.DIAGNOSES}
+    if family:return dict(family.clinical.DIAGNOSES) if family.own_catalogue else {**DIAGNOSES,**family.clinical.DIAGNOSES}
     if model["version"] == patient_state.ADRENAL_MODEL:
         return {**DIAGNOSES, **adrenal_clinical.DIAGNOSES}
     if model["version"] == patient_state.WATER_BALANCE_MODEL:
@@ -650,7 +650,12 @@ def presentation(model):
         return {"age": model["age"], "sex": model["sex"], "chief_complaint": "Feeling unwell and reduced exercise tolerance",
                 "setting": "Adult assessment unit", "initial_vitals": vitals(state_at(model, 0)), "model_version": model["version"]}
     family=extensions.family_for(model["version"])
-    if family:return {"age":model["age"],"sex":model["sex"],"chief_complaint":family.chief_complaint,"setting":"Adult assessment unit","initial_vitals":vitals(state_at(model,0)),"model_version":model["version"]}
+    if family:
+        # A family whose patient volunteers a specific complaint says it here,
+        # rather than the one line every case used to show.
+        complaint=(family.population.chief_complaint(model)
+                   if hasattr(family.population,"chief_complaint") else family.chief_complaint)
+        return {"age":model["age"],"sex":model["sex"],"chief_complaint":complaint,"setting":"Adult assessment unit","initial_vitals":vitals(state_at(model,0)),"model_version":model["version"]}
     if model["version"] == patient_state.ADRENAL_MODEL:
         return {"age":model["age"],"sex":model["sex"],"chief_complaint":"Fatigue and feeling generally unwell",
                 "setting":"Adult assessment unit","initial_vitals":vitals(state_at(model,0)),"model_version":model["version"]}

@@ -41,7 +41,7 @@ _PANELS = {
         ("chloride", "Chloride", "mmol/L", 0, "98-107"),
         ("bicarbonate", "Serum total CO2", "mmol/L", 1, "22-29"),
         ("anion_gap", "Anion gap", "mmol/L", 1, "8-16"),
-        ("urea_nitrogen", "Blood urea nitrogen", "mg/dL", 1, "7-20"),
+        ("urea", "Urea", "mmol/L", 1, "3.0-7.0"),
         ("creatinine", "Creatinine", "umol/L", 0, {"female": "45-90", "male": "60-110"}),
         ("glucose", "Glucose", "mmol/L", 1, "3.9-7.8"),
         ("albumin", "Albumin", "g/L", 1, "35-50"),
@@ -321,8 +321,9 @@ def examination(values, region):
             "air_entry": _grade(values["consolidation_drive"],
                                 (("equal", 0.2), ("reduced in one zone", 0.6),
                                  ("bronchial breathing in one zone", 1.01))),
-            "added_sounds": _grade(max(values["congestion_drive"], values["obstruction_drive"]),
-                                   (("none", 0.2), ("scattered", 0.55), ("widespread", 1.01))),
+            # Which sound it is separates a wheeze from crackles at the
+            # bedside, so the finding names it rather than only its extent.
+            "added_sounds": _added_sounds(values),
         }
     if region == "abdomen":
         return {
@@ -349,6 +350,51 @@ def examination(values, region):
                             ("broad based and unsteady", 1.01))),
         }
     raise ValueError("unknown examination region: " + str(region))
+
+
+def _added_sounds(values):
+    """The added sound heard over the chest, named for what it is."""
+    congestion, obstruction = values["congestion_drive"], values["obstruction_drive"]
+    extent = _grade(max(congestion, obstruction),
+                    (("none", 0.2), ("scattered", 0.55), ("widespread", 1.01)))
+    if extent == "none":
+        return "none"
+    sound = ("expiratory wheeze" if obstruction > congestion else "fine inspiratory crackles")
+    return extent + " " + sound
+
+
+# How each finding is written out: a display label, and the unit of a measured
+# one. Without these the game showed its own internal names, such as
+# "Postural drop mmhg" and "Capillary refill seconds: 1.6".
+FINDING_LABELS = MappingProxyType({
+    "appearance": ("General appearance", None),
+    "pallor": ("Pallor", None),
+    "jaundice": ("Jaundice", None),
+    "hydration": ("Hydration", None),
+    "capillary_refill_seconds": ("Capillary refill", "s"),
+    "heart_rate": ("Heart rate", "beats/min"),
+    "blood_pressure": ("Blood pressure", "mmHg"),
+    "postural_drop_mmhg": ("Postural systolic drop", "mmHg"),
+    "jugular_venous_pressure_cm": ("Jugular venous pressure", "cm"),
+    "peripheral_oedema": ("Peripheral oedema", None),
+    "respiratory_rate": ("Respiratory rate", "breaths/min"),
+    "oxygen_saturation": ("Oxygen saturation", "%"),
+    "work_of_breathing": ("Work of breathing", None),
+    "air_entry": ("Air entry", None),
+    "added_sounds": ("Added sounds", None),
+    "tenderness": ("Abdominal tenderness", None),
+    "liver_edge": ("Liver edge", None),
+    "scratch_marks": ("Scratch marks", None),
+    "orientation": ("Orientation", None),
+    "vibration_sense": ("Vibration sense", None),
+    "gait": ("Gait", None),
+})
+
+
+def finding_line(name, finding):
+    """One written examination finding, as a clinician would record it."""
+    label, unit = FINDING_LABELS.get(name, (str(name).replace("_", " ").capitalize(), None))
+    return label + ": " + str(finding) + (" " + unit if unit else "")
 
 
 EXAMINATION_REGIONS = ("general", "cardiovascular", "respiratory", "abdomen", "neurological")

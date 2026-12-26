@@ -54,27 +54,48 @@ try {
  const card=page.getByRole("heading",{name:"Order investigations"}).locator("..");
  assert.equal(await card.getByRole("button",{name:"Order",exact:true}).count(),19);
  const orders=page.getByRole("heading",{name:"Investigation orders"}).locator("..");
- for(const name of ["Full blood count","Liver enzymes"]){
-  await card.getByRole("listitem").filter({hasText:name}).getByRole("button",{name:"Order"}).click();
+ for(const name of ["Full blood count","Liver enzymes","Chemistry"]){
+  await card.getByRole("listitem").filter({has:page.getByText(name,{exact:true})}).getByRole("button",{name:"Order"}).click();
   await orders.getByText(name,{exact:true}).waitFor();
  }
  await page.getByRole("button",{name:/^Advance to next expected report/}).click();
  await page.getByRole("rowheader",{name:"Haemoglobin",exact:true}).waitFor();
  await page.getByRole("button",{name:/^Advance to next expected report/}).click();
  await page.getByRole("rowheader",{name:"ALT",exact:true}).waitFor();
+ while(await page.getByRole("rowheader",{name:"Urea",exact:true}).count()===0
+       && await page.getByRole("button",{name:/^Advance to next expected report/}).count()>0){
+  await page.getByRole("button",{name:/^Advance to next expected report/}).click();
+ }
  if(process.env.GAME_PROOF_DIR)await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"whole-body-investigations.png"),fullPage:true});
+ // What the player reads: no duplicate diagnosis, one unit for urea, written
+ // examination findings and the patient's own complaint on the card.
+ const complaint=await page.getByText(/^Feeling unwell, cause not yet established$/).count();
+ assert.equal(complaint,0,"the card still shows the one generic complaint");
+ const ureaRows=await page.getByRole("rowheader",{name:"Urea",exact:true}).count();
+ assert.ok(ureaRows>=1,"urea is not reported");
+ assert.equal(await page.getByRole("rowheader",{name:"Blood urea nitrogen",exact:true}).count(),0);
  // An examination and the reasoning tab, then a reload, which must restore exactly.
  await page.getByRole("button",{name:"Examinations",exact:true}).click();
  const exam=page.getByRole("heading",{name:"Physical examination"}).locator("..");
  await exam.getByRole("listitem").filter({hasText:"General appearance and vital signs"}).getByRole("button",{name:"Examine"}).click();
  const observed=page.getByRole("button",{name:/^Cite General appearance and vital signs/});await observed.waitFor();await observed.click();
+ // Written findings, not internal names: "Capillary refill: 1.6 s".
+ await page.getByText(/Capillary refill: [0-9.]+ s/).first().waitFor();
+ const recorded=await page.locator("main").innerText();
+ assert.ok(!/\b[a-z]+_[a-z]+\b/.test(recorded),"an internal name is still shown: "
+   +(recorded.match(/\b[a-z]+_[a-z]+\b/g)||[]).join(", "));
  await observed.and(page.locator('[aria-pressed="true"]')).waitFor();
  await page.getByText("Draft saved",{exact:true}).waitFor();
  await page.reload();
  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
- await page.getByLabel("Leading diagnosis").waitFor();
+ const options=page.getByLabel("Leading diagnosis");await options.waitFor();
+ const labels=await options.locator("option").allTextContents();
+ const named=labels.filter(text=>text.trim()&&!/^(?:Select|Choose)/i.test(text.trim()));
+ assert.equal(new Set(named).size,named.length,"duplicate diagnosis labels: "+named.join(", "));
+ assert.ok(named.some(text=>/cause unresolved/i.test(text)),"no unresolved option");
+ assert.ok(!named.includes("Heart failure"),"the old near-duplicate is still listed");
  assert.equal(page.url(),playUrl);assert.deepEqual(externalRequests,[]);assert.deepEqual(pageErrors,[]);
- console.log("Whole-body case: complete history, nineteen available panels, coded reports, examination, citation and restoration passed.");
+ console.log("Whole-body case: complete history, nineteen available panels, coded reports, one urea unit, written findings, the patient's own complaint, a duplicate-free diagnosis list, citation and restoration passed.");
 } finally {
  if(browser)await browser.close();
  if(server&&server.exitCode===null&&server.signalCode===null){const closed=new Promise(resolve=>server.once("close",resolve));server.kill();await closed;}
