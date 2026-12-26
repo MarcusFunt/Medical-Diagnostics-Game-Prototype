@@ -111,7 +111,8 @@ for _code, _unit, _places in (("urea_nitrogen", "mg/dL", 1),):
 import body_model as _body
 
 for _code in (*_body.SYMPTOM_KEYS,
-              "plasma_volume_ratio", "capillary_refill", "postural_drop", "jugular_pressure",
+              "plasma_volume_ratio", "circulating_volume_ratio",
+              "capillary_refill", "postural_drop", "jugular_pressure",
               "oedema_score", "consolidation_drive", "congestion_drive", "obstruction_drive",
               "cholestasis_drive", "vibration_sense", "uraemic_acid_load"):
     _key = PREFIX + _code

@@ -295,24 +295,44 @@ class DirectionTest(unittest.TestCase):
         self.assertGreater(v["white_cells"], 10)
         self.assertGreater(v["temperature"], 37.5)
 
-    def test_obstruction_retains_carbon_dioxide_and_lowers_peak_flow(self):
-        v = self.values({"airway_obstruction": 0.85})
-        self.assertGreater(v["arterial_pco2"], 45)
-        self.assertLess(v["arterial_ph"], 7.38)
-        self.assertLess(v["peak_flow_ratio"], 0.6)
-        # Frank hypercapnia belongs at the life-threatening end, where the
-        # breathing is already fast and the patient is tiring.
-        severe = self.values({"airway_obstruction": 1.0})
-        self.assertGreater(severe["arterial_pco2"], 48)
-        self.assertLess(severe["arterial_ph"], 7.36)
+    def test_carbon_dioxide_follows_the_severity_of_the_attack(self):
+        """An obstructed patient blows carbon dioxide off until they tire.
+
+        A hypercapnic asthmatic is a patient in danger, so the model must not
+        hand one out at every severity. Mild and moderate attacks run low,
+        a severe attack returns to normal, which is the ominous finding, and
+        only a life-threatening attack retains.
+        """
+        mild = self.values({"airway_obstruction": 0.35})
+        self.assertLess(mild["arterial_pco2"], 39)
+        self.assertGreater(mild["arterial_ph"], 7.42)
+        moderate = self.values({"airway_obstruction": 0.6})
+        self.assertLess(moderate["arterial_pco2"], mild["arterial_pco2"])
+        self.assertLess(moderate["peak_flow_ratio"], 0.65)
+        severe = self.values({"airway_obstruction": 0.85})
+        self.assertGreater(severe["arterial_pco2"], moderate["arterial_pco2"])
+        self.assertLess(severe["arterial_pco2"], 42)
+        self.assertLess(severe["peak_flow_ratio"], 0.55)
+        critical = self.values({"airway_obstruction": 1.0})
+        self.assertGreater(critical["arterial_pco2"], 48)
+        self.assertLess(critical["arterial_ph"], 7.33)
+        self.assertLess(critical["pulse_oximetry"], 85)
+
+    def test_a_tiring_patient_breathes_more_slowly_than_a_fighting_one(self):
+        """The rate falls as the attack wins, which is why it is a danger sign."""
+        fighting = self.values({"airway_obstruction": 0.75})
+        tiring = self.values({"airway_obstruction": 1.0})
+        self.assertGreater(fighting["respiratory_rate"], tiring["respiratory_rate"])
+        self.assertLess(tiring["arterial_ph"], fighting["arterial_ph"])
+        self.assertGreater(tiring["arterial_pco2"], fighting["arterial_pco2"] + 10)
 
     def test_an_attack_makes_the_patient_breathe_fast_and_the_heart_race(self):
         """Laboured breathing cannot sit beside a resting rate and pulse."""
         well = self.values({})
-        attack = self.values({"airway_obstruction": 1.0})
-        self.assertGreater(attack["respiratory_rate"], 24)
+        attack = self.values({"airway_obstruction": 0.85})
+        self.assertGreater(attack["respiratory_rate"], 22)
         self.assertGreater(attack["heart_rate"], well["heart_rate"] + 20)
-        self.assertLess(attack["pulse_oximetry"], 92)
+        self.assertLess(attack["pulse_oximetry"], 93)
         moderate = self.values({"airway_obstruction": 0.5})
         self.assertGreater(moderate["respiratory_rate"], well["respiratory_rate"] + 4)
         self.assertLess(moderate["respiratory_rate"], attack["respiratory_rate"])

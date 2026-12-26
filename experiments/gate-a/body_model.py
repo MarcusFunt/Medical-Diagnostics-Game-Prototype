@@ -77,6 +77,11 @@ def _clamp(value, low, high):
     return low if value < low else high if value > high else value
 
 
+def _saturate(value, cap):
+    """A loss whose effect approaches `cap` instead of growing without limit."""
+    return cap * -math.expm1(-value / cap) if value > 0 else 0.0
+
+
 # --------------------------------------------------------------------------
 # Mechanisms
 # --------------------------------------------------------------------------
@@ -234,6 +239,8 @@ DERIVED = {
     "anaemia_progress": Variable("1", 0, 1),
     "haemolysis_progress": Variable("1", 0, 1),
     "plasma_volume_ratio": Variable("1", 0.5, 1.45),
+    "volume_deficit_fraction": Variable("1", 0, 1),
+    "circulating_volume_ratio": Variable("1", 0.35, 1.45),
     "dilution_factor": Variable("1", 0.5, 1.5),
     # Iron and the marrow
     "iron_stores": Variable("1", 0, 1),
@@ -327,6 +334,7 @@ DERIVED = {
     "hypoxic_drive": Variable("1", 0, 1),
     "ventilatory_capacity": Variable("1", 0.1, 1.05),
     "arterial_pco2": Variable("mmHg", 12, 110),
+    "respiratory_fatigue": Variable("1", 0, 1),
     "arterial_ph": Variable("1", 6.1, 8.3),
     "alveolar_po2": Variable("mmHg", 20, 150),
     "alveolar_arterial_gradient": Variable("mmHg", 4, 130),
@@ -443,13 +451,32 @@ _PHYSIOLOGY_RULES = (
        lambda v: _clamp(v["haemorrhage_volume"] / v["blood_volume"], 0, 0.45)),
     _r("plasma_refill", ("acute_hours",), "1",
        lambda v: _clamp(-math.expm1(-v["acute_hours"] / 10), 0, 1)),
-    _r("plasma_volume_ratio",
-       ("extracellular_water", "isotonic_deficit", "blood_loss_fraction", "free_water_balance",
-        "plasma_refill", "plasma_expansion_drive"), "1",
+    _r("volume_deficit_fraction", ("isotonic_deficit", "extracellular_water"), "1",
+       lambda v: _clamp(v["isotonic_deficit"] / v["extracellular_water"], 0, 1)),
+    # Two different facts, and one variable used to stand for both. What the
+    # circulation feels is the whole extracellular deficit. What a blood count
+    # measures is the plasma that is left, and the interstitium keeps refilling it,
+    # so the blood concentrates far less than the deficit itself and the effect
+    # saturates: a dry patient is tachycardic and slow to refill long before the
+    # haemoglobin has moved much. A bleed takes plasma directly, so its term is
+    # not buffered on either side.
+    _r("circulating_volume_ratio",
+       ("extracellular_water", "volume_deficit_fraction", "blood_loss_fraction",
+        "free_water_balance", "plasma_refill", "plasma_expansion_drive"), "1",
        lambda v: _clamp(1
-                        - v["isotonic_deficit"] / (0.75 * v["extracellular_water"])
+                        - 1.33 * v["volume_deficit_fraction"]
                         - v["blood_loss_fraction"] * (1 - v["plasma_refill"])
                         + 0.55 * v["free_water_balance"] / v["extracellular_water"]
+                        + 0.18 * v["plasma_expansion_drive"], 0.35, 1.45)),
+    _r("plasma_volume_ratio",
+       ("extracellular_water", "volume_deficit_fraction", "blood_loss_fraction",
+        "free_water_balance", "plasma_refill", "plasma_expansion_drive"), "1",
+       lambda v: _clamp(1
+                        - _saturate(0.55 * v["volume_deficit_fraction"]
+                                    - 0.55 * min(0.0, v["free_water_balance"])
+                                    / v["extracellular_water"], 0.22)
+                        - v["blood_loss_fraction"] * (1 - v["plasma_refill"])
+                        + 0.55 * max(0.0, v["free_water_balance"]) / v["extracellular_water"]
                         + 0.18 * v["plasma_expansion_drive"], 0.5, 1.45)),
     _r("dilution_factor", ("plasma_volume_ratio",), "1",
        lambda v: _clamp(v["plasma_volume_ratio"], 0.5, 1.5)),
@@ -598,9 +625,9 @@ _PHYSIOLOGY_RULES = (
                         * (1 - 0.1 * v["cortisol_loss_drive"]), 0.3, 1.05)),
     _r("filling_capacity", ("filling_drive",), "1",
        lambda v: _clamp(1 - 0.55 * v["filling_drive"], 0.4, 1.05)),
-    _r("stroke_volume_ratio", ("contractility", "filling_capacity", "plasma_volume_ratio"), "1",
+    _r("stroke_volume_ratio", ("contractility", "filling_capacity", "circulating_volume_ratio"), "1",
        lambda v: _clamp(v["contractility"] * v["filling_capacity"]
-                        * _clamp(v["plasma_volume_ratio"], 0.7, 1.12), 0.2, 1.3)),
+                        * _clamp(v["circulating_volume_ratio"], 0.7, 1.12), 0.2, 1.3)),
     # Anything that raises tissue oxygen demand, or lowers what the blood can
     # carry, asks the heart for more beats.
     _r("oxygen_demand", ("haemoglobin", "baseline_haemoglobin", "temperature", "baseline_temperature",
@@ -626,11 +653,11 @@ _PHYSIOLOGY_RULES = (
        lambda v: _clamp(v["baseline_cardiac_output"] * v["stroke_volume_ratio"]
                         * v["heart_rate"] / v["baseline_heart_rate"], 1.2, 14)),
     _r("filling_pressure_ratio", ("systolic_drive", "filling_drive", "congestion_drive",
-                                  "plasma_volume_ratio"), "1",
+                                  "circulating_volume_ratio"), "1",
        lambda v: _clamp(1 + 1.7 * v["systolic_drive"] + 1.5 * v["filling_drive"]
                         + 1.1 * v["congestion_drive"]
-                        + 1.4 * max(0.0, v["plasma_volume_ratio"] - 1.05)
-                        - 0.6 * max(0.0, 0.95 - v["plasma_volume_ratio"]), 0.6, 5.5)),
+                        + 1.4 * max(0.0, v["circulating_volume_ratio"] - 1.05)
+                        - 0.6 * max(0.0, 0.95 - v["circulating_volume_ratio"]), 0.6, 5.5)),
     _r("natriuretic_peptide", ("baseline_natriuretic_peptide", "filling_pressure_ratio",
                                "age_years", "nephron_loss_drive"), "pg/mL",
        lambda v: _clamp(v["baseline_natriuretic_peptide"]
@@ -661,8 +688,9 @@ _PHYSIOLOGY_RULES = (
        lambda v: _clamp(26 * v["volume_loss_drive"]
                         + 24 * v["blood_loss_drive"] * (1 - 0.4 * v["plasma_refill"])
                         + 18 * v["cortisol_loss_drive"], 0, 45)),
-    _r("capillary_refill", ("plasma_volume_ratio", "cardiac_output", "baseline_cardiac_output"), "s",
-       lambda v: _clamp(1.6 + 4 * max(0.0, 0.95 - v["plasma_volume_ratio"])
+    _r("capillary_refill", ("circulating_volume_ratio", "cardiac_output",
+                            "baseline_cardiac_output"), "s",
+       lambda v: _clamp(1.6 + 4 * max(0.0, 0.95 - v["circulating_volume_ratio"])
                         + 1.6 * max(0.0, 1 - v["cardiac_output"] / v["baseline_cardiac_output"]), 1, 7)),
     _r("jugular_pressure", ("filling_pressure_ratio",), "cmH2O",
        lambda v: _clamp(3 + 4.5 * (v["filling_pressure_ratio"] - 1), 1, 22)),
@@ -828,11 +856,11 @@ _PHYSIOLOGY_RULES = (
                         + 0.6 * v["undernutrition_drive"], 0.02, 15)),
     # Perfusion failure is read from stroke volume and circulating volume, not
     # from cardiac output, which the heart rate (and so the acidosis) feeds.
-    _r("lactate", ("lactate_drive", "stroke_volume_ratio", "plasma_volume_ratio", "infection_drive",
+    _r("lactate", ("lactate_drive", "stroke_volume_ratio", "circulating_volume_ratio", "infection_drive",
                    "hepatocellular_drive"), "mmol/L",
        lambda v: _clamp(0.9 + 8 * v["lactate_drive"]
                         + 3.2 * max(0.0, 1 - v["stroke_volume_ratio"])
-                        + 1.5 * max(0.0, 0.92 - v["plasma_volume_ratio"])
+                        + 1.5 * max(0.0, 0.92 - v["circulating_volume_ratio"])
                         + 0.6 * v["infection_drive"] + 0.8 * v["hepatocellular_drive"], 0.3, 18)),
     _r("unmeasured_anions", ("ketones", "lactate", "uraemic_acid_load", "albumin"), "mmol/L",
        lambda v: _clamp(5 + 1.85 * max(0.0, v["ketones"] - 0.3) + 1.3 * max(0.0, v["lactate"] - 1.0)
@@ -863,19 +891,32 @@ _PHYSIOLOGY_RULES = (
        lambda v: _clamp((1 - 0.8 * v["hypoventilation_drive"]) * (1 - 0.45 * v["obstruction_drive"])
                         * (1 - 0.2 * v["consolidation_drive"]) * (1 - 0.1 * v["undernutrition_drive"]),
                         0.1, 1.05)),
+    # An obstructed patient breathes harder and blows carbon dioxide off; only
+    # when the work of breathing outruns what the muscles can keep up does it
+    # start to rise. That is why a mild attack is hypocapnic, a normal carbon
+    # dioxide in a severe attack is the ominous finding, and a high one marks a
+    # life-threatening attack. Wasted muscles tire sooner.
+    _r("respiratory_fatigue", ("obstruction_drive", "undernutrition_drive"), "1",
+       lambda v: _clamp((v["obstruction_drive"] - 0.80 + 0.1 * v["undernutrition_drive"]) / 0.2,
+                        0, 1)),
     _r("arterial_pco2", ("bicarbonate", "baseline_bicarbonate", "ventilatory_capacity",
                          "hypoventilation_drive", "obstruction_drive", "hypoxic_drive",
-                         "infection_drive"), "mmHg",
+                         "infection_drive", "respiratory_fatigue"), "mmHg",
        lambda v: _clamp(40
                         + 1.15 * (v["bicarbonate"] - v["baseline_bicarbonate"]) * v["ventilatory_capacity"]
                         - (8 * v["hypoxic_drive"] + 3 * v["infection_drive"]) * v["ventilatory_capacity"]
-                        + 26 * v["hypoventilation_drive"] + 13 * v["obstruction_drive"], 12, 110)),
+                        + 26 * v["hypoventilation_drive"]
+                        - 2.5 * v["obstruction_drive"] * (1 - v["respiratory_fatigue"])
+                        + 16 * v["obstruction_drive"] * v["respiratory_fatigue"], 12, 110)),
     _r("arterial_ph", ("bicarbonate", "arterial_pco2"), "1",
        lambda v: _clamp(6.1 + math.log10(v["bicarbonate"] / (0.0301 * v["arterial_pco2"])), 6.1, 8.3)),
     _r("alveolar_po2", ("arterial_pco2",), "mmHg",
        lambda v: _clamp(149.7 - v["arterial_pco2"] / 0.8, 20, 150)),
-    _r("alveolar_arterial_gradient", ("age_years", "shunt_fraction"), "mmHg",
-       lambda v: _clamp(v["age_years"] / 4 + 4 + 175 * max(0.0, v["shunt_fraction"] - 0.03), 4, 130)),
+    _r("alveolar_arterial_gradient",
+       ("age_years", "shunt_fraction", "obstruction_drive", "respiratory_fatigue"), "mmHg",
+       lambda v: _clamp(v["age_years"] / 4 + 4 + 175 * max(0.0, v["shunt_fraction"] - 0.03)
+                        + 25 * v["obstruction_drive"]
+                        * (1 - 0.6 * v["respiratory_fatigue"]), 4, 130)),
     _r("arterial_po2", ("alveolar_po2", "alveolar_arterial_gradient"), "mmHg",
        lambda v: _clamp(v["alveolar_po2"] - v["alveolar_arterial_gradient"], 25, 135)),
     _r("p50", ("arterial_ph", "temperature"), "mmHg",
@@ -896,13 +937,14 @@ _PHYSIOLOGY_RULES = (
     _r("respiratory_rate", ("baseline_respiratory_rate", "hypoxic_drive", "acidosis_shift",
                             "temperature", "baseline_temperature", "ventilatory_capacity",
                             "congestion_drive", "obstruction_drive",
-                            "hypoventilation_drive"), "1/min",
+                            "hypoventilation_drive", "respiratory_fatigue"), "1/min",
        lambda v: _clamp(v["baseline_respiratory_rate"]
                         + (11 * v["hypoxic_drive"] + 9 * max(0.0, v["acidosis_shift"])
                            + 1.8 * max(0.0, v["temperature"] - v["baseline_temperature"])
                            + 4 * v["congestion_drive"]
                            + 7 * v["obstruction_drive"]) * (0.5 + 0.5 * v["ventilatory_capacity"])
-                        - 6.5 * v["hypoventilation_drive"],
+                        - 6.5 * v["hypoventilation_drive"]
+                        - 9 * v["respiratory_fatigue"] * v["obstruction_drive"],
                         7, 46)),
     _r("peak_flow_ratio", ("obstruction_drive", "age_years"), "1",
        lambda v: _clamp((1 - 0.62 * v["obstruction_drive"]) * (1 - 0.001 * max(0, v["age_years"] - 40)),
@@ -1098,9 +1140,9 @@ _PHYSIOLOGY_RULES = (
                         + 0.5 * max(0.0, 1 - v["haemoglobin"] / v["baseline_haemoglobin"] - 0.15), 0, 1)),
     _r("symptom_heat_intolerance", ("thyroid_excess_drive",), "1",
        lambda v: _clamp(0.9 * v["thyroid_excess_drive"], 0, 1)),
-    _r("symptom_pallor", ("haemoglobin", "baseline_haemoglobin", "plasma_volume_ratio"), "1",
+    _r("symptom_pallor", ("haemoglobin", "baseline_haemoglobin", "circulating_volume_ratio"), "1",
        lambda v: _clamp(2.6 * max(0.0, 1 - v["haemoglobin"] / v["baseline_haemoglobin"] - 0.08)
-                        + 0.3 * max(0.0, 0.9 - v["plasma_volume_ratio"]), 0, 1)),
+                        + 0.3 * max(0.0, 0.9 - v["circulating_volume_ratio"]), 0, 1)),
     _r("symptom_abdominal_pain", ("cholestasis_drive", "hepatocellular_drive", "ketone_drive",
                                   "cortisol_loss_drive", "infection_drive"), "1",
        lambda v: _clamp(0.7 * v["cholestasis_drive"] + 0.45 * v["hepatocellular_drive"]

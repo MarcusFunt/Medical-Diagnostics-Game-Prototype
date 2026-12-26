@@ -296,7 +296,7 @@ def examination(values, region):
                              (("absent", 0.2), ("mild", 0.55), ("marked", 1.01))),
             "jaundice": _grade(values["symptom_jaundice"],
                                (("absent", 0.15), ("scleral only", 0.5), ("marked", 1.01))),
-            "hydration": _grade(max(0.0, 1 - values["plasma_volume_ratio"]) * 3,
+            "hydration": _grade(max(0.0, 1 - values["circulating_volume_ratio"]) * 3,
                                 (("normal", 0.25), ("dry mucosae", 0.6),
                                  ("poor skin turgor and dry mucosae", 1.01))),
             "capillary_refill_seconds": round(values["capillary_refill"], 1),
