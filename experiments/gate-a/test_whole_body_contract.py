@@ -9,6 +9,11 @@ from body_spec import Constitution, DiseaseLoad, PatientSpec
 
 
 class WholeBodyContractTests(unittest.TestCase):
+    def test_original_whole_body_snapshot_fingerprints(self):
+        expected = ['94219597e0be861f0b8e24f8aed4d408afd1eb31535818f856f7088be5b4f729', 'c4eef5ad21955c3128977c24a0206fe99b5262b633c9c8ca92c678c00dcb68d1', '89230a1b55e46e71b19409ba9752428ed9a724a99e9fe78aa9e498e151380cd8', '2600d4f14d6efbd68f00eed61698021b380265b70faad38f5d8cc511fe31f731', '16fc67c9e7abad287e2a71d1250ab9522ccbf9c7568dec2fdcd37cb51c94228a']
+        actual = [patient.snapshot(whole.profile(i), 'play', 'case', 300000, 3)['sha256'] for i in range(5)]
+        self.assertEqual(actual, expected)
+
     def test_pinned_inputs_and_old_capabilities(self):
         mechanisms = {"iron_deficiency": .8}
         baselines = {"baseline_haemoglobin": 140}

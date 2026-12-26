@@ -52,6 +52,8 @@ ADRENAL_MODEL = "adult-adrenal-v15"
 THYROID_MODEL = extensions.THYROID.version
 NUTRITION_MODEL = extensions.NUTRITION.version
 WHOLE_BODY_MODEL = whole_body.VERSION
+WHOLE_BODY_V2_MODEL = whole_body.VERSION_V2
+WHOLE_BODY_MODELS = whole_body.VERSIONS
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -93,6 +95,7 @@ def _legacy_capability(investigations, panels, shared=True, waveform=True):
 
 
 CASE_CAPABILITIES = MappingProxyType({
+    WHOLE_BODY_V2_MODEL: CaseCapabilities(tuple(whole_body.PANEL_MAP), frozenset(whole_body.PANEL_MAP), whole_body.EXAMS, True, False, True),
     WHOLE_BODY_MODEL: CaseCapabilities(tuple(whole_body.PANEL_MAP), frozenset(whole_body.PANEL_MAP), whole_body.EXAMS, True, False, True),
     MODEL: _legacy_capability(_BASE_INVESTIGATIONS, {"cbc"}, shared=False, waveform=False),
     LAB_MODEL: _legacy_capability(_CHEM_INVESTIGATIONS, _CHEM_PANELS, waveform=False),
@@ -213,8 +216,8 @@ def _check_model(model, time_ms):
             or type(model.get("iron_deficiency")) is not bool
             or type(model.get("variation")) is not int or not 0 <= model["variation"] < 5):
         raise ValueError("invalid shared patient input")
-    if model["version"] == WHOLE_BODY_MODEL:
-        if model != whole_body.profile(model["seed"]):
+    if model["version"] in WHOLE_BODY_MODELS:
+        if model != whole_body.profile(model["seed"], model["version"]):
             raise ValueError("invalid pinned whole-body patient")
         return
     family=extensions.family_for(model["version"])
@@ -497,7 +500,7 @@ def _adrenal_values(model,time_ms):
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
-    if model["version"] == WHOLE_BODY_MODEL:
+    if model["version"] in WHOLE_BODY_MODELS:
         return whole_body.state_values(model, time_ms, OWNER)
     family=extensions.family_for(model["version"])
     if family:
@@ -616,7 +619,7 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
-    if model["version"] == WHOLE_BODY_MODEL:
+    if model["version"] in WHOLE_BODY_MODELS:
         return whole_body.knowledge(whole_body.state_values(model, 0, OWNER), OWNER, model)
     family=extensions.family_for(model["version"])
     if family:
@@ -809,7 +812,7 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         "clinical_time_ms": time_ms, "revision": revision, "seed": model["seed"],
         "profile": {"age": model["age"], "sex": model["sex"]},
         "conditions": {"pneumonia": model["infection"], "iron_deficiency_anemia": model["iron_deficiency"]},
-        "values": values, "knowledge": (whole_body.knowledge(values, OWNER, model) if model["version"] == WHOLE_BODY_MODEL else knowledge_for(model)),
+        "values": values, "knowledge": (whole_body.knowledge(values, OWNER, model) if model["version"] in WHOLE_BODY_MODELS else knowledge_for(model)),
     }
     family=extensions.family_for(model["version"])
     if family:body["conditions"].update({k:model[k] for k in family.condition_ids})

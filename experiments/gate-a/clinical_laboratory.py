@@ -129,7 +129,7 @@ def managed(panel, model_version):
 
 
 def specifications(panel, model_version):
-    if model_version == patient_state.WHOLE_BODY_MODEL:
+    if model_version in patient_state.WHOLE_BODY_MODELS:
         return tuple((key, label, unit, reference) for key, label, unit, _, reference
                      in whole_body.panel_entries(panel))
     family=extensions.family_for(model_version)
@@ -155,7 +155,7 @@ def specifications(panel, model_version):
 
 
 def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_state.LAB_MODEL):
-    if model_version == patient_state.WHOLE_BODY_MODEL:
+    if model_version in patient_state.WHOLE_BODY_MODELS:
         if sex not in HAEMOGLOBIN_REFERENCE or not managed(panel, model_version):
             raise ValueError("unavailable whole-body panel")
         return whole_body.measure(values, sex, panel, patient_state.OWNER, annotate)
@@ -216,7 +216,7 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
 
 
 def evidence_roles(body, sex, panel="cbc", *, model_version=None):
-    if model_version == patient_state.WHOLE_BODY_MODEL:
+    if model_version in patient_state.WHOLE_BODY_MODELS:
         if panel not in whole_body.PANEL_MAP:
             raise ValueError("unknown whole-body evidence panel")
         return sorted(whole_body.roles_for([{"kind": "investigation", "body": body}], sex))
@@ -314,7 +314,7 @@ def capture(patient, order_id, panel="cbc", *, protocol=None):
     family=extensions.family_for(version)
     identity = {
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
-        "method": ("whole-body-gate-a/1:" + panel if version == patient_state.WHOLE_BODY_MODEL else family.clinical.METHODS[panel] if family else CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
+        "method": (whole_body.method_for(version) + ":" + panel if version in patient_state.WHOLE_BODY_MODELS else family.clinical.METHODS[panel] if family else CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
                    else ACID_BASE_METHODS[panel] if version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_METHODS
                    else ADRENAL_METHODS[panel] if version == patient_state.ADRENAL_MODEL and panel in ADRENAL_METHODS
                    else WATER_BALANCE_METHODS[panel] if version == patient_state.WATER_BALANCE_MODEL and panel in WATER_BALANCE_METHODS

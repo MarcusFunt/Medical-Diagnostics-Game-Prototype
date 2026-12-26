@@ -53,7 +53,7 @@ class ClinicalTrajectoryAuditTests(unittest.TestCase):
         import clinical_cases as clinical
         # Earlier authored versions freeze at this boundary. The whole-body graph
         # explicitly evolves its kinetic inputs and is tested separately.
-        versions=tuple(sorted(patient.SUPPORTED_MODELS - {patient.WHOLE_BODY_MODEL}))+tuple(clinical.PRACTICE_VERSIONS)
+        versions=tuple(sorted(patient.SUPPORTED_MODELS - patient.WHOLE_BODY_MODELS))+tuple(clinical.PRACTICE_VERSIONS)
         result=self.audit(versions,seed_count=5)
         for version in result["versions"]:
             with self.subTest(version=version["version"]):
