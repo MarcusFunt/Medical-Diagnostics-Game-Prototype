@@ -313,6 +313,26 @@ def measurement_protocol(case, panel):
     return None
 
 
+def panel_method(version, panel, legacy=False):
+    """The laboratory method a case version publishes for one panel.
+
+    Release and restoration must name the same method, so both read it here
+    rather than each deriving it for themselves.
+    """
+    family = extensions.family_for(version)
+    return (whole_body.method_for(version) + ":" + panel if version in patient_state.WHOLE_BODY_MODELS
+            else family.clinical.METHODS[panel] if family
+            else CBC_METHOD if legacy
+            else URINE_METHOD if panel == "urinalysis"
+            else ACID_BASE_METHODS[panel] if version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_METHODS
+            else ADRENAL_METHODS[panel] if version == patient_state.ADRENAL_MODEL and panel in ADRENAL_METHODS
+            else WATER_BALANCE_METHODS[panel] if version == patient_state.WATER_BALANCE_MODEL and panel in WATER_BALANCE_METHODS
+            else CARDIORENAL_METHODS[panel] if version == patient_state.CARDIORENAL_MODEL and panel in CARDIORENAL_METHODS
+            else HEPATIC_METHODS[panel] if version == patient_state.HEPATIC_MODEL and panel in HEPATIC_METHODS
+            else CARDIAC_METHODS[panel] if version == patient_state.CARDIAC_MODEL and panel in CARDIAC_METHODS
+            else COMPOSED_METHODS[panel] if panel in COMPOSED_METHODS else METHODS[panel])
+
+
 def capture(patient, order_id, panel="cbc", *, protocol=None):
     """Bind the result to the exact accepted patient snapshot and order."""
     version = patient["model_version"]
@@ -330,17 +350,9 @@ def capture(patient, order_id, panel="cbc", *, protocol=None):
     if protocol is not None:
         body = noise.measure(body, panel, version, noise.AcquisitionKey(
             patient["playthrough_id"], patient["case_version_id"], order_id, patient["clinical_time_ms"]))
-    family=extensions.family_for(version)
     identity = {
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
-        "method": (whole_body.method_for(version) + ":" + panel if version in patient_state.WHOLE_BODY_MODELS else family.clinical.METHODS[panel] if family else CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
-                   else ACID_BASE_METHODS[panel] if version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_METHODS
-                   else ADRENAL_METHODS[panel] if version == patient_state.ADRENAL_MODEL and panel in ADRENAL_METHODS
-                   else WATER_BALANCE_METHODS[panel] if version == patient_state.WATER_BALANCE_MODEL and panel in WATER_BALANCE_METHODS
-                   else CARDIORENAL_METHODS[panel] if version == patient_state.CARDIORENAL_MODEL and panel in CARDIORENAL_METHODS
-                   else HEPATIC_METHODS[panel] if version == patient_state.HEPATIC_MODEL and panel in HEPATIC_METHODS
-                   else CARDIAC_METHODS[panel] if version == patient_state.CARDIAC_MODEL and panel in CARDIAC_METHODS
-                   else COMPOSED_METHODS[panel] if panel in COMPOSED_METHODS else METHODS[panel]),
+        "method": panel_method(version, panel, legacy),
         "playthrough_id": patient["playthrough_id"], "case_version_id": patient["case_version_id"],
         "order_id": order_id, "source_ms": patient["clinical_time_ms"], "source_revision": patient["revision"],
         "patient_snapshot_sha256": patient["sha256"], "body_sha256": canonical_sha256(body),
@@ -382,7 +394,7 @@ def _validate_stored_capture(play, order_id, order, captured, acquisition, revis
     expected_id = "lab-" + canonical_sha256({
         "playthrough_id": play["playthrough_id"], "case_version_id": play["case_version_id"],
         "order_id": order_id, "panel_id": panel})[:24]
-    bindings = {"schema": LAB_SCHEMA, "method": extensions.family_for(version).clinical.METHODS[panel],
+    bindings = {"schema": LAB_SCHEMA, "method": panel_method(version, panel),
                 "playthrough_id": play["playthrough_id"],
                 "case_version_id": play["case_version_id"], "order_id": order_id,
                 "source_ms": order["capture_at_ms"], "source_revision": revision,
@@ -405,8 +417,7 @@ def validate_capture(play, order_id, order):
     if type(revision) is not int or not 0 <= revision <= play["revision"]:
         raise ValueError("invalid laboratory source revision")
     model = play["_private_case"]["clinical_model"]
-    family = extensions.family_for(model["version"])
-    if family is not None and family.stored_values:
+    if patient_state.stores_values(model["version"]):
         return _validate_stored_capture(play, order_id, order, captured, acquisition, revision)
     source = patient_state.snapshot(model, play["playthrough_id"], play["case_version_id"],
                                     order["capture_at_ms"], revision)

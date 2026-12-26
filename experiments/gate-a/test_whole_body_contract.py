@@ -29,14 +29,18 @@ class WholeBodyContractTests(unittest.TestCase):
         for mapping in (spec.disease.mechanisms, spec.constitution.baselines, spec.exposures):
             with self.assertRaises(TypeError):
                 mapping["x"] = 1
-        self.assertEqual(generation.ROUTES["new-whole-body-v16"].model_version, whole.VERSION)
+        # The original graph is replayed, never offered for a new case.
+        self.assertNotIn(whole.VERSION, {route.model_version for route in generation.ROUTES.values()})
+        self.assertIn(whole.VERSION, patient.SUPPORTED_MODELS)
+        with self.assertRaises(ValueError):
+            clinical.make_case(0, whole.VERSION)
         old = clinical.make_case(0, patient.MULTIMODAL_MODEL)["clinical_model"]
         self.assertNotIn("state.wb_haemoglobin", patient.values_at(old, 0))
         self.assertNotIn("nutritional_vitamin_markers", clinical.investigations_for(old))
 
     def test_all_panels_use_same_graph_at_source_time(self):
         for seed in range(50):
-            model = clinical.make_case(seed, whole.VERSION)["clinical_model"]
+            model = clinical.make_case(seed, whole.VERSION, replay=True)["clinical_model"]
             snapshot = patient.snapshot(model, "play", "case", 300000, 3)
             raw = whole.evaluate(model, 300000)
             for key, value in whole.unpack(snapshot["values"], patient.OWNER).items():

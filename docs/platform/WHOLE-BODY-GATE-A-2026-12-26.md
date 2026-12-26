@@ -2,21 +2,27 @@
 
 ## Scope
 
-Three immutable whole-body case versions are available through the clinical
-generation API. Use the route matching the desired case family.
+Three immutable whole-body case versions exist. Two are generated through the
+clinical generation API; the third is replayed only. Use the route matching the
+desired case family.
 
 | Route | Case version | Purpose |
 |---|---|---|
-| `new-whole-body-v16` | `adult-whole-body-v16` | Original five-pattern contract, retained for saved encounters |
+| none (retired) | `adult-whole-body-v16` | Original five-pattern contract, replayed only. Saved encounters still open; no new case is authored from it. |
 | `new-whole-body` | `adult-whole-body-v18` | Expanded upstream whole-body catalogue |
 | `new-whole-body-focused` | `adult-whole-body-v19` | Five focused patterns using the corrected physiology graph |
 
-The focused contracts pin a `PatientSpec`, graph version
-`whole-body-gate-a/1` and rubric version `whole-body-gate-a-rubric/1`.
-Seed selection is deterministic. Existing model versions and their capabilities
-remain unchanged.
+Each contract pins a `PatientSpec`, a graph version and a rubric version.
+`adult-whole-body-v16` pins `whole-body-gate-a/1` and
+`whole-body-gate-a-rubric/1`; `adult-whole-body-v19` pins
+`whole-body-gate-a/2` and `whole-body-gate-a-rubric/2`. Seed selection is
+deterministic. Existing model versions and their capabilities remain
+unchanged.
 
-The original v16 whole-body graph is retained for replay. The corrected graph adds a specific
+The original v16 whole-body graph is retained for replay only. A frozen copy
+receives no further physiological correction, so it must not author new
+patients; the same five patterns are generated on the corrected graph as
+`adult-whole-body-v19`. The corrected graph adds a specific
 cobalamin mechanism and clearance-sensitive MMA and homocysteine projections.
 All values are fictional engineering assumptions. They are unsuitable for
 clinical decisions or real diagnostic threshold selection.
@@ -29,7 +35,13 @@ panels. An investigation captures a snapshot five minutes after ordering.
 Release uses the captured body and acquisition identity, including the snapshot
 checksum and source revision. Subsequent state changes do not rewrite the
 sample. Submission records the released evidence and applies the pinned rubric.
-Recovery re-evaluates the pinned case and checks sample and observation bindings.
+Recovery checks sample and observation bindings. A case on the live graph
+(`adult-whole-body-v19`) stores its patient's values with the save and verifies
+them through their own hash chain, so a later correction to the physiology
+cannot block an encounter that is already under way, while a tampered value or
+patient is still refused. The retired `adult-whole-body-v16` is re-evaluated
+instead, which is safe because its graph is frozen: `body_model_v16.py` does
+not follow later corrections.
 
 | Pattern | Core investigations | Main coupling |
 |---|---|---|

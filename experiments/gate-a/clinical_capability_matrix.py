@@ -34,6 +34,8 @@ def _version_order(version):
 
 
 def _route(version, field):
+    if field == "model_version" and version in patient.RETIRED_MODELS:
+        return "Retired: replayed only, authors no new case"
     candidates = [r.id for r in generation.ROUTES.values() if getattr(r, field) == version]
     if field == "model_version" and version == patient.MULTIMODAL_MODEL:
         candidates.extend(r.id for r in generation.ROUTES.values() if r.model_version is None and r.practice_version is None)

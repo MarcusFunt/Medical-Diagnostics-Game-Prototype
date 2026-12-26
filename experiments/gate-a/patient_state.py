@@ -54,6 +54,15 @@ NUTRITION_MODEL = extensions.NUTRITION.version
 WHOLE_BODY_MODEL = whole_body.VERSION
 WHOLE_BODY_V2_MODEL = whole_body.VERSION_V2
 WHOLE_BODY_MODELS = whole_body.VERSIONS
+# A retired model is still restored, so encounters played against it keep
+# opening, but no new case may be generated from it. The original whole-body
+# graph is kept frozen for replay and does not receive physiological
+# corrections, so it must not author any more patients.
+RETIRED_MODELS = frozenset({WHOLE_BODY_MODEL})
+# A case whose patient is stored with the save is verified against those stored
+# values rather than recomputed, so a later correction to the physiology cannot
+# block an encounter that is already under way.
+STORED_VALUE_MODELS = frozenset({WHOLE_BODY_V2_MODEL})
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -860,10 +869,15 @@ def synchronize(play):
                                       play["elapsed_ms"], play["revision"])
 
 
+def stores_values(version):
+    """Whether this case keeps its patient's values with the save."""
+    family = extensions.family_for(version)
+    return version in STORED_VALUE_MODELS or (family is not None and family.stored_values)
+
+
 def validate(play):
     model = play["_private_case"]["clinical_model"]
-    family = extensions.family_for(model["version"])
-    if family is not None and family.stored_values:
+    if stores_values(model["version"]):
         _validate_stored(play, model)
         return
     expected = snapshot(model, play["playthrough_id"], play["case_version_id"],

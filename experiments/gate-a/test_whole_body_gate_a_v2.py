@@ -148,5 +148,59 @@ class WholeBodyAuthorityTests(unittest.TestCase):
         self.assertEqual(whole.roles_for(items, "female"), {"high_mma"})
 
 
+    def test_a_save_survives_a_correction_to_the_physiology(self):
+        """The five patterns run on the live graph, so their saves store values.
+
+        Recomputing a patient on load made every save a hostage to the model:
+        a three per cent change to one quantity turned a finished encounter
+        into `restore_blocked`. The values are stored with the case and
+        verified through their own hash chain instead.
+        """
+        from test_whole_body_retirement import corrected_live_model
+
+        generated = self.send("catalog", None, "generate_clinical_case",
+                              {"seed": 2, "model_version": whole.VERSION_V2})
+        self.play = "whole-body-stored"
+        self.send("case:" + generated.data["case_id"], None, "start_playthrough",
+                  {"playthrough_id": self.play})
+        self.command("order_clinical_investigation", {"test_id": "cbc"})
+        self.command("wait", {"duration_ms": 7200000})
+        released = [e for e in self.view().data["clinical"]["evidence"]
+                    if e["kind"] == "investigation"]
+        self.assertEqual(len(released), 1)
+        before = self.view()
+        with corrected_live_model(1.03):
+            self.auth = SQLiteAuthority(self.path, player_safe=True)
+            self.assertEqual(self.view().status, before.status)
+            self.assertEqual([e for e in self.view().data["clinical"]["evidence"]
+                              if e["kind"] == "investigation"], released)
+            # The encounter also carries on rather than only reopening.
+            self.command("clinical_examine", {"exam_id": "general"})
+
+    def test_a_tampered_save_is_still_refused(self):
+        from contextlib import closing
+
+        generated = self.send("catalog", None, "generate_clinical_case",
+                              {"seed": 3, "model_version": whole.VERSION_V2})
+        self.play = "whole-body-tamper"
+        self.send("case:" + generated.data["case_id"], None, "start_playthrough",
+                  {"playthrough_id": self.play})
+        self.command("order_clinical_investigation", {"test_id": "cbc"})
+        self.command("wait", {"duration_ms": 7200000})
+        with closing(self.auth._connect()) as connection:
+            connection.execute("BEGIN")
+            play = self.auth._load_state(connection)["plays"][self.play]
+        play["shared_patient"]["values"]["state.wb_haemoglobin"]["value"] = 42.0
+        with self.assertRaises(ValueError):
+            patient.validate(play)
+        order_id, order = next(iter(play["clinical"]["orders"].items()))
+        play["shared_patient"] = patient.snapshot(
+            play["_private_case"]["clinical_model"], play["playthrough_id"],
+            play["case_version_id"], play["elapsed_ms"], play["revision"])
+        order["capture"]["body"]["measurements"][0]["value"] = 42.0
+        with self.assertRaises(ValueError):
+            lab.validate_capture(play, order_id, order)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -79,9 +79,7 @@ _ENTRIES=(
     GenerationRoute("new-cardiorenal","Generate cardiorenal assessment","focused","Shared cardiac circulation and time-dependent renal clearance.",patient.CARDIORENAL_MODEL),
     GenerationRoute("new-water-balance","Generate sodium/water balance assessment","focused","Overlapping solute-loss and water-retention markers; paired serum and spot urine.",patient.WATER_BALANCE_MODEL),
     GenerationRoute("new-adrenal","Generate adrenal-axis assessment","focused","Fictional overlapping basal hormone-marker and solute-loss patterns; sodium, spot urine and paired cortisol/ACTH.",patient.ADRENAL_MODEL),
-)+tuple(GenerationRoute(family.route,family.route_label,"focused",family.description,family.version) for family in extensions.FAMILIES.values())+(GenerationRoute("new-whole-body-v16", "Generate original five-pattern assessment", "focused",
-    "Five fictional overlapping whole-body patterns with shared observations and evidence-bound review.", patient.WHOLE_BODY_MODEL),
-    GenerationRoute("new-whole-body-focused", "Generate five-pattern whole-body assessment", "focused",
+)+tuple(GenerationRoute(family.route,family.route_label,"focused",family.description,family.version) for family in extensions.FAMILIES.values())+(GenerationRoute("new-whole-body-focused", "Generate five-pattern whole-body assessment", "focused",
                     "Cross-system fictional cases with corrected physiological clocks and conservation.", patient.WHOLE_BODY_V2_MODEL),)
 ROUTES=MappingProxyType({route.id:route for route in _ENTRIES})
 if len(ROUTES)!=len(_ENTRIES):

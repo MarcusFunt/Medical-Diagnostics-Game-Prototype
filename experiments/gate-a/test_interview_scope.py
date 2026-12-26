@@ -35,7 +35,7 @@ class SubjectScopeTests(unittest.TestCase):
         import clinical_cases as clinical
         import patient_state as patient
         for version in sorted(patient.SUPPORTED_MODELS):
-            model=clinical.make_case(1,version)["clinical_model"]
+            model=clinical.make_case(1,version,replay=True)["clinical_model"]
             for question in ('Does your roommate have nausea?', 'Has your coworker had fever?',
                              'Did they have a cough?', 'Has anyone in your household had fever?',
                              'Has your friend had confusion?'):
