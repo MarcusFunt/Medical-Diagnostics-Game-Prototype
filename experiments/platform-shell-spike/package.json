@@ -22,6 +22,7 @@
     "test:clinical-cancellation-browser": "node workspace/verify-clinical-cancellation.mjs",
     "test:evidence-annotations-browser": "node workspace/verify-evidence-annotations.mjs",
     "test:thyroid-browser": "node workspace/verify-thyroid.mjs",
+    "test:whole-body-browser": "node workspace/verify-whole-body.mjs",
     "test:nutrition-browser": "node workspace/verify-nutrition.mjs",
     "test:study-export-browser": "node workspace/verify-study-export.mjs",
     "test:thirteen-family-browser": "node workspace/verify-thirteen-family.mjs",
