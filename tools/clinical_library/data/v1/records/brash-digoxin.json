@@ -1,0 +1,208 @@
+{
+  "facts": [
+    {
+      "code": null,
+      "context": {
+        "phase": "presentation",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "presentation.hpi",
+        "quote": "she disclosed being anuric for the past 3 days and experiencing visual phenomena"
+      },
+      "id": "history",
+      "kind": "history",
+      "label": "Recent symptoms",
+      "origin": "reported",
+      "value": "Anuria for three days and visual phenomena over the previous week"
+    },
+    {
+      "code": null,
+      "context": {
+        "phase": "baseline",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "presentation.hpi",
+        "quote": "her last doses of digoxin, ramipril, and bisoprolol were taken 2 hours before arrival"
+      },
+      "id": "medications",
+      "kind": "exposure",
+      "label": "Medication history",
+      "origin": "reported",
+      "value": "Digoxin, bisoprolol and ramipril taken two hours before arrival"
+    },
+    {
+      "code": "vital.heart_rate",
+      "comparator": "=",
+      "context": {
+        "phase": "presentation",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "vitals.hr",
+        "quote": "bradycardia (28 bpm)"
+      },
+      "id": "heart-rate",
+      "kind": "vital",
+      "label": "Heart rate",
+      "origin": "reported",
+      "unit": "bpm",
+      "value": 28
+    },
+    {
+      "code": "lab.potassium",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": "arterial blood"
+      },
+      "evidence": {
+        "locator": "investigations[Potassium (arterial)]",
+        "quote": "severe hyperkalemia with a potassium level of 8.9 mmol/L"
+      },
+      "id": "arterial-potassium",
+      "kind": "lab",
+      "label": "Arterial potassium",
+      "origin": "reported",
+      "unit": "mmol/L",
+      "value": 8.9
+    },
+    {
+      "code": "lab.potassium",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": "serum"
+      },
+      "evidence": {
+        "locator": "investigations[Potassium (serum)]",
+        "quote": "a potassium level of 8.64 mmol/L"
+      },
+      "id": "serum-potassium",
+      "kind": "lab",
+      "label": "Serum potassium",
+      "origin": "reported",
+      "unit": "mmol/L",
+      "value": 8.64
+    },
+    {
+      "code": "lab.creatinine",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[Creatinine]",
+        "quote": "a creatinine level of 8.11 mg/dL"
+      },
+      "id": "creatinine",
+      "kind": "lab",
+      "label": "Creatinine",
+      "origin": "reported",
+      "unit": "mg/dL",
+      "value": 8.11
+    },
+    {
+      "code": null,
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": "serum"
+      },
+      "evidence": {
+        "locator": "investigations[Digoxin (serum)]",
+        "quote": "a serum digoxin level of 13.7 μg/L"
+      },
+      "id": "digoxin",
+      "kind": "lab",
+      "label": "Serum digoxin",
+      "origin": "reported",
+      "unit": "μg/L",
+      "value": 13.7
+    },
+    {
+      "code": "lab.potassium",
+      "comparator": "=",
+      "context": {
+        "phase": "follow_up",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[Potassium after repeated shifting therapy]",
+        "quote": "potassium remaining high at 9.3 mmol/L"
+      },
+      "id": "repeat-potassium",
+      "kind": "lab",
+      "label": "Potassium after shifting therapy",
+      "origin": "reported",
+      "unit": "mmol/L",
+      "value": 9.3
+    },
+    {
+      "code": "lab.potassium",
+      "comparator": "=",
+      "context": {
+        "phase": "follow_up",
+        "specimen": "serum"
+      },
+      "evidence": {
+        "locator": "investigations[Potassium on CVVH next day]",
+        "quote": "improvement in serum potassium levels to 4.96 mmol/L the following day"
+      },
+      "id": "next-day-potassium",
+      "kind": "lab",
+      "label": "Serum potassium on CVVH",
+      "origin": "reported",
+      "unit": "mmol/L",
+      "value": 4.96
+    },
+    {
+      "code": null,
+      "context": {
+        "phase": "unspecified",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "diagnosis.primary",
+        "quote": "Given the suspicion of concomitant digoxin toxicity"
+      },
+      "id": "diagnosis",
+      "kind": "diagnosis",
+      "label": "Suspected diagnosis",
+      "origin": "reported",
+      "value": "Suspected concomitant digoxin toxicity"
+    }
+  ],
+  "id": "brash-digoxin",
+  "review": {
+    "clinical": "not_reviewed",
+    "source_check": "upstream_quote_matched"
+  },
+  "schema": "clinical-literature/1",
+  "source": {
+    "citation": "Costantini I, Mantelli G, Carollo M, Losso L, Morando E, Bacchion M, et al. Not only Van Gogh: a case of BRASH syndrome with concomitant digoxin toxicity. J Med Case Rep. 2024;18(1):273.",
+    "doi": "10.1186/s13256-024-04600-5",
+    "license": "CC BY 4.0",
+    "pmcid": "PMC11162566",
+    "pmid": "38851740",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11162566/"
+  },
+  "tags": [
+    "brash",
+    "renal",
+    "hyperkalemia",
+    "cardiac",
+    "drug-exposure"
+  ],
+  "title": "BRASH with suspected concomitant digoxin toxicity",
+  "upstream": {
+    "file": "pmc-PMC11162566-digoxin-toxicity-brash.json",
+    "git_blob_sha1": "540a04e246c315bf17ef7999390c29ce2b3099ab",
+    "path": "content/library/pmc-PMC11162566-digoxin-toxicity-brash.json",
+    "project": "eth-medical-ai-lab/GTAgentClinic",
+    "revision": "6f38822d7bd03d6467b404740923f4a56aa7cbe6",
+    "sha256": "b5418fb8359f3554cfef3fa7c6b3b4bccc7102b123f5819151c8a3176ad1e466"
+  }
+}

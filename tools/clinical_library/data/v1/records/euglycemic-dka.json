@@ -1,0 +1,189 @@
+{
+  "facts": [
+    {
+      "code": null,
+      "context": {
+        "phase": "baseline",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "presentation.hpi",
+        "quote": "for the preceding 10 days he had been maintaining a strict daytime fast"
+      },
+      "id": "history",
+      "kind": "history",
+      "label": "Fasting",
+      "origin": "reported",
+      "value": "Strict daytime fasting for the preceding 10 days"
+    },
+    {
+      "code": null,
+      "context": {
+        "phase": "baseline",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "presentation.meds[1]",
+        "quote": "type 2 diabetes mellitus managed with metformin and empagliflozin"
+      },
+      "id": "exposure",
+      "kind": "exposure",
+      "label": "Medication history",
+      "origin": "reported",
+      "value": "Type 2 diabetes treated with metformin and empagliflozin"
+    },
+    {
+      "code": "lab.bicarbonate",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": "serum"
+      },
+      "evidence": {
+        "locator": "investigations[Bicarbonate (serum)]",
+        "quote": "bicarbonate of 12 millimoles per liter (mmol/L)"
+      },
+      "id": "serum-bicarbonate",
+      "kind": "lab",
+      "label": "Serum bicarbonate",
+      "origin": "reported",
+      "unit": "mmol/L",
+      "value": 12
+    },
+    {
+      "code": "lab.anion_gap",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[Anion gap]",
+        "quote": "anion gap of 22"
+      },
+      "id": "anion-gap",
+      "kind": "lab",
+      "label": "Anion gap",
+      "origin": "reported",
+      "unit": "mEq/L",
+      "value": 22
+    },
+    {
+      "code": "lab.glucose",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": "serum"
+      },
+      "evidence": {
+        "locator": "investigations[Glucose]",
+        "quote": "serum glucose of 158 mg/dL"
+      },
+      "id": "glucose",
+      "kind": "lab",
+      "label": "Serum glucose",
+      "origin": "reported",
+      "unit": "mg/dL",
+      "value": 158
+    },
+    {
+      "code": "lab.blood_gas_ph",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": "arterial blood"
+      },
+      "evidence": {
+        "locator": "investigations[pH (arterial)]",
+        "quote": "arterial blood gas showing a pH of 7.22"
+      },
+      "id": "ph",
+      "kind": "lab",
+      "label": "Arterial pH",
+      "origin": "reported",
+      "unit": "1",
+      "value": 7.22
+    },
+    {
+      "code": "lab.paco2",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": "arterial blood"
+      },
+      "evidence": {
+        "locator": "investigations[PaCO2]",
+        "quote": "partial pressure of carbon dioxide 20.5 mmHg"
+      },
+      "id": "paco2",
+      "kind": "lab",
+      "label": "Arterial carbon dioxide",
+      "origin": "reported",
+      "unit": "mmHg",
+      "value": 20.5
+    },
+    {
+      "code": "lab.blood_gas_bicarbonate",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": "arterial blood"
+      },
+      "evidence": {
+        "locator": "investigations[Bicarbonate (arterial blood gas)]",
+        "quote": "bicarbonate of 8.3 mmol/L"
+      },
+      "id": "gas-bicarbonate",
+      "kind": "lab",
+      "label": "Blood gas bicarbonate",
+      "origin": "reported",
+      "unit": "mmol/L",
+      "value": 8.3
+    },
+    {
+      "code": null,
+      "context": {
+        "phase": "unspecified",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "diagnosis.primary",
+        "quote": "This patient presented with eDKA in the setting of SGLT-2 inhibitor use, daytime fasting, and acute pericarditis."
+      },
+      "id": "diagnosis",
+      "kind": "diagnosis",
+      "label": "Reported diagnosis",
+      "origin": "reported",
+      "value": "Euglycemic DKA in the setting of SGLT-2 inhibitor use, fasting and acute pericarditis"
+    }
+  ],
+  "id": "euglycemic-dka",
+  "review": {
+    "clinical": "not_reviewed",
+    "source_check": "upstream_quote_matched"
+  },
+  "schema": "clinical-literature/1",
+  "source": {
+    "citation": "Mendelsohn RA, Taveras AN, Mazer BA, Clayton LM. Euglycemic Diabetic Ketoacidosis Precipitated by SGLT-2 Inhibitor Use, Pericarditis, and Fasting: A Case Report. Clin Pract Cases Emerg Med. 2020;4(3):389-392.",
+    "doi": "10.5811/cpcem.2020.4.46056",
+    "license": "CC BY 4.0",
+    "pmcid": "PMC7434240",
+    "pmid": "32926693",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7434240/"
+  },
+  "tags": [
+    "diabetes",
+    "acid-base",
+    "cardiac",
+    "drug-exposure"
+  ],
+  "title": "Euglycemic DKA with pericarditis",
+  "upstream": {
+    "file": "pmc-PMC7434240-euglycemic-dka-sglt2-pericarditis.json",
+    "git_blob_sha1": "ef2211d1fffcb939be0d7920a2b035c5204da72f",
+    "path": "content/library/pmc-PMC7434240-euglycemic-dka-sglt2-pericarditis.json",
+    "project": "eth-medical-ai-lab/GTAgentClinic",
+    "revision": "6f38822d7bd03d6467b404740923f4a56aa7cbe6",
+    "sha256": "b446de61624a3d40115a75b85419d856e6d15d90360512bbeb67ece083260131"
+  }
+}

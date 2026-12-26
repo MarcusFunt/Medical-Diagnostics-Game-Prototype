@@ -1,0 +1,171 @@
+{
+  "facts": [
+    {
+      "code": null,
+      "context": {
+        "phase": "baseline",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "presentation.hpi",
+        "quote": "He had recently started taking prednisone to manage his autoimmune disease and had a progressive decline in his mental status along with decreased oral intake."
+      },
+      "id": "history",
+      "kind": "history",
+      "label": "Recent prednisone",
+      "origin": "reported",
+      "value": "Recent prednisone for autoimmune disease with declining mental status and oral intake"
+    },
+    {
+      "code": null,
+      "context": {
+        "phase": "presentation",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "exam[2]",
+        "quote": "a cold, pulseless, right lower extremity"
+      },
+      "id": "exam",
+      "kind": "exam",
+      "label": "Limb examination",
+      "origin": "reported",
+      "value": "Cold, pulseless right lower extremity"
+    },
+    {
+      "code": "vital.heart_rate",
+      "comparator": "=",
+      "context": {
+        "phase": "presentation",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "vitals.hr",
+        "quote": "heart rate of 134 beats per minute"
+      },
+      "id": "heart-rate",
+      "kind": "vital",
+      "label": "Heart rate",
+      "origin": "reported",
+      "unit": "bpm",
+      "value": 134
+    },
+    {
+      "code": "lab.glucose",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[Glucose]",
+        "quote": "blood glucose, 1077 milligrams per deciliter [mg/dL]"
+      },
+      "id": "glucose",
+      "kind": "lab",
+      "label": "Blood glucose",
+      "origin": "reported",
+      "unit": "mg/dL",
+      "value": 1077
+    },
+    {
+      "code": "lab.hemoglobin",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[Hemoglobin]",
+        "quote": "hemoglobin, 20 grams/dL"
+      },
+      "id": "hemoglobin",
+      "kind": "lab",
+      "label": "Hemoglobin",
+      "origin": "reported",
+      "unit": "g/dL",
+      "value": 20
+    },
+    {
+      "code": "lab.sodium",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[Sodium]",
+        "quote": "sodium concentration of 172 millimoles/L"
+      },
+      "id": "sodium",
+      "kind": "lab",
+      "label": "Sodium",
+      "origin": "reported",
+      "unit": "mmol/L",
+      "value": 172
+    },
+    {
+      "code": "lab.creatinine",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[Creatinine]",
+        "quote": "creatinine, 2.47 mg/dL"
+      },
+      "id": "creatinine",
+      "kind": "lab",
+      "label": "Creatinine",
+      "origin": "reported",
+      "unit": "mg/dL",
+      "value": 2.47
+    },
+    {
+      "code": null,
+      "context": {
+        "phase": "unspecified",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "diagnosis.primary",
+        "quote": "we diagnosed HHS with limb ischemia and sepsis from urinary tract infection"
+      },
+      "id": "diagnosis",
+      "kind": "diagnosis",
+      "label": "Reported diagnosis",
+      "origin": "reported",
+      "value": "HHS with limb ischemia and sepsis attributed to urinary tract infection"
+    }
+  ],
+  "id": "hhs-limb-ischemia",
+  "review": {
+    "clinical": "not_reviewed",
+    "source_check": "upstream_quote_matched"
+  },
+  "schema": "clinical-literature/1",
+  "source": {
+    "citation": "Al Hazmi A, Manning S. Limb Ischemia in a Patient with Hyperosmolar Hyperglycemic State. Clin Pract Cases Emerg Med. 2018;2(4):348-352.",
+    "doi": "10.5811/cpcem.2018.9.39920",
+    "license": "CC BY 4.0",
+    "pmcid": "PMC6230346",
+    "pmid": "30443624",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6230346/"
+  },
+  "tags": [
+    "diabetes",
+    "renal",
+    "vascular",
+    "sepsis"
+  ],
+  "title": "Hyperosmolar hyperglycemic state with limb ischemia",
+  "upstream": {
+    "file": "pmc-PMC6230346-hhs-steroids-limb-ischemia.json",
+    "git_blob_sha1": "1dec80efd4855682e8ca13d107c7cbbe718210d6",
+    "path": "content/library/pmc-PMC6230346-hhs-steroids-limb-ischemia.json",
+    "project": "eth-medical-ai-lab/GTAgentClinic",
+    "revision": "6f38822d7bd03d6467b404740923f4a56aa7cbe6",
+    "sha256": "758be53ff2e5f3b828cb3e4b048c418baf196149a6a21b0df9e91caac6f069a1"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "records": {
+    "brash-digoxin": "42f1025eff9bae8379947e0f303cfd503e030e2c572446170b4ecff3db4097b0",
+    "brash-tmp-smx": "0db30505018780242af47ce744b590de17011b19304c89deb7e807f2448d8823",
+    "euglycemic-dka": "3a4797fe7b28564bffbfb82cee7abf48d0172152cdca1e0c463676c35d1e2670",
+    "hhs-limb-ischemia": "984a93e3d10dc4f11aa23b8fef60cd891a3bd2720338a55f82ca18d277fefb30",
+    "thyroid-storm-agranulocytosis": "142485a779a885fd376f0cb20f7b101434814a7b2b17abe30408956f25ab766c"
+  },
+  "schema": "clinical-literature/1",
+  "version": "1"
+}

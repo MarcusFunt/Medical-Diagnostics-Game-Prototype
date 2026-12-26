@@ -1,0 +1,136 @@
+{
+  "facts": [
+    {
+      "code": null,
+      "context": {
+        "phase": "presentation",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "patient",
+        "quote": "A 26-year-old male with a past medical history of hyperthyroidism and thyromegaly presented to the ED with complaints of sore throat, fever, and diarrhea."
+      },
+      "id": "history",
+      "kind": "history",
+      "label": "Presenting symptoms",
+      "origin": "reported",
+      "value": "Sore throat, fever and diarrhea with history of hyperthyroidism"
+    },
+    {
+      "code": "vital.heart_rate",
+      "comparator": "=",
+      "context": {
+        "phase": "presentation",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "vitals.hr",
+        "quote": "heart rate of 167 beats per minute"
+      },
+      "id": "heart-rate",
+      "kind": "vital",
+      "label": "Heart rate",
+      "origin": "reported",
+      "unit": "bpm",
+      "value": 167
+    },
+    {
+      "code": "vital.temperature",
+      "comparator": "=",
+      "context": {
+        "phase": "presentation",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "vitals.tempC",
+        "quote": "temperature of 38.6°C"
+      },
+      "id": "temperature",
+      "kind": "vital",
+      "label": "Temperature",
+      "origin": "reported",
+      "unit": "°C",
+      "value": 38.6
+    },
+    {
+      "code": "lab.wbc",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[White cell count]",
+        "quote": "white blood cell count of 0.5 × 10⁹ cells per L"
+      },
+      "id": "wbc",
+      "kind": "lab",
+      "label": "White cell count",
+      "origin": "reported",
+      "unit": "10^9/L",
+      "value": 0.5
+    },
+    {
+      "code": null,
+      "comparator": ">",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[Free T4]",
+        "quote": "T4 greater than 6.99 nanograms per deciliter (ng/dL)"
+      },
+      "id": "t4",
+      "kind": "lab",
+      "label": "T4",
+      "origin": "reported",
+      "unit": "ng/dL",
+      "value": 6.99
+    },
+    {
+      "code": null,
+      "context": {
+        "phase": "unspecified",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "diagnosis.primary",
+        "quote": "thyrotoxicosis as well as methimazole-induced bone marrow suppression resulting in agranulocytosis"
+      },
+      "id": "diagnosis",
+      "kind": "diagnosis",
+      "label": "Reported diagnosis",
+      "origin": "reported",
+      "value": "Thyrotoxicosis with methimazole-associated agranulocytosis"
+    }
+  ],
+  "id": "thyroid-storm-agranulocytosis",
+  "review": {
+    "clinical": "not_reviewed",
+    "source_check": "upstream_quote_matched"
+  },
+  "schema": "clinical-literature/1",
+  "source": {
+    "citation": "Kunz MJ, Martini WA, Filler L. The Rare Sore Throat: A Case of Thyroid Storm and Agranulocytosis. Clin Pract Cases Emerg Med. 2024;8(1):34-37.",
+    "doi": "10.5811/cpcem.6609",
+    "license": "CC BY 4.0",
+    "pmcid": "PMC10966501",
+    "pmid": "38546308",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10966501/"
+  },
+  "tags": [
+    "thyroid",
+    "hematology",
+    "drug-exposure"
+  ],
+  "title": "Thyrotoxicosis and agranulocytosis",
+  "upstream": {
+    "file": "pmc-PMC10966501-thyroid-storm-agranulocytosis.json",
+    "git_blob_sha1": "80ff0f160c08bbd64bdb636987892a9817de7fea",
+    "path": "content/library/pmc-PMC10966501-thyroid-storm-agranulocytosis.json",
+    "project": "eth-medical-ai-lab/GTAgentClinic",
+    "revision": "6f38822d7bd03d6467b404740923f4a56aa7cbe6",
+    "sha256": "71f918a5d269c166524350aebe6a6e5000686ce2fca66540f8c6f48379056895"
+  }
+}

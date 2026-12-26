@@ -1,3 +1,7 @@
 research/source-inputs/*.md -text
 fixtures/reference/ptb-xl-1.0.3/*.hea -text
 fixtures/reference/ptb-xl-1.0.3/*.dat -text
+
+tools/clinical_library/data/v1/manifest.json text eol=lf
+tools/clinical_library/data/v1/records/*.json text eol=lf
+tools/clinical_library/data/v1/sources/*.json -text

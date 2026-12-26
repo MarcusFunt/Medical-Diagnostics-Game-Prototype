@@ -1,0 +1,154 @@
+{
+  "facts": [
+    {
+      "code": null,
+      "context": {
+        "phase": "baseline",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "presentation.pmh[6]",
+        "quote": "his baseline creatinine level was 1.7 mg/dL"
+      },
+      "id": "history",
+      "kind": "history",
+      "label": "Baseline creatinine",
+      "origin": "reported",
+      "value": "Previously reported creatinine of 1.7 mg/dL"
+    },
+    {
+      "code": null,
+      "context": {
+        "phase": "baseline",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "presentation.hpi",
+        "quote": "started on TMP/SMX for otitis media a week prior to presentation"
+      },
+      "id": "exposure",
+      "kind": "exposure",
+      "label": "Recent TMP/SMX",
+      "origin": "reported",
+      "value": "TMP/SMX started for otitis media one week before presentation"
+    },
+    {
+      "code": "vital.heart_rate",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "vitals.hr",
+        "quote": "heart rate of 39 bpm"
+      },
+      "id": "ecg-heart-rate",
+      "kind": "vital",
+      "label": "ECG heart rate",
+      "origin": "reported",
+      "unit": "bpm",
+      "value": 39
+    },
+    {
+      "code": "lab.potassium",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": "serum"
+      },
+      "evidence": {
+        "locator": "investigations[Potassium]",
+        "quote": "elevated serum potassium of 8.6 millimoles per liter (mmol/L)"
+      },
+      "id": "potassium",
+      "kind": "lab",
+      "label": "Serum potassium",
+      "origin": "reported",
+      "unit": "mmol/L",
+      "value": 8.6
+    },
+    {
+      "code": "lab.bun",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[BUN]",
+        "quote": "blood urea nitrogen (BUN) of 51 milligrams per deciliter"
+      },
+      "id": "bun",
+      "kind": "lab",
+      "label": "Blood urea nitrogen",
+      "origin": "reported",
+      "unit": "mg/dL",
+      "value": 51
+    },
+    {
+      "code": "lab.creatinine",
+      "comparator": "=",
+      "context": {
+        "phase": "initial_tests",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "investigations[Creatinine]",
+        "quote": "creatinine of 3.3 mg/dL"
+      },
+      "id": "creatinine",
+      "kind": "lab",
+      "label": "Creatinine",
+      "origin": "reported",
+      "unit": "mg/dL",
+      "value": 3.3
+    },
+    {
+      "code": null,
+      "context": {
+        "phase": "unspecified",
+        "specimen": null
+      },
+      "evidence": {
+        "locator": "diagnosis.primary",
+        "quote": "bradycardia, renal failure, AV-node blockers, shock and hyperkalemia (BRASH) syndrome"
+      },
+      "id": "diagnosis",
+      "kind": "diagnosis",
+      "label": "Reported diagnosis",
+      "origin": "reported",
+      "value": "BRASH syndrome"
+    }
+  ],
+  "id": "brash-tmp-smx",
+  "review": {
+    "clinical": "not_reviewed",
+    "source_check": "upstream_quote_matched"
+  },
+  "schema": "clinical-literature/1",
+  "source": {
+    "citation": "Diribe N, Le J. Trimethoprim/Sulfamethoxazole-Induced Bradycardia, Renal Failure, AV-Node Blockers, Shock and Hyperkalemia Syndrome. Clin Pract Cases Emerg Med. 2019;3(3):282-285.",
+    "doi": "10.5811/cpcem.2019.5.43118",
+    "license": "CC BY 4.0",
+    "pmcid": "PMC6682249",
+    "pmid": "31403103",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6682249/"
+  },
+  "tags": [
+    "brash",
+    "renal",
+    "hyperkalemia",
+    "cardiac",
+    "drug-exposure"
+  ],
+  "title": "BRASH syndrome after TMP/SMX exposure",
+  "upstream": {
+    "file": "pmc-PMC6682249-brash-hyperkalemia-tmp-smx.json",
+    "git_blob_sha1": "90d26b0dcb9eb989e3e8907e75a7e17527ff4a9f",
+    "path": "content/library/pmc-PMC6682249-brash-hyperkalemia-tmp-smx.json",
+    "project": "eth-medical-ai-lab/GTAgentClinic",
+    "revision": "6f38822d7bd03d6467b404740923f4a56aa7cbe6",
+    "sha256": "bb40c136442cef765b7ffc98ee63fef838166d4a5a9212a1f9ed4b9e381a7f68"
+  }
+}
