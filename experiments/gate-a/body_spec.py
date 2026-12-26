@@ -75,6 +75,7 @@ class Constitution:
                 or any(not isinstance(key, str) or not key or not _finite(value)
                        for key, value in self.baselines.items())):
             raise ValueError("invalid constitution")
+        object.__setattr__(self, "baselines", MappingProxyType(dict(self.baselines)))
 
     @property
     def body_mass_index(self):
@@ -100,6 +101,7 @@ class DiseaseLoad:
                        or not 0 < value <= 1 for key, value in self.mechanisms.items())
                 or not _finite(self.elapsed_hours) or not 0 <= self.elapsed_hours <= 8760):
             raise ValueError("invalid disease load")
+        object.__setattr__(self, "mechanisms", MappingProxyType(dict(self.mechanisms)))
 
 
 @dataclass(frozen=True)
@@ -137,6 +139,7 @@ class PatientSpec:
         if (self.exposures.get("menstrual_blood_loss")
                 and self.constitution.age_years > 58):
             raise ValueError("contradictory menstrual history for this age")
+        object.__setattr__(self, "exposures", MappingProxyType(dict(self.exposures)))
 
 
 # A case report often gives a body mass index and neither height nor weight.

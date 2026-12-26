@@ -11,6 +11,7 @@ from types import MappingProxyType
 
 from contracts.platform_v1 import canonical_sha256
 import anaemia_pathology
+import whole_body_cases as whole_body
 import anaemia_population
 import acute_pathology
 import metabolic_population
@@ -50,6 +51,7 @@ WATER_BALANCE_MODEL = "adult-water-balance-v14"
 ADRENAL_MODEL = "adult-adrenal-v15"
 THYROID_MODEL = extensions.THYROID.version
 NUTRITION_MODEL = extensions.NUTRITION.version
+WHOLE_BODY_MODEL = whole_body.VERSION
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -91,6 +93,7 @@ def _legacy_capability(investigations, panels, shared=True, waveform=True):
 
 
 CASE_CAPABILITIES = MappingProxyType({
+    WHOLE_BODY_MODEL: CaseCapabilities(tuple(whole_body.PANEL_MAP), frozenset(whole_body.PANEL_MAP), whole_body.EXAMS, True, False, True),
     MODEL: _legacy_capability(_BASE_INVESTIGATIONS, {"cbc"}, shared=False, waveform=False),
     LAB_MODEL: _legacy_capability(_CHEM_INVESTIGATIONS, _CHEM_PANELS, waveform=False),
     MULTIMODAL_MODEL: _legacy_capability(_URINE_INVESTIGATIONS, _URINE_PANELS),
@@ -173,6 +176,7 @@ UNITS = {
 }
 if any(k in UNITS and UNITS[k]!=unit for k,unit in extensions.STATE_UNITS.items()):raise ValueError("marker extension state unit collides with legacy contract")
 UNITS.update(extensions.STATE_UNITS)
+UNITS.update(whole_body.STATE_UNITS)
 CATEGORIES = {
     "state.dry_mucosa": {"present","absent"},
     "state.basal_crackles":{"present","absent"}, "state.peripheral_oedema":{"present","absent"},
@@ -209,6 +213,10 @@ def _check_model(model, time_ms):
             or type(model.get("iron_deficiency")) is not bool
             or type(model.get("variation")) is not int or not 0 <= model["variation"] < 5):
         raise ValueError("invalid shared patient input")
+    if model["version"] == WHOLE_BODY_MODEL:
+        if model != whole_body.profile(model["seed"]):
+            raise ValueError("invalid pinned whole-body patient")
+        return
     family=extensions.family_for(model["version"])
     if family:
         expected=family.population.profile(model["seed"])
@@ -489,6 +497,8 @@ def _adrenal_values(model,time_ms):
 def values_at(model, time_ms):
     """Evaluate the pinned authored trajectory at an encounter time."""
     _check_model(model, time_ms)
+    if model["version"] == WHOLE_BODY_MODEL:
+        return whole_body.state_values(model, time_ms, OWNER)
     family=extensions.family_for(model["version"])
     if family:
         observed=family.population.trajectory(model,time_ms)
@@ -606,6 +616,8 @@ def values_at(model, time_ms):
 def knowledge_for(model):
     """Author the patient's reports separately from biological measurements."""
     _check_model(model, 0)
+    if model["version"] == WHOLE_BODY_MODEL:
+        return whole_body.knowledge(whole_body.state_values(model, 0, OWNER), OWNER, model)
     family=extensions.family_for(model["version"])
     if family:
         baseline={**model,"version":MULTIMODAL_MODEL,"infection":False,"iron_deficiency":False,"volume_depletion":False,"hyperglycemia":False}
@@ -797,7 +809,7 @@ def snapshot(model, play_id, case_version_id, time_ms, revision):
         "clinical_time_ms": time_ms, "revision": revision, "seed": model["seed"],
         "profile": {"age": model["age"], "sex": model["sex"]},
         "conditions": {"pneumonia": model["infection"], "iron_deficiency_anemia": model["iron_deficiency"]},
-        "values": values, "knowledge": knowledge_for(model),
+        "values": values, "knowledge": (whole_body.knowledge(values, OWNER, model) if model["version"] == WHOLE_BODY_MODEL else knowledge_for(model)),
     }
     family=extensions.family_for(model["version"])
     if family:body["conditions"].update({k:model[k] for k in family.condition_ids})

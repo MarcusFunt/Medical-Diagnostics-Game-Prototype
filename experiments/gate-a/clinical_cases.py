@@ -13,6 +13,7 @@ import textwrap
 import interview_scope
 
 import patient_state
+import whole_body_cases as whole_body
 import anaemia_pathology as anaemia
 import anaemia_population
 import acute_pathology
@@ -126,6 +127,8 @@ if set(extensions.DIAGNOSES)&(set(DIAGNOSES)|set(ACID_BASE_DIAGNOSES)|set(renal_
 
 
 def diagnosis_catalog_for(model, practice=False):
+    if model["version"] == patient_state.WHOLE_BODY_MODEL and not practice:
+        return {**DIAGNOSES, **whole_body.DIAGNOSES}
     if practice in FOCUSED_JUDGMENT_FAMILIES:
         if model["version"]!=FOCUSED_JUDGMENT_FAMILIES[practice]:
             raise ValueError("focused judgment family mismatch")
@@ -282,7 +285,12 @@ ADRENAL_TOPICS = [
 ]
 
 
+WHOLE_BODY_TOPICS = [('nausea', 'nausea|nauseous|sick to (?:your|the) stomach'), ('confusion', 'confus|concentrat|thinking clearly'), ('dizziness', 'dizz|light.?headed|faint'), ('palpitations', 'palpitat|heart (?:racing|flutter)|racing heart'), ('swelling', 'swoll|swell|oedema|edema|ankle swelling'), ('itch', 'itch|prurit'), ('jaundice', 'jaundic|yellow(?:ing)?.{0,20}(?:eye|skin)|(?:eye|skin).{0,20}yellow'), ('dark_urine', 'dark(?:er)? (?:colou?r(?:ed)? )?(?:urine|pee)|(?:urine|pee).{0,30}dark'), ('pale_stool', 'pale(?:r)? (?:stool|faeces|feces|poo)|(?:stool|faeces|feces|poo).{0,30}pale'), ('weight_change', 'weight (?:loss|change)|los(?:t|ing) weight'), ('cold_intolerance', 'cold intolerance|unusually cold|feeling cold'), ('heat_intolerance', 'heat intolerance|unusually hot|feeling hot'), ('abdominal_discomfort', 'abdom(?:en|inal)|stomach pain')]
+
+
 def family_topic_patterns(model_version):
+    if model_version == patient_state.WHOLE_BODY_MODEL:
+        return WHOLE_BODY_TOPICS
     family=extensions.family_for(model_version)
     if family:return list(family.topics)
     if model_version==patient_state.ADRENAL_MODEL:
@@ -438,6 +446,8 @@ def make_case(seed, version=MODEL_VERSION):
         "iron_deficiency": not renal and profile in ("iron_deficiency_anemia", "both"),
         "variation": (seed // 6) % 5,
     }
+    if version == patient_state.WHOLE_BODY_MODEL:
+        model = whole_body.profile(seed)
     if version == patient_state.MULTIMODAL_MODEL:
         model.update({"volume_depletion": seed % 6 in (3, 5),
                       "hyperglycemia": seed % 6 in (4, 5)})
@@ -566,6 +576,8 @@ def make_practice_case(seed, version=PRACTICE_VERSION):
 
 
 def diagnoses(model):
+    if model["version"] == patient_state.WHOLE_BODY_MODEL:
+        return sorted(whole_body.truth(model))
     family=extensions.family_for(model["version"])
     if family:return family.clinical.diagnoses(model)
     if model["version"] == patient_state.ADRENAL_MODEL:
@@ -601,6 +613,8 @@ def diagnoses(model):
 def state_at(model, time_ms, patient=None):
     """Project the shared patient into the existing clinical field names."""
     values=patient_state.values_for(model,time_ms,patient)
+    if model["version"] == patient_state.WHOLE_BODY_MODEL:
+        return whole_body.vitals(values, patient_state.OWNER)
     family=extensions.family_for(model["version"])
     if family:return family.clinical.vitals(values)
     if model["version"] == patient_state.ADRENAL_MODEL:
@@ -623,6 +637,9 @@ def vitals(state):
             "blood_pressure": state["blood_pressure"]}
 
 def presentation(model):
+    if model["version"] == patient_state.WHOLE_BODY_MODEL:
+        return {"age": model["age"], "sex": model["sex"], "chief_complaint": "Feeling unwell and reduced exercise tolerance",
+                "setting": "Adult assessment unit", "initial_vitals": vitals(state_at(model, 0)), "model_version": model["version"]}
     family=extensions.family_for(model["version"])
     if family:return {"age":model["age"],"sex":model["sex"],"chief_complaint":family.chief_complaint,"setting":"Adult assessment unit","initial_vitals":vitals(state_at(model,0)),"model_version":model["version"]}
     if model["version"] == patient_state.ADRENAL_MODEL:
@@ -675,6 +692,8 @@ def presentation(model):
 def classify(question, model_version=None):
     if interview_scope.patient_contact(question):
         return "exposure"
+    if model_version == patient_state.WHOLE_BODY_MODEL and re.search(r"\b(?:kidney|renal|nephro\w*)\b", question, re.I):
+        return "history"
     specific=next((name for name,pattern in family_topic_patterns(model_version) if re.search(pattern,question,re.I)),None)
     if specific:
         return specific
@@ -779,6 +798,8 @@ def answer(model, question, topic=None, patient=None):
     knowledge = patient["knowledge"] if patient is not None else patient_state.knowledge_for(model)
     infection, iron = model["infection"], model["iron_deficiency"]
     answers = {key: fact["text"] for key, fact in knowledge.items()}
+    if model["version"] == patient_state.WHOLE_BODY_MODEL:
+        return topic, answers.get(topic, answers["unknown"]), []
     support = []
     family=extensions.family_for(model["version"])
     if family:return family.clinical.knowledge_topic(answers,topic)
@@ -876,6 +897,8 @@ def exam(model, time_ms, exam_id, patient=None):
     if exam_id not in examinations_for(model):
         raise ValueError("unknown examination")
     values = patient_state.values_for(model, time_ms, patient)
+    if model["version"] == patient_state.WHOLE_BODY_MODEL:
+        return whole_body.examine(values, exam_id, patient_state.OWNER)
     family=extensions.family_for(model["version"])
     if family:return family.clinical.examine(values,exam_id)
     if model["version"] == patient_state.ADRENAL_MODEL:
@@ -982,9 +1005,13 @@ def report(model, time_ms, test_id, patient=None, *, measured_body=None):
     if test_id not in investigations_for(model):
         raise ValueError("unknown investigation")
     if measured_body is not None and (not laboratory.managed(test_id, model["version"])
-            or test_id not in measurement_noise.PANELS or model["version"] not in measurement_noise.MODELS):
+            or (model["version"] != patient_state.WHOLE_BODY_MODEL and
+                (test_id not in measurement_noise.PANELS or model["version"] not in measurement_noise.MODELS))):
         raise ValueError("unsupported measured report")
     values = patient_state.values_for(model, time_ms, patient)
+    if model["version"] == patient_state.WHOLE_BODY_MODEL:
+        body = laboratory.measure(values, model["sex"], panel=test_id, model_version=model["version"]) if measured_body is None else measured_body
+        return body, []
     family=extensions.family_for(model["version"])
     if family:return family.clinical.report(model,values,test_id,patient is not None,measured_body=measured_body)
     if model["version"] == patient_state.ADRENAL_MODEL:
@@ -1268,7 +1295,8 @@ def validate_submission(play, payload):
         "cited_evidence_ids": list(cited),
         "evidence_snapshot": [public_evidence(e) for e in play["clinical"]["evidence"]],
         "submitted_at_ms": play["elapsed_ms"], "evidence_cutoff_ms": play["elapsed_ms"],
-        **({"rubric_version": family.clinical.RUBRIC} if family else
+        **({"rubric_version": whole_body.RUBRIC} if case["clinical_model"]["version"] == patient_state.WHOLE_BODY_MODEL else
+           {"rubric_version": family.clinical.RUBRIC} if family else
            {"rubric_version": ADRENAL_RUBRIC}
            if play["_private_case"]["clinical_model"]["version"] == patient_state.ADRENAL_MODEL else
            {"rubric_version": WATER_BALANCE_RUBRIC}
@@ -1409,6 +1437,10 @@ def grade(play,submission):
 def _grade_reference(play, submission):
     model = play["_private_case"]["clinical_model"]
     rubric = submission.get("rubric_version")
+    if model["version"] == patient_state.WHOLE_BODY_MODEL:
+        if rubric != whole_body.RUBRIC:
+            raise ValueError("unsupported whole-body rubric")
+        return whole_body.grade(play, submission, diagnosis_catalog_for(model))
     family=extensions.family_for(model["version"])
     if family:
         if rubric!=family.clinical.RUBRIC:raise ValueError("unsupported marker-family rubric")
@@ -2102,6 +2134,8 @@ def validate_state(play, connection=None):
     if len({e["id"] for e in evidence}) != len(evidence):
         raise ValueError("duplicate evidence")
     by_id = {}
+    if model["version"] == patient_state.WHOLE_BODY_MODEL:
+        validate_whole_body_observations(play)
     for item in evidence:
         if (item["kind"] not in ("interview", "examination", "investigation") or
             not 0 <= item["source_ms"] <= item["at_ms"] <= play["elapsed_ms"] or
@@ -2199,7 +2233,7 @@ def validate_state(play, connection=None):
                 item["source_ms"] != order["capture_at_ms"] or item["body"] != expected_body):
                 raise ValueError("invalid released clinical order")
             expected_roles = ([] if order["test_id"] == "ecg" else
-                              laboratory.evidence_roles(item["body"], model["sex"], order["test_id"])) if acquisition else []
+                              laboratory.evidence_roles(item["body"], model["sex"], order["test_id"], model_version=model["version"])) if acquisition else []
             if acquisition is not None and (
                     item.get("acquisition") != acquisition
                     or item["supports"] != order["capture"]["supports"]
@@ -2219,6 +2253,44 @@ def validate_state(play, connection=None):
                 if e["at_ms"] <= sub["evidence_cutoff_ms"]] or
             not set(sub["cited_evidence_ids"]).issubset(by_id) or play["debrief"] != grade(play, sub)):
             raise ValueError("invalid clinical submission")
+
+def validate_whole_body_observations(play):
+    """Reconstruct released history and examinations from their source-time patient."""
+    model = play["_private_case"]["clinical_model"]
+    events = play["events"]
+    turns = {turn.get("evidence_id"): turn for turn in play["dialogue_history"]}
+    snapshots = {}
+    for item in play["clinical"]["evidence"]:
+        if item["kind"] not in ("interview", "examination"):
+            continue
+        time_ms = item["source_ms"]
+        if time_ms not in snapshots:
+            snapshots[time_ms] = patient_state.snapshot(
+                model, play["playthrough_id"], play["case_version_id"], time_ms, 0)
+        patient = snapshots[time_ms]
+        if item["kind"] == "examination":
+            matching = [e for e in events if e["kind"] == "clinical_examination_recorded"
+                        and e["subject_id"] == item["id"]]
+            if len(matching) != 1:
+                raise ValueError("invalid whole-body examination event")
+            exam_id = matching[0]["payload"]["exam_id"]
+            body, supports = exam(model, time_ms, exam_id, patient)
+            if (item["label"] != EXAMS[exam_id] or item["body"] != body
+                    or item["supports"] != supports or item["roles"] != examination_roles(exam_id, supports)
+                    or matching[0]["payload"]["sha256"] != item["sha256"]
+                    or matching[0]["clinical_time_ms"] != time_ms):
+                raise ValueError("invalid whole-body examination binding")
+        else:
+            turn = turns.get(item["id"])
+            if not turn or turn["at_ms"] != time_ms:
+                raise ValueError("invalid whole-body interview binding")
+            topics = item["body"].get("topics", turn["fact_refs"] or ["unknown"])
+            refs, text, supports, roles = answer_many(model, turn["question"], topics, patient)
+            if (refs != turn["fact_refs"] or text != turn["answer"] or item["body"]["answer"] != text
+                    or item["body"]["question"] != turn["question"] or item["supports"] != supports
+                    or item["roles"] != roles):
+                raise ValueError("invalid whole-body interview binding")
+
 
 def interview_roles(topic, supports):
     roles = ["respiratory_history"] if "pneumonia" in supports and topic in (

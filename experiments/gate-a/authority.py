@@ -2047,7 +2047,7 @@ class SQLiteAuthority:
             capture = order["capture"]
             is_ecg = "manifest" in capture
             roles = ([] if is_ecg else clinical_lab.evidence_roles(capture["body"], play["_private_case"]["clinical_model"]["sex"],
-                                                order["test_id"])
+                                                order["test_id"], model_version=play["_private_case"]["clinical_model"]["version"])
                      if "acquisition" in capture
                      else clinical.investigation_roles(order["test_id"], capture["supports"]))
             body = clinical_ecg.released_body(capture, time_ms) if is_ecg else capture["body"]

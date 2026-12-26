@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 from contracts.platform_v1 import canonical_sha256
 import patient_state
+import whole_body_cases as whole_body
 import measurement_uncertainty as noise
 import hepatic_evidence
 import water_balance_evidence
@@ -128,6 +129,9 @@ def managed(panel, model_version):
 
 
 def specifications(panel, model_version):
+    if model_version == patient_state.WHOLE_BODY_MODEL:
+        return tuple((key, label, unit, reference) for key, label, unit, _, reference
+                     in whole_body.panel_entries(panel))
     family=extensions.family_for(model_version)
     if family:return family.clinical.MEASURES[panel]
     if model_version == patient_state.ADRENAL_MODEL:
@@ -151,6 +155,10 @@ def specifications(panel, model_version):
 
 
 def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_state.LAB_MODEL):
+    if model_version == patient_state.WHOLE_BODY_MODEL:
+        if sex not in HAEMOGLOBIN_REFERENCE or not managed(panel, model_version):
+            raise ValueError("unavailable whole-body panel")
+        return whole_body.measure(values, sex, panel, patient_state.OWNER, annotate)
     if sex not in HAEMOGLOBIN_REFERENCE or not managed(panel, model_version):
         raise ValueError("unavailable laboratory panel")
     specs = specifications(panel, model_version)
@@ -207,7 +215,11 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
     return result
 
 
-def evidence_roles(body, sex, panel="cbc"):
+def evidence_roles(body, sex, panel="cbc", *, model_version=None):
+    if model_version == patient_state.WHOLE_BODY_MODEL:
+        if panel not in whole_body.PANEL_MAP:
+            raise ValueError("unknown whole-body evidence panel")
+        return sorted(whole_body.roles_for([{"kind": "investigation", "body": body}], sex))
     """Derive evidence roles from released values without asserting a diagnosis."""
     family=extensions.family_for_panel(panel)
     if family:return sorted(family.evidence.evidence_roles([{"kind":"investigation","source_ms":0,"label":family.clinical.PANELS[panel]["label"],"body":body}],sex))
@@ -302,7 +314,7 @@ def capture(patient, order_id, panel="cbc", *, protocol=None):
     family=extensions.family_for(version)
     identity = {
         "schema": CBC_SCHEMA if legacy else LAB_SCHEMA,
-        "method": (family.clinical.METHODS[panel] if family else CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
+        "method": ("whole-body-gate-a/1:" + panel if version == patient_state.WHOLE_BODY_MODEL else family.clinical.METHODS[panel] if family else CBC_METHOD if legacy else URINE_METHOD if panel == "urinalysis"
                    else ACID_BASE_METHODS[panel] if version == patient_state.ACID_BASE_MODEL and panel in ACID_BASE_METHODS
                    else ADRENAL_METHODS[panel] if version == patient_state.ADRENAL_MODEL and panel in ADRENAL_METHODS
                    else WATER_BALANCE_METHODS[panel] if version == patient_state.WATER_BALANCE_MODEL and panel in WATER_BALANCE_METHODS
