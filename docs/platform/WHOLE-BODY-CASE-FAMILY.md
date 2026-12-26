@@ -82,6 +82,48 @@ seeds per condition (2,080 cases) passes as well and is too slow for the suite.
 `whole_body_unresolved` is the honest answer when the released evidence does not
 separate the conditions, and it is in the catalogue for that reason.
 
+## Each patient has their own normal values
+
+Every well patient used to share the model's own defaults, so an untouched
+thyrotropin read exactly 1.8 mIU/L in 480 of 520 generated cases and a
+white-cell count exactly 6.4: a free clue that the thyroid and the marrow were
+not the answer. `whole_body_population.set_points` draws each set-point per
+patient from the seed, inside the reference interval, triangular about the usual
+value so an extreme normal is uncommon, and by sex where sex changes the
+interval, so a man's haemoglobin, creatinine, ferritin and transaminases start
+where a man's do.
+
+They are derived from the seed rather than stored in the phenotype, because
+restoring a save rebuilds the case from the seed and compares it with the stored
+one, so a new field in the phenotype would refuse every save written before it.
+A stored save keeps its own measured values and verifies them by hash, so the
+set-points can be corrected without blocking a finished encounter.
+
+Changing a **severity or duration range in the catalogue** does break the saves
+of that condition, because the rebuild would no longer produce the drawn
+severity. This release widens `sodium_depletion` from 0.8-0.95 to 0.55-0.95, so
+encounters of that one condition saved before it will be refused. Verifying a
+stored case against its recorded digest, the way its values are verified, would
+remove that constraint; it is not done here.
+
+## A case the player cannot prove is escalated
+
+Individual normal values break an assumption the grading rested on. A man whose
+haemoglobin runs 174 g/L can lose 30 g/L to a chronic inflammation and still sit
+inside the laboratory's range: true of the patient, and unprovable for the
+player. `whole_body_population._provable_severities` checks the patient it drew
+with `whole_body_evidence.unmet_pathways`, which reads the same cuts and the same
+derived findings the grader reads, from the values as the report rounds them, and
+raises the defining mechanism toward the top of the catalogue's range only while
+the answer cannot be shown. It fires in 4 of 600 draws, so a mild presentation
+survives wherever it is fair.
+
+The check is deliberately the grader's own rules rather than a copy. While the
+derivation of pattern findings, such as a normal anion gap beside a low
+bicarbonate, lived in the grader alone, every case of one condition was escalated
+to its maximum severity because the generator could not see that it was already
+provable.
+
 ## Saves do not depend on the model staying still
 
 A finished encounter used to be recomputed from the physiological model when it
@@ -104,9 +146,12 @@ answers rather than a number.
 - **No imaging, ECG or urine sediment.** Neither engine derives them from the
   body, so the family does not offer them. Deriving them is the next piece of
   work.
-- **No measurement variation.** The laboratory's small random variation is
-  keyed to the older analyte names, so a repeated panel returns exactly the
-  same number here.
+- **No measurement variation.** Patients differ from each other, but a
+  repeated panel on one patient returns exactly the same number: the
+  laboratory's small random variation is keyed to the older analyte names.
+  Adding it here would have to go through the quantities an analyser measures,
+  haemoglobin, red-cell count and cell volume, with the indices derived from
+  them, or the identities between them would break.
 - **No mixed practice.** The family has no practice version, so it generates
   one case at a time rather than a menu-practice set.
 - **No over-testing cost.** Ordering all 19 panels is still free. That is the

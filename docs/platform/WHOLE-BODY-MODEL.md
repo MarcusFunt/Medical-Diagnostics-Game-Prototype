@@ -278,6 +278,65 @@ checking the fix: a depressed respiratory centre kept a normal rate while its
 carbon dioxide climbed to 63 mmHg. Hypoventilation now slows the rate, as it
 does in the patient.
 
+### Dryness and concentration are two facts
+
+The circulation feels the whole extracellular deficit. A blood count measures
+the plasma that is left, and the interstitium keeps refilling it. One variable
+stood for both, so maximum salt and water loss gave a haemoglobin of 210 g/L, a
+haematocrit of 62% and an albumin of 60 g/L, where real dehydration concentrates
+the blood by 10 to 20%. `circulating_volume_ratio` now carries the deficit the
+heart and kidneys answer to, `plasma_volume_ratio` carries the concentration,
+and the concentration effect saturates. The same patient reads haemoglobin 156,
+haematocrit 46 and albumin 47 while the pulse, blood pressure, capillary refill,
+urine and urea are exactly as severe as before. A bleed is still plasma removed
+directly, so its term is buffered on neither side.
+
+### Carbon dioxide marks the severity of an attack
+
+An obstructed patient breathes harder and blows carbon dioxide off; it rises
+only when the work of breathing outruns what the muscles can keep up. Adding
+obstruction to the carbon dioxide at every severity made every asthmatic
+hypercapnic, which in a real patient marks a life-threatening attack. The curve
+now runs 37 mmHg at a mild attack, 36 at a moderate one, 35 at a severe one and
+52 at a maximal one, and `respiratory_fatigue` lets the breathing rate fall back
+as the patient tires, which is the danger sign at the bedside. The hypoxaemia of
+asthma is scattered ventilation-perfusion ratios rather than true shunt, so it
+narrows again once ventilation itself fails and simple hypoventilation takes
+over.
+
+### Each patient has their own normal values
+
+Set-points were the model's own defaults for everyone, so an untouched
+thyrotropin read exactly 1.8 mIU/L in 480 of 520 generated cases: a free clue
+that the thyroid was not the answer. The generator now draws each set-point per
+patient, inside the reference interval and by sex where sex changes it. That
+breaks an assumption the grading rested on, because a man whose haemoglobin runs
+174 g/L can lose 30 g/L to a chronic illness and still sit inside the
+laboratory's range: true of the patient, and unprovable for the player. The
+generator checks the patient it drew against the same gates the grader reads and
+raises the defining mechanism only while the answer cannot be shown.
+
+The check exposed mechanisms too weak to produce their own diagnosis from a
+normal starting point: undernutrition could not take an albumin below 36 g/L
+where real protein-energy undernutrition runs 20 to 30, folate deficiency
+bottomed out at 6.5 nmol/L, and salt-losing hyponatraemia reached only
+133 mmol/L because the patient lost salt without replacing it with water.
+Volume depletion now drives vasopressin, retained water deepens the fall, and a
+dry kidney conserves sodium as hard as a dry kidney does, which is the finding
+that separates hypovolaemic hyponatraemia from inappropriate antidiuresis.
+
+### Found by playing, not by the tests
+
+Twelve generated cases read end to end found two more. Renal anaemia began with
+the first nephron lost and ran too deep, so a creatinine of 102 came with a
+haemoglobin of 121; the surviving kidney keeps making erythropoietin until a
+good deal of it has gone, and the curve now reads 138 at a creatinine of 102 and
+92 at 301. A lobar pneumonia was mapped as a sixth of a systemic infection, so
+the severest case ran a temperature of 38.1 with a white-cell count of 11.9, and
+septic shock kept a systolic pressure of 111 beside a lactate of 4. A severe
+pneumonia now reads 38.9 Cel, 16.8 and a pulse of 107, and sepsis drops the
+pressure as it dilates.
+
 ## Calibration and validation
 
 These are not the same thing and the difference matters here. The model was
