@@ -191,6 +191,106 @@ def whole_body_examination(model, exam_id):
     return body["findings"]
 
 
+class NormalValuesTest(unittest.TestCase):
+    """Every well person used to share the model's own defaults."""
+
+    WIDE_SEEDS = range(300)
+
+    def test_an_untouched_value_differs_from_patient_to_patient(self):
+        """An identical normal value is a free clue that an organ is innocent."""
+        seen = {}
+        for seed in self.WIDE_SEEDS:
+            values = population.values(case_model(seed))
+            for code in ("thyrotropin", "white_cells", "platelets",
+                         "alanine_aminotransferase", "haemoglobin"):
+                seen.setdefault(code, set()).add(round(values[code], 2))
+        for code, distinct in seen.items():
+            self.assertGreater(len(distinct), len(self.WIDE_SEEDS) // 2, code)
+
+    def test_a_set_point_stays_inside_its_reference_interval(self):
+        """A normal value drawn outside the range would read as the disease."""
+        for seed in self.WIDE_SEEDS:
+            model = case_model(seed)
+            points = population.set_points(seed, model["sex"])
+            self.assertEqual(set(points), set(population._SET_POINTS))
+            for key, value in points.items():
+                interval = population._SET_POINTS[key]
+                low, _usual, high = (interval[model["sex"]] if isinstance(interval, dict)
+                                     else interval)
+                self.assertLessEqual(low, value, key)
+                self.assertLessEqual(value, high, key)
+
+    def test_the_same_seed_draws_the_same_person(self):
+        """The set-points are derived, not stored, so they must not drift."""
+        for seed in (0, 17, 204):
+            model = case_model(seed)
+            self.assertEqual(population.set_points(seed, model["sex"]),
+                             population.set_points(seed, model["sex"]))
+            self.assertEqual(population.values(model)["thyrotropin"],
+                             population.values(case_model(seed))["thyrotropin"])
+
+    def test_sex_moves_the_normal_values_that_differ_by_sex(self):
+        points = population.set_points(5, "female"), population.set_points(5, "male")
+        for key in ("baseline_haemoglobin", "baseline_creatinine", "baseline_ferritin",
+                    "baseline_alanine_aminotransferase"):
+            self.assertLess(points[0][key], points[1][key], key)
+
+
+class ProvabilityTest(unittest.TestCase):
+    """A case the player cannot prove cannot be graded, whoever the patient is."""
+
+    def test_every_drawn_case_can_be_proved(self):
+        for seed in range(300):
+            model = case_model(seed)
+            condition = model["phenotype"]["condition"]
+            roles = evidence.evidence_roles(released(model), model["sex"])
+            unmet = [description for description, required in evidence.PATHWAYS[condition]
+                     if not roles & required]
+            self.assertEqual(unmet, [], (seed, condition))
+
+    def test_the_generator_and_the_grader_agree(self):
+        """One set of rules, read from the body and from what was released."""
+        for seed in range(60):
+            model = case_model(seed)
+            state = population.values(model)
+            self.assertEqual(evidence.roles_from_state(state, model["sex"]),
+                             evidence.evidence_roles(released(model), model["sex"]),
+                             seed)
+
+    def test_severity_is_only_raised_as_far_as_the_catalogue_allows(self):
+        raised = 0
+        for seed in range(300):
+            model = case_model(seed)
+            condition = catalogue.BY_ID[model["phenotype"]["condition"]]
+            for name, severity in model["pathologies"].items():
+                low, high = condition.mechanisms[name]
+                self.assertLessEqual(severity, high, (seed, name))
+                self.assertGreaterEqual(severity, low, (seed, name))
+                drawn = population._draw(seed, "severity:" + name, low, high)
+                if severity > drawn + 1e-9:
+                    raised += 1
+                    self.assertIn(name, condition.defining, (seed, name))
+        # A safety net, not the normal path: a drawn severity is kept wherever
+        # that patient's own normal values still let the answer be shown.
+        self.assertLess(raised, 30)
+
+    def test_a_case_that_cannot_be_proved_is_escalated(self):
+        """Without the escalation these patients would be ungradable."""
+        unprovable = 0
+        for seed in range(300):
+            model = case_model(seed)
+            condition = catalogue.BY_ID[model["phenotype"]["condition"]]
+            drawn = {name: population._draw(seed, "severity:" + name, low, high)
+                     for name, (low, high) in condition.mechanisms.items()}
+            if drawn == dict(model["pathologies"]):
+                continue
+            as_drawn = dict(model, pathologies=drawn)
+            if evidence.unmet_pathways(condition.condition_id,
+                                       population.values(as_drawn), model["sex"]):
+                unprovable += 1
+        self.assertGreater(unprovable, 0)
+
+
 class DisplayTest(unittest.TestCase):
     """What the player actually reads. Playing the game is what found these."""
 

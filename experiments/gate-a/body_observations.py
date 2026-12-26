@@ -264,6 +264,20 @@ def panel(values, panel_id, sex, reported=None):
     return tuple(results)
 
 
+def reported_values(values, sex, reported=None):
+    """Every code the panels report, rounded exactly as the report rounds it.
+
+    A value is provable only as the player can read it, so a haemoglobin of
+    119.6 that a report rounds to 120 is not a low haemoglobin.
+    """
+    found = {}
+    for panel_id in PANELS:
+        for result in panel(values, panel_id, sex, reported):
+            found[result["code"]] = (result["category"] if result["value"] is None
+                                     else result["value"])
+    return found
+
+
 def vitals(values, reported=None):
     return tuple({"code": code, "label": label, "unit": unit,
                   "value": round(values[code], decimals) if decimals else round(values[code]),

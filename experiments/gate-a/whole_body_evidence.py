@@ -12,6 +12,7 @@ Roles are synthetic teaching gates, not clinical decision thresholds.
 import math
 from types import MappingProxyType
 
+import body_observations as observations
 import whole_body_catalogue as catalogue
 
 # code -> (role when below, low cut) and (role when above, high cut).
@@ -125,6 +126,36 @@ def released_values(items):
     return found
 
 
+def _reading_roles(reading, code, sex):
+    if isinstance(reading, str):
+        role = CATEGORY_ROLES.get(code)
+        return {role} if role is not None and reading in POSITIVE_CATEGORIES else set()
+    roles = set()
+    if code in LOW and reading < _cut(LOW[code][1], sex):
+        roles.add(LOW[code][0])
+    if code in HIGH and reading > _cut(HIGH[code][1], sex):
+        roles.add(HIGH[code][0])
+    return roles
+
+
+def _derived_roles(roles, codes):
+    """Findings that are a pattern across values rather than one value.
+
+    Derived here, once, so that grading and the generator's own check read the
+    same rules: a case the generator thought unprovable was escalated to its
+    maximum severity every time, because this derivation lived in one of them
+    and not the other.
+    """
+    found = set(roles)
+    # A normal anion gap beside a low bicarbonate is the finding, not either
+    # number alone, so it is derived rather than gated on one code.
+    if "low_bicarbonate" in found and "high_anion_gap" not in found and "anion_gap" in codes:
+        found.add("normal_gap_acidosis")
+    if "low_bicarbonate" in found and "high_anion_gap" in found:
+        found.add("raised_gap_acidosis")
+    return found
+
+
 def evidence_roles(items, sex):
     if sex not in {"female", "male"}:
         raise ValueError("invalid fictional reference context")
@@ -132,26 +163,8 @@ def evidence_roles(items, sex):
     roles = set()
     for code, readings in found.items():
         for _, value in readings:
-            if isinstance(value, str):
-                role = CATEGORY_ROLES.get(code)
-                if role is not None and value in POSITIVE_CATEGORIES:
-                    roles.add(role)
-                continue
-            if code in LOW:
-                role, limit = LOW[code]
-                if value < _cut(limit, sex):
-                    roles.add(role)
-            if code in HIGH:
-                role, limit = HIGH[code]
-                if value > _cut(limit, sex):
-                    roles.add(role)
-    # A normal anion gap beside a low bicarbonate is the finding, not either
-    # number alone, so it is derived here rather than gated on one code.
-    if "low_bicarbonate" in roles and "high_anion_gap" not in roles and "anion_gap" in found:
-        roles.add("normal_gap_acidosis")
-    if "low_bicarbonate" in roles and "high_anion_gap" in roles:
-        roles.add("raised_gap_acidosis")
-    return roles
+            roles |= _reading_roles(value, code, sex)
+    return _derived_roles(roles, set(found))
 
 
 def _any(*roles):
@@ -288,3 +301,29 @@ if set(PATHWAYS) != set(catalogue.ALL_DIAGNOSES):
     raise ValueError("every diagnosis needs an evidence pathway")
 
 PATHWAYS = MappingProxyType(PATHWAYS)
+
+
+def roles_from_state(values, sex):
+    """The roles this patient's own state would earn if every panel were run.
+
+    Grading reads `evidence_roles`, from what was actually released. The
+    generator reads this, from the body itself, to refuse a case the player
+    could not be shown the answer to: a man whose own haemoglobin runs 174 and
+    who loses 30 g/L to a chronic illness is genuinely anaemic for him and
+    genuinely normal by the laboratory's range. Both read the same cuts, so the
+    two cannot drift apart.
+    """
+    if sex not in {"female", "male"}:
+        raise ValueError("invalid fictional reference context")
+    found = observations.reported_values(values, sex)
+    roles = set()
+    for code, reading in found.items():
+        roles |= _reading_roles(reading, code, sex)
+    return _derived_roles(roles, set(found))
+
+
+def unmet_pathways(condition_id, values, sex):
+    """Which parts of a diagnosis this state could not show."""
+    roles = roles_from_state(values, sex)
+    return tuple(description for description, required in PATHWAYS[condition_id]
+                 if not roles & set(required))

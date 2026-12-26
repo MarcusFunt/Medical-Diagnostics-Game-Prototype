@@ -109,7 +109,7 @@ _MECHANISM_EFFECTS = {
     "alveolar_hypoventilation": {"hypoventilation": 1.0},
     # Volume and water
     "volume_depletion": {"volume_loss": 1.0},
-    "sodium_depletion": {"sodium_loss": 1.0, "volume_loss": 0.5},
+    "sodium_depletion": {"sodium_loss": 1.0, "volume_loss": 0.5, "water_retention": 0.45},
     "water_retention": {"water_retention": 1.0, "sodium_loss": 0.3},
     "free_water_loss": {"free_water_loss": 1.0, "volume_loss": 0.3},
     "gastrointestinal_alkali_loss": {"bicarbonate_loss": 1.0, "volume_loss": 0.45,
@@ -761,12 +761,17 @@ _PHYSIOLOGY_RULES = (
     # A dry kidney holds sodium back; an injured one cannot.
     _r("sodium_avidity", ("perfusion_loss_drive", "volume_loss_drive", "tubular_drive",
                           "aldosterone_loss_drive", "nephron_loss_drive"), "1",
-       lambda v: _clamp((0.25 + 0.75 * max(v["perfusion_loss_drive"], 0.8 * v["volume_loss_drive"]))
+       lambda v: _clamp((0.22 + 0.80 * max(v["perfusion_loss_drive"], v["volume_loss_drive"]))
                         * (1 - 0.85 * v["tubular_drive"]) * (1 - 0.9 * v["aldosterone_loss_drive"])
                         * (1 - 0.35 * v["nephron_loss_drive"]), 0, 1)),
-    _r("urine_sodium", ("sodium_avidity", "water_retention_drive", "tubular_drive"), "mmol/L",
+    # Vasopressin raises the urine sodium only in a patient whose circulation is
+    # full. A dry patient holds on to salt however much water they are retaining,
+    # which is the finding that separates the two kinds of hyponatraemia.
+    _r("urine_sodium", ("sodium_avidity", "water_retention_drive", "volume_loss_drive",
+                        "tubular_drive"), "mmol/L",
        lambda v: _clamp(85 * (1 - 0.95 * v["sodium_avidity"])
-                        * (1 + 0.5 * v["water_retention_drive"])
+                        * (1 + 0.5 * max(0.0, v["water_retention_drive"]
+                                         - v["volume_loss_drive"]))
                         + 30 * v["tubular_drive"], 1, 180)),
     _r("urine_osmolality", ("water_retention_drive", "free_water_loss_drive", "tubular_drive",
                             "nephron_loss_drive", "volume_loss_drive", "glucose_excess",
@@ -798,7 +803,7 @@ _PHYSIOLOGY_RULES = (
        "mmol/L",
        lambda v: _clamp(v["baseline_sodium"]
                         * v["total_body_water"] / max(1.0, v["total_body_water"] + v["free_water_balance"])
-                        - 7 * v["sodium_loss_drive"] * (1 - 0.3 * v["water_retention_drive"])
+                        - 9 * v["sodium_loss_drive"] * (1 + 0.5 * v["water_retention_drive"])
                         - 8 * v["aldosterone_loss_drive"], 100, 185)),
     _r("sodium", ("tonicity_sodium", "glucose_excess", "glucose", "baseline_glucose"), "mmol/L",
        lambda v: _clamp(v["tonicity_sodium"] - 0.3 * max(0.0, v["glucose"] - 5.6), 98, 185)),
@@ -820,7 +825,7 @@ _PHYSIOLOGY_RULES = (
     _r("albumin", ("baseline_albumin", "synthetic_drive", "undernutrition_drive",
                    "inflammation_drive", "dilution_factor"), "g/L",
        lambda v: _clamp(v["baseline_albumin"] * (1 - 0.38 * v["synthetic_drive"])
-                        * (1 - 0.26 * v["undernutrition_drive"])
+                        * (1 - 0.42 * v["undernutrition_drive"])
                         * (1 - 0.16 * v["inflammation_drive"]) / v["dilution_factor"], 10, 60)),
     _r("globulin", ("baseline_globulin", "inflammation_drive", "synthetic_drive", "dilution_factor"),
        "g/L",
@@ -1097,7 +1102,7 @@ _PHYSIOLOGY_RULES = (
                         15, 900)),
     _r("serum_folate", ("baseline_folate", "folate_deficit_drive", "alcohol_drive",
                         "undernutrition_drive"), "nmol/L",
-       lambda v: _clamp(v["baseline_folate"] * (1 - 0.85 * v["folate_deficit_drive"])
+       lambda v: _clamp(v["baseline_folate"] * (1 - 0.93 * v["folate_deficit_drive"])
                         * (1 - 0.3 * v["alcohol_drive"]) * (1 - 0.25 * v["undernutrition_drive"]),
                         0.5, 60)),
     _r("methylmalonic_acid", ("cobalamin_deficit_drive", "clearance_ratio"), "umol/L",

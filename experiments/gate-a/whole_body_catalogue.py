@@ -198,7 +198,7 @@ CONDITIONS = (
        {"fluid_intake": "I have been drinking normally, perhaps a little more.",
         "medication": "I was started on a new tablet for my mood a few weeks ago."}),
     _c("sodium_depletion", "Hypovolaemic hyponatraemia from sodium loss",
-       {"sodium_depletion": (0.8, 0.95), "volume_depletion": (0.6, 0.9)},
+       {"sodium_depletion": (0.55, 0.95), "volume_depletion": (0.45, 0.9)},
        {"sodium_depletion": (24.0, WEEK), "volume_depletion": (24.0, WEEK)},
        ("sodium_depletion",),
        {},

@@ -10,6 +10,7 @@ import hashlib
 import body_model as body
 import body_spec as spec
 import whole_body_catalogue as catalogue
+import whole_body_evidence as evidence
 
 VERSION = "adult-whole-body-v18"
 HORIZON_MS = 21600000
@@ -20,6 +21,87 @@ HOUR_MS = 3600000
 def _draw(seed, key, low, high):
     digest = hashlib.sha256(f"{VERSION}:{seed}:{key}".encode("ascii")).digest()[:8]
     return round(low + (high - low) * int.from_bytes(digest, "big") / 2 ** 64, 6)
+
+
+# What one well person differs from another by. Every untouched value used to
+# come back as the model's own default, so a thyrotropin of exactly 1.8 appeared
+# in 480 of 520 generated cases and a white-cell count of exactly 6.4 in all of
+# them: a free clue that the thyroid and the marrow were not the answer. Each
+# entry is (lowest, usual, highest) and is drawn per patient, by sex where sex
+# changes the interval. Every interval sits inside the variable's own bounds,
+# which the model enforces, and the draw is triangular, so a patient near the
+# edge of a reference range is uncommon rather than one in three.
+_SET_POINTS = {
+    "baseline_haemoglobin": {"female": (116.0, 134.0, 152.0),
+                             "male": (132.0, 149.0, 174.0)},
+    "baseline_mcv": (82.0, 90.0, 98.0),
+    "baseline_cell_width": (11.6, 13.0, 14.3),
+    "baseline_platelets": (165.0, 252.0, 390.0),
+    "baseline_white_cells": (3.9, 6.4, 10.0),
+    "baseline_sodium": (137.0, 140.0, 143.0),
+    "baseline_potassium": (3.6, 4.1, 4.9),
+    "baseline_bicarbonate": (22.0, 25.0, 27.5),
+    "baseline_creatinine": {"female": (46.0, 66.0, 90.0),
+                            "male": (62.0, 85.0, 114.0)},
+    "baseline_clearance": (4.2, 6.0, 8.6),
+    "baseline_urea_nitrogen": (8.0, 13.0, 19.0),
+    "baseline_glucose": (4.0, 5.2, 6.3),
+    "baseline_calcium": (2.18, 2.35, 2.52),
+    "baseline_phosphate": (0.8, 1.05, 1.4),
+    "baseline_magnesium": (0.72, 0.85, 1.02),
+    "baseline_albumin": (36.0, 42.0, 49.0),
+    "baseline_globulin": (23.0, 29.0, 37.0),
+    "baseline_bilirubin": (5.0, 10.0, 19.0),
+    "baseline_alanine_aminotransferase": {"female": (9.0, 20.0, 33.0),
+                                          "male": (11.0, 26.0, 41.0)},
+    "baseline_alkaline_phosphatase": (45.0, 78.0, 120.0),
+    "baseline_gamma_glutamyl_transferase": {"female": (9.0, 22.0, 42.0),
+                                            "male": (11.0, 30.0, 58.0)},
+    "baseline_thyrotropin": (0.7, 1.8, 3.7),
+    "baseline_free_thyroxine": (12.5, 16.0, 21.0),
+    "baseline_ferritin": {"female": (18.0, 60.0, 150.0),
+                          "male": (32.0, 120.0, 250.0)},
+    "baseline_serum_iron": {"female": (12.5, 18.0, 26.0),
+                            "male": (13.0, 21.0, 27.5)},
+    "baseline_transferrin": (2.1, 2.7, 3.4),
+    "baseline_cobalamin": (170.0, 330.0, 620.0),
+    "baseline_folate": (9.0, 22.0, 43.0),
+    "baseline_cortisol": (240.0, 400.0, 560.0),
+    "baseline_corticotropin": (12.0, 25.0, 47.0),
+    "baseline_aldosterone": (130.0, 300.0, 560.0),
+    "baseline_natriuretic_peptide": (9.0, 28.0, 66.0),
+    "baseline_heart_rate": (54.0, 72.0, 90.0),
+    "baseline_systolic": (99.0, 122.0, 158.0),
+    "baseline_diastolic": (58.0, 76.0, 97.0),
+    "baseline_respiratory_rate": (11.0, 14.0, 18.0),
+    "baseline_temperature": (36.2, 36.7, 37.1),
+    "baseline_urine_output": (0.75, 1.1, 1.55),
+    "baseline_cardiac_output": (3.9, 5.2, 7.2),
+    "marrow_reserve": (0.72, 1.0, 1.18),
+    "marrow_turnover": (0.7, 1.0, 1.5),
+    "iron_absorption_reserve": (0.55, 1.0, 1.45),
+    "concentrating_reserve": (0.75, 1.0, 1.3),
+}
+
+
+def set_points(seed, sex):
+    """The normal values of this particular person.
+
+    Derived from the seed rather than stored with the case, so that an
+    encounter saved before these existed still rebuilds to the same case; a
+    stored save keeps its own measured values and verifies them by hash.
+    """
+    if sex not in ("female", "male"):
+        raise ValueError("invalid sex for set-points")
+    drawn = {}
+    for key, interval in sorted(_SET_POINTS.items()):
+        low, usual, high = interval[sex] if isinstance(interval, dict) else interval
+        share = (_draw(seed, "set-point:" + key, 0.0, 1.0)
+                 + _draw(seed, "set-point-b:" + key, 0.0, 1.0)) / 2
+        value = (usual - (0.5 - share) / 0.5 * (usual - low) if share < 0.5
+                 else usual + (share - 0.5) / 0.5 * (high - usual))
+        drawn[key] = round(value, 6)
+    return drawn
 
 
 def condition_for(seed):
@@ -59,9 +141,40 @@ def profile(seed):
     phenotype = {"condition": condition.condition_id, "height_cm": height, "weight_kg": weight,
                  "durations": durations, "exposures": exposures,
                  "encounter_hours": round(draw("encounter", 0.0, 6.0), 3)}
+    severities = _provable_severities(seed, condition, severities, phenotype, sex, age)
     phenotype["history"] = _history(condition, phenotype, sex, age, severities)
     return {"age": age, "sex": sex, "variation": int(draw("variation", 0, 4.999999)),
             "pathologies": severities, "phenotype": phenotype}
+
+
+ESCALATION_STEPS = 5
+
+
+def _provable_severities(seed, condition, severities, phenotype, sex, age):
+    """Raise the defining mechanisms until the player can be shown the answer.
+
+    Patients have their own normal values, so the same illness at the same
+    severity is provable in one person and not in another: a man whose
+    haemoglobin runs 174 can lose 30 g/L to a chronic illness and still be
+    inside the laboratory's range. The severity is drawn first, from the seed,
+    and raised toward the top of the catalogue's range only while the case
+    cannot be proved, so a mild presentation survives wherever it is fair.
+    """
+    model = {"seed": seed, "age": age, "sex": sex,
+             "pathologies": severities, "phenotype": phenotype}
+    defining = tuple(name for name in condition.defining if name in severities)
+    for step in range(ESCALATION_STEPS + 1):
+        if step:
+            model = dict(model, pathologies={
+                name: (round(min(condition.mechanisms[name][1],
+                                 severities[name]
+                                 + (condition.mechanisms[name][1] - severities[name])
+                                 * step / ESCALATION_STEPS), 6)
+                       if name in defining else value)
+                for name, value in severities.items()})
+        if not evidence.unmet_pathways(condition.condition_id, values(model), sex):
+            break
+    return model["pathologies"]
 
 
 def patient_spec(model, time_ms=0):
@@ -72,7 +185,8 @@ def patient_spec(model, time_ms=0):
                  for name, hours in phenotype["durations"].items()}
     constitution = spec.Constitution(age_years=int(model["age"]), sex=model["sex"],
                                      height_cm=float(phenotype["height_cm"]),
-                                     weight_kg=float(phenotype["weight_kg"]))
+                                     weight_kg=float(phenotype["weight_kg"]),
+                                     baselines=set_points(int(model["seed"]), model["sex"]))
     disease = spec.DiseaseLoad({name: float(value) for name, value in model["pathologies"].items()},
                                elapsed_hours=min(spec.MAX_HOURS, max(0.1, elapsed)),
                                durations=durations)
