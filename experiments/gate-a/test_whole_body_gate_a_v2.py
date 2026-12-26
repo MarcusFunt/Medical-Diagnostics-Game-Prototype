@@ -1,6 +1,7 @@
 """End-to-end whole-body Gate A acceptance checks."""
 from pathlib import Path
 import tempfile
+import copy
 import unittest
 
 from authority import SQLiteAuthority
@@ -163,19 +164,28 @@ class WholeBodyAuthorityTests(unittest.TestCase):
         self.play = "whole-body-stored"
         self.send("case:" + generated.data["case_id"], None, "start_playthrough",
                   {"playthrough_id": self.play})
+        # Everything a save holds: a question answered, an examination recorded
+        # and a result released. All three were rebuilt from the model on load.
+        self.command("ask_patient", {"question": "Are you short of breath?"})
+        self.command("clinical_examine", {"exam_id": "general"})
+        self.command("clinical_examine", {"exam_id": "respiratory"})
         self.command("order_clinical_investigation", {"test_id": "cbc"})
         self.command("wait", {"duration_ms": 7200000})
-        released = [e for e in self.view().data["clinical"]["evidence"]
-                    if e["kind"] == "investigation"]
-        self.assertEqual(len(released), 1)
         before = self.view()
-        with corrected_live_model(1.03):
+        evidence = before.data["clinical"]["evidence"]
+        self.assertEqual({item["kind"] for item in evidence},
+                         {"interview", "examination", "investigation"})
+        # A corrected measurement, a corrected vital sign and a symptom that
+        # crosses its threshold the other way.
+        with corrected_live_model(1.03, flip_symptom=("symptom_dyspnoea", 0.9)):
             self.auth = SQLiteAuthority(self.path, player_safe=True)
             self.assertEqual(self.view().status, before.status)
-            self.assertEqual([e for e in self.view().data["clinical"]["evidence"]
-                              if e["kind"] == "investigation"], released)
+            self.assertEqual(self.view().data["clinical"]["evidence"], evidence)
+            self.assertEqual(self.view().data["dialogue_history"],
+                             before.data["dialogue_history"])
             # The encounter also carries on rather than only reopening.
-            self.command("clinical_examine", {"exam_id": "general"})
+            self.command("clinical_examine", {"exam_id": "abdomen"})
+            self.assertEqual(self.view().status, "active")
 
     def test_a_tampered_save_is_still_refused(self):
         from contextlib import closing
@@ -200,6 +210,64 @@ class WholeBodyAuthorityTests(unittest.TestCase):
         order["capture"]["body"]["measurements"][0]["value"] = 42.0
         with self.assertRaises(ValueError):
             lab.validate_capture(play, order_id, order)
+
+    def test_a_tampered_examination_or_answer_is_still_refused(self):
+        """What a stored save gives up is recomputation, not tamper evidence."""
+        from contextlib import closing
+
+        generated = self.send("catalog", None, "generate_clinical_case",
+                              {"seed": 4, "model_version": whole.VERSION_V2})
+        self.play = "whole-body-observations"
+        self.send("case:" + generated.data["case_id"], None, "start_playthrough",
+                  {"playthrough_id": self.play})
+        self.command("ask_patient", {"question": "Are you short of breath?"})
+        self.command("clinical_examine", {"exam_id": "general"})
+        with closing(self.auth._connect()) as db:
+            db.execute("BEGIN")
+            saved = self.auth._load_state(db)["plays"][self.play]
+        interview = next(i for i in saved["clinical"]["evidence"] if i["kind"] == "interview")
+        examination = next(i for i in saved["clinical"]["evidence"] if i["kind"] == "examination")
+        event = next(e for e in saved["events"] if e["kind"] == "clinical_examination_recorded")
+        turn = saved["dialogue_history"][0]
+        # The control: the save as recorded opens, so each refusal below is the
+        # tampering and not the copy.
+        clinical.validate_state(copy.deepcopy(saved))
+        cases = (
+            # A finding or an answer rewritten and rehashed all the way down to
+            # the event that recorded it.
+            ("fabricated finding", lambda: (
+                examination["body"]["findings"].__setitem__(0, "Fabricated finding."),
+                examination.__setitem__("sha256", clinical.digest(
+                    {k: v for k, v in examination.items()
+                     if k not in ("sha256", "supports", "roles")})),
+                event["payload"].__setitem__("sha256", examination["sha256"]))),
+            ("fabricated answer", lambda: (
+                interview["body"].__setitem__("answer", "I have never been ill."),
+                turn.__setitem__("answer", interview["body"]["answer"]),
+                interview.__setitem__("sha256", clinical.digest(
+                    {k: v for k, v in interview.items()
+                     if k not in ("sha256", "supports", "roles")})))),
+            # The private grading annotations, which the player never sees.
+            ("inflated examination roles",
+             lambda: examination["roles"].append("focal_chest_signs")),
+            ("inflated interview roles",
+             lambda: interview["roles"].append("respiratory_history")),
+            # The binding between an item and the event that produced it.
+            ("relabelled examination", lambda: examination.__setitem__("label", "Chest x-ray")),
+            ("moved examination", lambda: event.__setitem__("clinical_time_ms", 1)),
+        )
+        for name, tamper in cases:
+            with self.subTest(name):
+                play = copy.deepcopy(saved)
+                interview = next(i for i in play["clinical"]["evidence"] if i["kind"] == "interview")
+                examination = next(i for i in play["clinical"]["evidence"]
+                                   if i["kind"] == "examination")
+                event = next(e for e in play["events"]
+                             if e["kind"] == "clinical_examination_recorded")
+                turn = play["dialogue_history"][0]
+                tamper()
+                with self.assertRaises(ValueError):
+                    clinical.validate_state(play)
 
 
 if __name__ == "__main__":

@@ -36,12 +36,29 @@ Release uses the captured body and acquisition identity, including the snapshot
 checksum and source revision. Subsequent state changes do not rewrite the
 sample. Submission records the released evidence and applies the pinned rubric.
 Recovery checks sample and observation bindings. A case on the live graph
-(`adult-whole-body-v19`) stores its patient's values with the save and verifies
-them through their own hash chain, so a later correction to the physiology
-cannot block an encounter that is already under way, while a tampered value or
-patient is still refused. The retired `adult-whole-body-v16` is re-evaluated
-instead, which is safe because its graph is frozen: `body_model_v16.py` does
-not follow later corrections.
+(`adult-whole-body-v19`, and the `adult-whole-body-v18` catalogue) stores with
+the save everything the encounter has produced: the patient's values, each
+released result, each recorded examination and every answer the patient has
+given. All of it is verified on load through its own hashes and bindings
+rather than rebuilt from the model, so a later correction to the physiology
+cannot block an encounter that is already under way. Rebuilding was what made
+one corrected vital sign, or one symptom crossing its threshold the other way,
+turn a saved encounter into `restore_blocked`.
+
+What a stored save still has to show for each observation is that the item
+hashes to what the authority recorded, that the event or dialogue turn which
+produced it agrees, and that its private grading annotations (`supports` and
+`roles`, which the player never sees) hash to what was recorded beside the
+item. That last digest covers the item's own digest too, so a rewritten
+finding or answer is visible even when the item and its event have both been
+rehashed. This is tamper evidence rather than proof: anyone who can write to
+the database can rewrite a chain that lives inside it. An observation recorded
+before that digest existed is still checked against the model, so an older
+save opens exactly as it did before.
+
+The retired `adult-whole-body-v16` is re-evaluated instead, which is safe
+because its graph is frozen: `body_model_v16.py` does not follow later
+corrections.
 
 | Pattern | Core investigations | Main coupling |
 |---|---|---|

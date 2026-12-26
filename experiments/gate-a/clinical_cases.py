@@ -1130,6 +1130,25 @@ def add_evidence(play, kind, label, body, supports, source_ms=None, roles=(), ac
     clinical["evidence"].append(item)
     return item
 
+def annotations_digest(item):
+    """Bind an item's private grading annotations to the item itself.
+
+    `supports` and `roles` decide how an observation is graded and are never
+    shown to the player, so they sit outside the item's own digest, which is
+    the one the player can see and quote. A stored save cannot re-derive
+    either from the model, so the authority records this digest beside the
+    item when the observation is made, and restoration checks it. It covers
+    the item's own digest as well, which is what makes a rewritten finding or
+    answer visible even when the item and its event have both been rehashed.
+
+    This is tamper evidence, not proof: anyone who can write to the database
+    can rewrite a chain that lives inside it. It is the same depth of evidence
+    a released laboratory result carries.
+    """
+    return digest({"id": item["id"], "sha256": item["sha256"],
+                   "supports": item["supports"], "roles": item["roles"]})
+
+
 def public_evidence(item):
     return {k: item[k] for k in ("id", "kind", "label", "at_ms", "source_ms", "body", "sha256", "acquisition") if k in item}
 
@@ -2130,7 +2149,8 @@ def validate_state(play, connection=None):
     model = play["_private_case"]["clinical_model"]
     practice_version = play["_private_case"].get("practice_version")
     expected_case = (make_practice_case(model["seed"], practice_version) if practice_version in PRACTICE_VERSIONS
-                     else make_case(model["seed"], model["version"]))
+                     else make_case(model["seed"], model["version"],
+                                    replay=model["version"] in patient_state.RETIRED_MODELS))
     if expected_case != play["_private_case"]:
         raise ValueError("case version mismatch")
     if patient_state.case_capabilities(model["version"]).requires_shared_patient and "shared_patient" not in play:
@@ -2143,7 +2163,11 @@ def validate_state(play, connection=None):
     if len({e["id"] for e in evidence}) != len(evidence):
         raise ValueError("duplicate evidence")
     by_id = {}
-    if model["version"] in patient_state.WHOLE_BODY_MODELS:
+    if (model["version"] in patient_state.WHOLE_BODY_MODELS
+            or patient_state.stores_values(model["version"])):
+        # A stored save binds its history and examinations to the events that
+        # produced them; without this they were covered only by their own
+        # digest, which omits the private grading annotations.
         validate_whole_body_observations(play)
     for item in evidence:
         if (item["kind"] not in ("interview", "examination", "investigation") or
@@ -2264,15 +2288,33 @@ def validate_state(play, connection=None):
             raise ValueError("invalid clinical submission")
 
 def validate_whole_body_observations(play):
-    """Reconstruct released history and examinations from their source-time patient."""
+    """Check released history and examinations against the save.
+
+    A case that stores its patient's values keeps its recorded history and
+    examinations too: they are verified through their own hashes and bindings,
+    not rebuilt from today's model. Rebuilding them made a recorded
+    examination, and every answer the patient had given, depend on no vital
+    sign or symptom ever changing again: one corrected heart rate turned a
+    saved encounter into `restore_blocked`. What a stored save still has to
+    show is that each item hashes to what the authority recorded at the time,
+    that it is bound to the event or dialogue turn that produced it, and that
+    its grading roles are ones its own findings allow.
+
+    An observation recorded before the authority wrote that annotation digest
+    is still checked the old way, against the model, so an encounter saved
+    earlier opens exactly as it did before.
+    """
     model = play["_private_case"]["clinical_model"]
     events = play["events"]
     turns = {turn.get("evidence_id"): turn for turn in play["dialogue_history"]}
+    stored = patient_state.stores_values(model["version"])
     snapshots = {}
     for item in play["clinical"]["evidence"]:
         if item["kind"] not in ("interview", "examination"):
             continue
         time_ms = item["source_ms"]
+        if stored and _validate_stored_observation(play, item, events, turns, time_ms):
+            continue
         if time_ms not in snapshots:
             snapshots[time_ms] = patient_state.snapshot(
                 model, play["playthrough_id"], play["case_version_id"], time_ms, 0)
@@ -2299,6 +2341,53 @@ def validate_whole_body_observations(play):
                     or item["body"]["question"] != turn["question"] or item["supports"] != supports
                     or item["roles"] != roles):
                 raise ValueError("invalid whole-body interview binding")
+
+
+def _validate_stored_observation(play, item, events, turns, time_ms):
+    """Verify one recorded observation without consulting the model.
+
+    Returns True when the item was verified here, and False when it predates
+    the annotation digest and must fall back to the model.
+
+    The public content of an item is covered by its own digest, which the
+    caller recomputes, and by the digest the authority wrote into the event
+    that produced it. `supports` and `roles` are the private grading
+    annotations and sit outside that digest, as they do for every other case
+    version, so they are checked for internal consistency: an examination's
+    roles must be exactly the ones its findings give, and an interview's must
+    be ones its own recorded topics allow.
+    """
+    if item["kind"] == "examination":
+        matching = [e for e in events if e["kind"] == "clinical_examination_recorded"
+                    and e["subject_id"] == item["id"]]
+        if len(matching) != 1:
+            raise ValueError("invalid whole-body examination event")
+        payload = matching[0]["payload"]
+        exam_id = payload["exam_id"]
+        if (item["label"] != EXAMS[exam_id] or payload["sha256"] != item["sha256"]
+                or matching[0]["clinical_time_ms"] != time_ms
+                or not isinstance(item["body"], dict) or "findings" not in item["body"]
+                or item["roles"] != examination_roles(exam_id, item["supports"])):
+            raise ValueError("invalid whole-body examination binding")
+        if "annotations_sha256" not in payload:
+            return False
+        if payload["annotations_sha256"] != annotations_digest(item):
+            raise ValueError("invalid whole-body examination binding")
+        return True
+    turn = turns.get(item["id"])
+    if not turn or turn["at_ms"] != time_ms:
+        raise ValueError("invalid whole-body interview binding")
+    topics = item["body"].get("topics", turn["fact_refs"] or ["unknown"])
+    allowed = {role for topic in topics for role in interview_roles(topic, item["supports"])}
+    if (item["body"]["question"] != turn["question"] or item["body"]["answer"] != turn["answer"]
+            or turn["fact_refs"] != [topic for topic in topics if topic in turn["fact_refs"]]
+            or not set(item["roles"]) <= allowed):
+        raise ValueError("invalid whole-body interview binding")
+    if "annotations_sha256" not in turn:
+        return False
+    if turn["annotations_sha256"] != annotations_digest(item):
+        raise ValueError("invalid whole-body interview binding")
+    return True
 
 
 def interview_roles(topic, supports):

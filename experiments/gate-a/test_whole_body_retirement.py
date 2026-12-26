@@ -22,8 +22,14 @@ import whole_body_cases as whole
 
 
 @contextmanager
-def corrected_live_model(factor):
-    """Stand in for a later correction to the live physiological model."""
+def corrected_live_model(factor, *, flip_symptom=None):
+    """Stand in for a later correction to the live physiological model.
+
+    `factor` scales the haemoglobin and the heart rate, standing for a
+    corrected measurement and a corrected vital sign. `flip_symptom` turns one
+    symptom on or off, standing for a corrected threshold: that is what moves a
+    patient's own answers and an examination's findings.
+    """
     import body_model
 
     original = body_model.evaluate
@@ -32,6 +38,10 @@ def corrected_live_model(factor):
         composition = original(mechanisms, baselines)
         values = dict(composition.values)
         values["haemoglobin"] = values["haemoglobin"] * factor
+        values["heart_rate"] = values["heart_rate"] * factor
+        if flip_symptom is not None:
+            name, level = flip_symptom
+            values[name] = level
         return composition.__class__(**{**composition.__dict__, "values": values})
 
     body_model.evaluate = corrected

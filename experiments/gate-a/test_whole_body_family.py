@@ -159,8 +159,12 @@ class InterviewTest(unittest.TestCase):
 
 
 @contextmanager
-def corrected_model(factor):
-    """Stand in for a later correction to the physiological model."""
+def corrected_model(factor, *, flip_symptom=None):
+    """Stand in for a later correction to the physiological model.
+
+    `flip_symptom` stands for a corrected threshold, which is what moves the
+    patient's own answers and an examination's findings rather than a number.
+    """
     import body_model
 
     original = body_model.evaluate
@@ -169,6 +173,8 @@ def corrected_model(factor):
         composition = original(mechanisms, baselines)
         values = dict(composition.values)
         values["haemoglobin"] = values["haemoglobin"] * factor
+        if flip_symptom is not None:
+            values[flip_symptom[0]] = flip_symptom[1]
         return type(composition)(**{**composition.__dict__, "values": values}) if hasattr(
             composition, "__dict__") else composition._replace(values=values)
 
@@ -278,6 +284,24 @@ class PlaythroughTest(unittest.TestCase):
     def _first_order(self, play):
         order_id, order = next(iter(play["clinical"]["orders"].items()))
         return order_id, order
+
+    def test_history_and_examinations_survive_a_change_to_the_model(self):
+        """The catalogue's saves hold answers and findings, not only numbers."""
+        self.open(5)
+        self.command("ask_patient", {"question": "Are you short of breath?"})
+        self.command("clinical_examine", {"exam_id": "general"})
+        self.command("order_clinical_investigation", {"test_id": "wb_cbc"})
+        self.command("wait", {"duration_ms": 7200000})
+        before = self.view()
+        self.assertEqual({item["kind"] for item in before.data["clinical"]["evidence"]},
+                         {"interview", "examination", "investigation"})
+        with corrected_model(1.03, flip_symptom=("symptom_dyspnoea", 0.9)):
+            self.auth = SQLiteAuthority(self.path, player_safe=True)
+            self.assertEqual(self.view().status, "active")
+            self.assertEqual(self.view().data["clinical"]["evidence"],
+                             before.data["clinical"]["evidence"])
+            self.assertEqual(self.view().data["dialogue_history"],
+                             before.data["dialogue_history"])
 
     def test_a_tampered_result_is_still_refused(self):
         self.open(3)

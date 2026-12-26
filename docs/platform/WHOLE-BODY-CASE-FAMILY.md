@@ -71,11 +71,15 @@ was loaded, which made every save a hostage to the model: a three per cent
 change to one quantity turned a finished case into `restore_blocked`.
 
 This family stores the patient's own values with the case
-(`MarkerFamily.stored_values`). On load, the shared patient and every released
-result are verified through their own hash chain — the binding fields, the
-acquisition id and the recorded `sha256` — rather than recomputed. A tampered
-value or a tampered patient is still refused; a corrected model is not. The
-tests cover both.
+(`MarkerFamily.stored_values`). On load, the shared patient, every released
+result, every recorded examination and every answer the patient has given are
+verified through their own hashes and bindings — the binding fields, the
+acquisition id, the recorded `sha256` and, for an observation, the digest of
+its private grading annotations — rather than recomputed. A tampered value,
+patient, finding or answer is still refused; a corrected model is not. The
+tests cover both, including a model change that flips a symptom across its
+threshold, which is what moves an examination's findings and the patient's own
+answers rather than a number.
 
 ## What this family does not have
 

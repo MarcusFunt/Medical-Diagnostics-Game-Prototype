@@ -1946,7 +1946,8 @@ class SQLiteAuthority:
             item = clinical.add_evidence(play, "examination", clinical.EXAMS[exam_id], body, supports,
                                          roles=clinical.examination_roles(exam_id, supports))
             self._append_event(play, now, 6, "clinical_examination_recorded", item["id"],
-                               {"sha256": item["sha256"], "exam_id": exam_id})
+                               {"sha256": item["sha256"], "exam_id": exam_id,
+                                "annotations_sha256": clinical.annotations_digest(item)})
         elif command.kind == "ask_patient":
             question, use_model = data.get("question"), data.get("use_model", False)
             if type(use_model) is not bool:
@@ -1975,6 +1976,7 @@ class SQLiteAuthority:
             item = clinical.add_evidence(play, "interview", "Patient report",
                                          body, supports, roles=roles)
             utterance["evidence_id"] = item["id"]
+            utterance["annotations_sha256"] = clinical.annotations_digest(item)
             play["dialogue_history"].append(utterance)
             self._append_event(play, now, 6, "patient_utterance_committed", "patient", utterance)
         else:
