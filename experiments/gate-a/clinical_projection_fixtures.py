@@ -15,7 +15,9 @@ import patient_state as patient
 
 
 def cases():
-    for version in sorted(patient.SUPPORTED_MODELS):
+    # A retired version authors no new case, so it has no fixture to project;
+    # the version that replaced it covers the same patterns.
+    for version in sorted(patient.SUPPORTED_MODELS-patient.RETIRED_MODELS):
         for seed in range(3):
             yield version,seed,{"model_version":version}
     for version in clinical.PRACTICE_VERSIONS:

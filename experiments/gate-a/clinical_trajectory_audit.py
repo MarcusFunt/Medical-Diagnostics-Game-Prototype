@@ -75,7 +75,7 @@ def audit(versions,*,seed_start=0,seed_count=30,baseline_ms=0,followup_ms=216000
     for version in versions:
         groups=defaultdict(lambda:{"cases":0,"state_unchanged":0,"measurements":defaultdict(list),"nonnumeric":Counter()})
         for seed in range(seed_start,seed_start+seed_count):
-            case=clinical.make_practice_case(seed,version) if version in clinical.PRACTICE_VERSIONS else clinical.make_case(seed,version)
+            case=clinical.make_practice_case(seed,version) if version in clinical.PRACTICE_VERSIONS else clinical.make_case(seed,version,replay=True)
             model=case["clinical_model"]
             g=groups[(model["version"],tuple(sorted(clinical.diagnoses(model))))]
             g["cases"]+=1

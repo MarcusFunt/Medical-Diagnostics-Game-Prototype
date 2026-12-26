@@ -151,7 +151,7 @@ def audit(versions,seed_start=0,seed_count=30,times_ms=(0,7200000,21600000)):
         groups=defaultdict(_Group)
         panel_counts=Counter()
         for seed in range(seed_start,seed_start+seed_count):
-            case=clinical.make_practice_case(seed,version) if version in clinical.PRACTICE_VERSIONS else clinical.make_case(seed,version)
+            case=clinical.make_practice_case(seed,version) if version in clinical.PRACTICE_VERSIONS else clinical.make_case(seed,version,replay=True)
             model=case["clinical_model"]
             g=groups[(model["version"],tuple(sorted(clinical.diagnoses(model))))]
             g.cases+=1
