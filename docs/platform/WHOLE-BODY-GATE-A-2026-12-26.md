@@ -2,14 +2,21 @@
 
 ## Scope
 
-The new `adult-whole-body-v16` case contract is available through
-`new-whole-body` and the existing clinical generation API. It pins a
-`PatientSpec`, graph version `whole-body-gate-a/1` and rubric version
-`whole-body-gate-a-rubric/1`. Seed selection is deterministic and covers five
-overlapping patterns. Existing model versions and their capabilities remain
-unchanged.
+Three immutable whole-body case versions are available through the clinical
+generation API. Use the route matching the desired case family.
 
-The original whole-body graph is retained. The Gate A graph adds a specific
+| Route | Case version | Purpose |
+|---|---|---|
+| `new-whole-body-v16` | `adult-whole-body-v16` | Original five-pattern contract, retained for saved encounters |
+| `new-whole-body` | `adult-whole-body-v18` | Expanded upstream whole-body catalogue |
+| `new-whole-body-focused` | `adult-whole-body-v19` | Five focused patterns using the corrected physiology graph |
+
+The focused contracts pin a `PatientSpec`, graph version
+`whole-body-gate-a/1` and rubric version `whole-body-gate-a-rubric/1`.
+Seed selection is deterministic. Existing model versions and their capabilities
+remain unchanged.
+
+The original v16 whole-body graph is retained for replay. The corrected graph adds a specific
 cobalamin mechanism and clearance-sensitive MMA and homocysteine projections.
 All values are fictional engineering assumptions. They are unsuitable for
 clinical decisions or real diagnostic threshold selection.
@@ -42,7 +49,7 @@ gates require collections within a fictional 15-minute window.
 ## Verification
 
 Run `python -m unittest discover -s experiments/gate-a` from the repository
-root. The focused `test_whole_body_contract.py` and `test_whole_body_gate_a.py` suites check deterministic
+root. The `test_whole_body*.py` suites check deterministic
 inputs, all offered panels across 50 seeds, mechanism directions, source-time
 capture, five end-to-end submissions, reload, fabricated observation rejection
 and missing or wrong-unit evidence. Earlier version fingerprint and recovery

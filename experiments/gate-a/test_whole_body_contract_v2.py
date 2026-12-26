@@ -24,7 +24,7 @@ class WholeBodyContractTests(unittest.TestCase):
         for mapping in (spec.disease.mechanisms, spec.constitution.baselines, spec.exposures):
             with self.assertRaises(TypeError):
                 mapping["x"] = 1
-        self.assertEqual(generation.ROUTES["new-whole-body-v2"].model_version, whole.VERSION_V2)
+        self.assertEqual(generation.ROUTES["new-whole-body-focused"].model_version, whole.VERSION_V2)
         old = clinical.make_case(0, patient.MULTIMODAL_MODEL)["clinical_model"]
         self.assertNotIn("state.wb_haemoglobin", patient.values_at(old, 0))
         self.assertNotIn("nutritional_vitamin_markers", clinical.investigations_for(old))

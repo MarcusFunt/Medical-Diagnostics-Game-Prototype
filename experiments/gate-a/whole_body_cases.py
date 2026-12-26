@@ -15,7 +15,7 @@ from pathology_composition import Component, Effect, Rule, Variable, compose
 from marker_rubric import MarkerRubric
 
 VERSION = "adult-whole-body-v16"
-VERSION_V2 = "adult-whole-body-v18"
+VERSION_V2 = "adult-whole-body-v19"
 VERSIONS = frozenset((VERSION, VERSION_V2))
 GRAPH = "whole-body-gate-a/1"
 RUBRIC = "whole-body-gate-a-rubric/1"

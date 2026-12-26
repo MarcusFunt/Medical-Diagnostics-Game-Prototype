@@ -11,6 +11,15 @@ diagnostic practice. It is not a validated clinical simulator.
 No clinical use, clinical validation, or treatment functionality is claimed.
 Diagnosis-only remains the gameplay scope unless explicitly revised.
 
+## Repository orientation
+
+`main` is the integration branch. Start with the application and authority below.
+For the whole-body case routes and compatibility, see
+[Whole-body Gate A integration](docs/platform/WHOLE-BODY-GATE-A-2026-12-26.md)
+and [Whole-body case family](docs/platform/WHOLE-BODY-CASE-FAMILY.md).
+The [case capability matrix](docs/platform/CASE-CAPABILITY-MATRIX.md) lists
+the supported investigations and evidence for each version.
+
 ## Canonical application
 
 - Player UI, HTTP server and AI bridge: [experiments/playable-slice](experiments/playable-slice/)
