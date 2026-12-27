@@ -13,6 +13,8 @@ Diagnosis-only remains the gameplay scope unless explicitly revised.
 
 ## Repository orientation
 
+Start with the [reconciled development baseline](docs/platform/RECONCILED-BASELINE-2026-12-27.md) for branch preservation, verification and the current worktree.
+
 `main` is the integration branch. Start with the application and authority below.
 For the whole-body case routes and compatibility, see
 [Whole-body Gate A integration](docs/platform/WHOLE-BODY-GATE-A-2026-12-26.md)

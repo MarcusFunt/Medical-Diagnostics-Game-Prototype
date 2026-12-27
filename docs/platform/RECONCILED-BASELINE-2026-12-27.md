@@ -6,6 +6,8 @@ Use `main` at the reconciliation base `e299e03ed46c92ccafc566662ef7a9dc8571c646`
 
 The clean reconciliation worktree on Marcus-Computer is `D:\projects\Medical-Diagnostics-Game-Reconciled-Baseline-20261227`. The original prototype checkout contained uncommitted changes and was preserved. Do not use its old working files as the new baseline.
 
+The original local main was renamed to `archive/reconciliation-20261227/original-local-main` with its six uncommitted entries intact. The clean worktree now checks out local `main` tracking `origin/main`. Four recovered commits also have local archive branch names.
+
 ## Scope and evidence
 
 The initial audit fetched origin without pruning and compared all local branch tips, remote-tracking tips and worktree heads with the then-current `origin/main`. It also queried the actual GitHub heads. The [inventory](RECONCILIATION-INVENTORY-2026-12-27.json) records the exact SHAs, divergence, worktree status and file-level review decisions.
