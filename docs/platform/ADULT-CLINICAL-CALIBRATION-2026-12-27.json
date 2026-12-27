@@ -1,0 +1,146 @@
+{
+  "assumptions": {
+    "baseline_creatinine_umol_l": 77.0,
+    "clearance_l_h": 5.870289017341041,
+    "gfr0_ml_min": 97.83815028901735,
+    "initial_fraction": 0.521269053527118,
+    "limitations": "Donor adaptation is not AKI. Creatinine clearance approximated by measured GFR. Aggregate data and no individual matching.",
+    "times": "Postoperative day treated as 24-hour increments; month as 30 days.",
+    "volume_l": 37.109292307692314
+  },
+  "donor": {
+    "creatinine": [
+      {
+        "error": 1.199067692135884,
+        "hours": 24,
+        "observed": 118,
+        "predicted": 119.19906769213588
+      },
+      {
+        "error": -3.5904859263428506,
+        "hours": 48,
+        "observed": 122,
+        "predicted": 118.40951407365715
+      },
+      {
+        "error": 0.8895782033631434,
+        "hours": 72,
+        "observed": 117,
+        "predicted": 117.88957820336314
+      },
+      {
+        "error": 1.7821407180337019,
+        "hours": 96,
+        "observed": 116,
+        "predicted": 117.7821407180337
+      },
+      {
+        "error": 2.6005965828912565,
+        "hours": 2160,
+        "observed": 113,
+        "predicted": 115.60059658289126
+      },
+      {
+        "error": -0.12051311972042811,
+        "hours": 8760,
+        "observed": 111,
+        "predicted": 110.87948688027957
+      }
+    ],
+    "gfr": [
+      {
+        "error": 1.1762398843370931,
+        "hours": 2160,
+        "observed": 64,
+        "predicted": 65.1762398843371
+      },
+      {
+        "error": -0.05207202771629227,
+        "hours": 8760,
+        "observed": 68,
+        "predicted": 67.94792797228371
+      }
+    ],
+    "holdout_month3_ratios": [
+      {
+        "baseline": 0.81,
+        "error": 0.1062447207333963,
+        "observed_ratio": 1.3950617283950615,
+        "predicted_ratio": 1.5013064491284578
+      },
+      {
+        "baseline": 0.86,
+        "error": 0.12921342587264384,
+        "observed_ratio": 1.372093023255814,
+        "predicted_ratio": 1.5013064491284578
+      }
+    ],
+    "identifiability": "Four parameters, eight correlated aggregate targets; bounds and assumed volume influence estimates.",
+    "optimizer_success": true,
+    "parameters": {
+      "fast_share": 0.612656299161902,
+      "fast_tau_h": 9.984284432874704,
+      "final_fraction": 0.7367005655963319,
+      "slow_tau_h": 12852.019720354996
+    },
+    "weighted_sse": 0.3061936048163636
+  },
+  "iron": {
+    "deployed_ferritin_exponent": 0.5,
+    "fitted_ferritin_exponent": 0.4996845117428541,
+    "iron_absorption_reserve": 0.9920832528136085,
+    "note": "Cross-sectional fit to group means with assumed healthy baseline. The fitted exponent is rounded in v21. No treatment response modeled.",
+    "optimizer_success": true,
+    "severity": 0.9506102814681078,
+    "targets": {
+      "ferritin": {
+        "error": -0.015508672171186788,
+        "observed": 17.85,
+        "predicted": 17.834491327828815
+      },
+      "haemoglobin": {
+        "error": 2.1507400342860876,
+        "observed": 91.3,
+        "predicted": 93.45074003428608
+      },
+      "mcv": {
+        "error": 0.33779490838830384,
+        "observed": 70.65,
+        "predicted": 70.98779490838831
+      },
+      "serum_iron": {
+        "error": 0.15278778052411024,
+        "observed": 5.350523771152296,
+        "predicted": 5.503311551676406
+      },
+      "transferrin_saturation": {
+        "error": -2.0847769558160216,
+        "observed": 8.17,
+        "predicted": 6.085223044183978
+      }
+    },
+    "weighted_sse": 0.19878707439499768
+  },
+  "schema": "adult-clinical-calibration/1",
+  "sources": {
+    "donor_fit": {
+      "license": "CC BY 4.0",
+      "n": 13,
+      "note": "Table 1, 2, 3, 4 cohort means. Twelve completed all visits.",
+      "pmcid": "PMC13769189",
+      "url": "https://doi.org/10.1186/s12882-026-05509-5"
+    },
+    "donor_holdout": {
+      "license": "CC BY-NC 3.0",
+      "note": "Published donor group means at month 3. Numeric facts only.",
+      "pmcid": "PMC2858855",
+      "url": "https://doi.org/10.4111/kju.2010.51.4.245"
+    },
+    "iron_reference": {
+      "license": "CC BY 4.0",
+      "note": "Cacoub et al. baseline means, N=95, Table 1.",
+      "pmcid": "PMC12634183",
+      "url": "https://doi.org/10.1155/anem/8866390"
+    }
+  }
+}
