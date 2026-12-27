@@ -236,7 +236,7 @@ def measure(values, sex, annotate=True, *, panel="cbc", model_version=patient_st
 
 def evidence_roles(body, sex, panel="cbc", *, model_version=None):
     if model_version in patient_state.WHOLE_BODY_MODELS:
-        if panel not in whole_body.PANEL_MAP:
+        if panel not in whole_body.panels_for(model_version):
             raise ValueError("unknown whole-body evidence panel")
         return sorted(whole_body.roles_for([{"kind": "investigation", "body": body}], sex))
     """Derive evidence roles from released values without asserting a diagnosis."""

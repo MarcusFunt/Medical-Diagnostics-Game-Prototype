@@ -202,6 +202,7 @@ if any(not set(family.exams)<=set(EXAMS) for family in extensions.FAMILIES.value
 
 
 INVESTIGATIONS = {
+    **whole_body.QUANT_PANELS,
     "cbc": {"label": "Full blood count", "delay_ms": 900000},
     "chemistry": {"label": "Chemistry panel", "delay_ms": 1800000},
     "abg": {"label": "Arterial blood gas", "delay_ms": 900000},
