@@ -53,16 +53,15 @@ THYROID_MODEL = extensions.THYROID.version
 NUTRITION_MODEL = extensions.NUTRITION.version
 WHOLE_BODY_MODEL = whole_body.VERSION
 WHOLE_BODY_V2_MODEL = whole_body.VERSION_V2
+WHOLE_BODY_V3_MODEL = whole_body.VERSION_V3
 WHOLE_BODY_MODELS = whole_body.VERSIONS
-# A retired model is still restored, so encounters played against it keep
-# opening, but no new case may be generated from it. The original whole-body
-# graph is kept frozen for replay and does not receive physiological
-# corrections, so it must not author any more patients.
+# Retired versions are tombstones. They cannot author or restore encounters.
+# The separate thyroid version is unaffected.
 RETIRED_MODELS = frozenset({WHOLE_BODY_MODEL})
 # A case whose patient is stored with the save is verified against those stored
 # values rather than recomputed, so a later correction to the physiology cannot
 # block an encounter that is already under way.
-STORED_VALUE_MODELS = frozenset({WHOLE_BODY_V2_MODEL})
+STORED_VALUE_MODELS = frozenset({WHOLE_BODY_V2_MODEL, WHOLE_BODY_V3_MODEL})
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -105,7 +104,7 @@ def _legacy_capability(investigations, panels, shared=True, waveform=True):
 
 CASE_CAPABILITIES = MappingProxyType({
     WHOLE_BODY_V2_MODEL: CaseCapabilities(tuple(whole_body.PANEL_MAP), frozenset(whole_body.PANEL_MAP), whole_body.EXAMS, True, False, True),
-    WHOLE_BODY_MODEL: CaseCapabilities(tuple(whole_body.PANEL_MAP), frozenset(whole_body.PANEL_MAP), whole_body.EXAMS, True, False, True),
+    WHOLE_BODY_V3_MODEL: CaseCapabilities(tuple(whole_body.PANEL_MAP), frozenset(whole_body.PANEL_MAP), whole_body.EXAMS, True, False, True),
     MODEL: _legacy_capability(_BASE_INVESTIGATIONS, {"cbc"}, shared=False, waveform=False),
     LAB_MODEL: _legacy_capability(_CHEM_INVESTIGATIONS, _CHEM_PANELS, waveform=False),
     MULTIMODAL_MODEL: _legacy_capability(_URINE_INVESTIGATIONS, _URINE_PANELS),

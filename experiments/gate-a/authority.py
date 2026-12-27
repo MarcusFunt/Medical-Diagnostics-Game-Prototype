@@ -210,6 +210,10 @@ class SQLiteAuthority:
                 return Receipt("forbidden", command.target_id)
 
             play = state["plays"].get(command.target_id)
+            if play is not None and clinical.unsupported_model_version(play):
+                connection.rollback()
+                revision = play.get("revision") if type(play.get("revision")) is int else None
+                return Receipt("unsupported_model_version", command.target_id, revision)
             if play is not None and not self._continuation_available(play, connection, command.target_id):
                 connection.rollback()
                 revision = play.get("revision") if type(play.get("revision")) is int else None
@@ -663,6 +667,8 @@ class SQLiteAuthority:
         if playthrough_id in state["plays"]:
             return Receipt("playthrough_exists", command.target_id), False
         case = state["cases"][case_id]
+        if clinical.unsupported_model_version({"_private_case": case}):
+            return Receipt("unsupported_model_version", command.target_id), False
         play = {
             "playthrough_id": playthrough_id,
             "owner_id": actor.actor_id,
@@ -2399,6 +2405,12 @@ class SQLiteAuthority:
             if (not isinstance(candidate,Mapping) or actor.role!="learner"
                     or actor.actor_id!=candidate.get("owner_id")):
                 return Projection(playthrough_id,0,0,"forbidden")
+        if candidate is not None and clinical.unsupported_model_version(candidate):
+            revision = candidate.get("revision") if type(candidate.get("revision")) is int else 0
+            elapsed = candidate.get("elapsed_ms") if type(candidate.get("elapsed_ms")) is int else 0
+            return Projection(playthrough_id, revision, elapsed, "unsupported_model_version", {
+                "continuation_status": "unsupported_model_version",
+            })
         monitor = None
         continuation_valid = (candidate is not None and actor.role == "learner"
                               and actor.actor_id == candidate.get("owner_id")

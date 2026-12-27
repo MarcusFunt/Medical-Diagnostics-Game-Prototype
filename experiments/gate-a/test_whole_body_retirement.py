@@ -1,22 +1,14 @@
-"""The retired whole-body version: replayed, never authored again.
-
-`adult-whole-body-v16` runs on a frozen copy of the physiology
-(`body_model_v16.py`) so that encounters played against it keep opening and
-keep showing the numbers the player actually saw. The cost of a frozen copy is
-that it receives no further correction, so it must not author new patients:
-the five patterns are offered on the corrected graph as `adult-whole-body-v19`
-instead.
-"""
-from contextlib import contextmanager
+"""Retired whole-body saves are explicitly unsupported and never reinterpreted."""
+from contextlib import closing, contextmanager
+import json
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 
 from authority import SQLiteAuthority
 from port import Actor, Command
 import clinical_cases as clinical
-import clinical_generation as generation
-import clinical_laboratory as lab
 import patient_state as patient
 import whole_body_cases as whole
 
@@ -51,67 +43,52 @@ def corrected_live_model(factor, *, flip_symptom=None):
         body_model.evaluate = original
 
 
-def play_record(model, time_ms=0):
-    """The fields a stored encounter carries into restoration."""
-    play_id, case_version_id, revision = "whole-body-replay", "case", 0
-    return {"_private_case": {"clinical_model": model}, "playthrough_id": play_id,
-            "case_version_id": case_version_id, "elapsed_ms": time_ms, "revision": revision,
-            "shared_patient": patient.snapshot(model, play_id, case_version_id, time_ms, revision)}
-
-
 class RetirementTests(unittest.TestCase):
-    def test_the_retired_version_is_offered_nowhere(self):
+    def test_retired_version_cannot_generate_or_replay(self):
         self.assertIn(whole.VERSION, patient.RETIRED_MODELS)
-        self.assertNotIn(whole.VERSION, {route.model_version for route in generation.ROUTES.values()})
-        self.assertIn(whole.VERSION_V2, {route.model_version for route in generation.ROUTES.values()})
+        self.assertNotIn(whole.VERSION, patient.SUPPORTED_MODELS)
+        for replay in (False, True):
+            with self.assertRaisesRegex(ValueError, "unsupported model version"):
+                clinical.make_case(0, whole.VERSION, replay=replay)
+        self.assertIn(whole.VERSION_V2, patient.SUPPORTED_MODELS)
+        self.assertIn(patient.THYROID_MODEL, patient.SUPPORTED_MODELS)
 
-    def test_the_authority_refuses_to_generate_a_retired_case(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        auth = SQLiteAuthority(Path(temp.name) / "retired.sqlite3", player_safe=True)
-        actor = Actor("fictional-learner")
-        for version, expected in ((whole.VERSION, "invalid_command"),
-                                  (whole.VERSION_V2, "committed")):
-            receipt = auth.execute(actor, Command(version, "catalog", None,
-                                                  "generate_clinical_case",
-                                                  {"seed": 1, "model_version": version}))
-            self.assertEqual(receipt.status, expected, version)
-
-    def test_a_retired_encounter_still_opens_after_the_model_is_corrected(self):
-        """This is what the frozen copy buys, and the reason to keep it."""
-        for seed in range(5):
-            model = clinical.make_case(seed, whole.VERSION, replay=True)["clinical_model"]
-            play = play_record(model, 300000)
-            before = dict(play["shared_patient"]["values"]["state.wb_haemoglobin"])
-            with corrected_live_model(1.03):
-                patient.validate(play)
-                self.assertEqual(play["shared_patient"]["values"]["state.wb_haemoglobin"], before)
-
-    def test_a_tampered_retired_encounter_is_still_refused(self):
-        model = clinical.make_case(0, whole.VERSION, replay=True)["clinical_model"]
-        play = play_record(model)
-        play["shared_patient"]["values"]["state.wb_haemoglobin"]["value"] = 42.0
-        with self.assertRaises(ValueError):
-            patient.validate(play)
-
-    def test_the_frozen_graph_keeps_its_own_physiology(self):
-        """The frozen copy must not quietly follow the live model."""
-        import body_model
-        import body_model_v16
-
-        self.assertIsNot(body_model_v16.evaluate, body_model.evaluate)
-        with corrected_live_model(1.03):
-            frozen = body_model_v16.evaluate({"chronic_inflammation": 0.5}).values["haemoglobin"]
-        self.assertEqual(frozen, body_model_v16.evaluate(
-            {"chronic_inflammation": 0.5}).values["haemoglobin"])
-
-    def test_a_released_result_from_a_retired_encounter_still_verifies(self):
-        model = clinical.make_case(0, whole.VERSION, replay=True)["clinical_model"]
-        play = play_record(model, 300000)
-        snapshot = play["shared_patient"]
-        captured = lab.capture(snapshot, "order-1", "cbc")
-        self.assertEqual(captured["acquisition"]["patient_snapshot_sha256"], snapshot["sha256"])
-        self.assertEqual(captured["acquisition"]["model_version"], whole.VERSION)
+    def test_saved_v16_is_reported_as_unsupported_without_mutating_the_save(self):
+        old_case = json.loads((Path(__file__).parent / "fixtures" /
+                               "whole-body-v16-retired-case.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "retirement.sqlite3"
+            auth = SQLiteAuthority(path, player_safe=True)
+            actor = Actor("fictional-learner")
+            generated = auth.execute(actor, Command("generate", "catalog", None,
+                                     "generate_clinical_case",
+                                     {"seed": 0, "model_version": whole.VERSION_V2}))
+            self.assertEqual(generated.status, "committed")
+            case_id = generated.data["case_id"]
+            started = auth.execute(actor, Command("start", "case:" + case_id, None,
+                                   "start_playthrough", {"playthrough_id": "old-play"}))
+            self.assertEqual(started.status, "committed")
+            with closing(sqlite3.connect(path)) as connection, connection:
+                payload = json.loads(connection.execute(
+                    "SELECT payload FROM authority_state WHERE singleton=1").fetchone()[0])
+                payload["plays"]["old-play"]["_private_case"] = old_case
+                payload["cases"][old_case["case_id"]] = old_case
+                encoded = json.dumps(payload)
+                connection.execute("UPDATE authority_state SET payload=? WHERE singleton=1", (encoded,))
+            projection = auth.project(actor, "old-play")
+            self.assertEqual(projection.status, "unsupported_model_version")
+            self.assertEqual(projection.data["continuation_status"], "unsupported_model_version")
+            self.assertEqual(auth.project(Actor("other-learner"), "old-play").status, "forbidden")
+            receipt = auth.execute(actor, Command("attempt", "old-play", 0, "advance_time",
+                                                  {"duration_ms": 1000}))
+            self.assertEqual(receipt.status, "unsupported_model_version")
+            restarted = auth.execute(actor, Command("start-retired", "case:" + old_case["case_id"], None,
+                                                  "start_playthrough", {"playthrough_id": "new-old"}))
+            self.assertEqual(restarted.status, "unsupported_model_version")
+            with closing(sqlite3.connect(path)) as connection, connection:
+                after = connection.execute(
+                    "SELECT payload FROM authority_state WHERE singleton=1").fetchone()[0]
+            self.assertEqual(after, encoded)
 
 
 if __name__ == "__main__":

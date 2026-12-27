@@ -11,9 +11,9 @@ blood test and the patient cannot deny something their measurements show.
 """
 from types import MappingProxyType
 
-import body_observations as observations
+import body_observations_v18 as observations
 import whole_body_catalogue_v18 as catalogue
-import whole_body_evidence as evidence
+import whole_body_evidence_v18 as evidence
 import whole_body_population as population
 from marker_rubric import MarkerRubric
 
@@ -108,7 +108,7 @@ for _code, _unit, _places in (("urea_nitrogen", "mg/dL", 1),):
     UNITS[_key] = _unit
 
 # Findings the examination and the interview read, which no panel reports.
-import body_model as _body
+import body_model_v18 as _body
 
 for _code in (*_body.SYMPTOM_KEYS,
               "plasma_volume_ratio", "circulating_volume_ratio",

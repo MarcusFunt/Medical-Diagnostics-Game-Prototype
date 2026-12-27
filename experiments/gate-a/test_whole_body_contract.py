@@ -9,9 +9,9 @@ from body_spec import Constitution, DiseaseLoad, PatientSpec
 
 
 class WholeBodyContractTests(unittest.TestCase):
-    def test_original_whole_body_snapshot_fingerprints(self):
-        expected = ['94219597e0be861f0b8e24f8aed4d408afd1eb31535818f856f7088be5b4f729', 'c4eef5ad21955c3128977c24a0206fe99b5262b633c9c8ca92c678c00dcb68d1', '89230a1b55e46e71b19409ba9752428ed9a724a99e9fe78aa9e498e151380cd8', '2600d4f14d6efbd68f00eed61698021b380265b70faad38f5d8cc511fe31f731', '16fc67c9e7abad287e2a71d1250ab9522ccbf9c7568dec2fdcd37cb51c94228a']
-        actual = [patient.snapshot(whole.profile(i), 'play', 'case', 300000, 3)['sha256'] for i in range(5)]
+    def test_supported_whole_body_snapshot_fingerprints(self):
+        expected = ['fd3928dda295652212fac03bdb58690f31a6e16e6b5eb7045fcdd199e68cf577', '6b0fc6ec3adc74b06d0cd66a8c56d53fc0f4ad49fe0549e8d33321ba84c7e03a', '28dce9de71557ede71c84b6cc15a3e73b9f433c493c8ce237c7dd589b2f4cda6', '92e9aab48b0bc9bf2f8d44a4f31f21599ca910deeb277836c747f491dac2dc67', '276c51427f62f48dd1a8685ffc497867bedfa58b0de8ac46d854c2243839074b']
+        actual = [patient.snapshot(whole.profile(i, whole.VERSION_V2), 'play', 'case', 300000, 3)['sha256'] for i in range(5)]
         self.assertEqual(actual, expected)
 
     def test_pinned_inputs_and_old_capabilities(self):
@@ -29,9 +29,9 @@ class WholeBodyContractTests(unittest.TestCase):
         for mapping in (spec.disease.mechanisms, spec.constitution.baselines, spec.exposures):
             with self.assertRaises(TypeError):
                 mapping["x"] = 1
-        # The original graph is replayed, never offered for a new case.
+        # The original graph is retired and cannot be restored.
         self.assertNotIn(whole.VERSION, {route.model_version for route in generation.ROUTES.values()})
-        self.assertIn(whole.VERSION, patient.SUPPORTED_MODELS)
+        self.assertNotIn(whole.VERSION, patient.SUPPORTED_MODELS)
         with self.assertRaises(ValueError):
             clinical.make_case(0, whole.VERSION)
         old = clinical.make_case(0, patient.MULTIMODAL_MODEL)["clinical_model"]
@@ -40,7 +40,7 @@ class WholeBodyContractTests(unittest.TestCase):
 
     def test_all_panels_use_same_graph_at_source_time(self):
         for seed in range(50):
-            model = clinical.make_case(seed, whole.VERSION, replay=True)["clinical_model"]
+            model = clinical.make_case(seed, whole.VERSION_V2)["clinical_model"]
             snapshot = patient.snapshot(model, "play", "case", 300000, 3)
             raw = whole.evaluate(model, 300000)
             for key, value in whole.unpack(snapshot["values"], patient.OWNER).items():
@@ -58,7 +58,7 @@ class WholeBodyContractTests(unittest.TestCase):
     def test_whole_body_interview_topics_are_version_scoped(self):
         model = whole.profile(2)
         question = "Have your ankles been swollen? Are you tired?"
-        topics = clinical.classify_many(question, whole.VERSION)
+        topics = clinical.classify_many(question, whole.VERSION_V2)
         self.assertIn("swelling", topics)
         refs, text, _, _ = clinical.answer_many(model, question, topics)
         self.assertIn("swelling", refs)

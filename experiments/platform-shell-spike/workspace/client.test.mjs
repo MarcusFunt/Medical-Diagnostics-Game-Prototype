@@ -463,3 +463,45 @@ test("explicit unmodeled investigation leaves no false observation or pending re
   assert.equal(client.canAct(),true);
   assert.match(client.getSnapshot().message,/not modeled.*no result/i);
 });
+
+
+test("retired model encounters remain navigable and cannot issue commands", async () => {
+  const server = fixture(), store = storage();
+  const client = make(server, store);
+  await client.initialize();
+  assert.equal(await client.start("Fixture-A"), true);
+  let retired = true;
+  const fetcher = async (path, options) => {
+    const response = await server.fetcher(path, options);
+    if (!retired || !path.startsWith("/api/bootstrap")) return response;
+    const data = await response.json();
+    if (data.projection) data.projection = {target_id:"play-1",revision:0,elapsed_ms:0,
+      status:"unsupported_model_version",data:{continuation_status:"unsupported_model_version"}};
+    return {ok:true,json:async()=>data};
+  };
+  const restored = new WorkspaceClient({fetcher,storage:store,uuid:()=>uuid});
+  await restored.initialize("play-1");
+  assert.equal(restored.getSnapshot().projection.status, "unsupported_model_version");
+  assert.equal(await restored.command("wait",{duration_ms:1000}), false);
+  assert.equal(server.requests.length, 1);
+  assert.equal(await restored.select(""), true);
+  assert.equal(restored.getSnapshot().projection, null);
+});
+
+test("retired-model command responses retain the pending request for review", async () => {
+  const server = fixture(), store = storage();
+  let retireAction = false;
+  const fetcher = async (path, options) => {
+    if (retireAction && path === "/api/action")
+      return {ok:true,json:async()=>({receipt:{status:"unsupported_model_version"}})};
+    return server.fetcher(path,options);
+  };
+  const client = new WorkspaceClient({fetcher,storage:store,uuid:()=>uuid});
+  await client.initialize();
+  assert.equal(await client.start("Fixture-A"), true);
+  retireAction = true;
+  assert.equal(await client.command("wait",{duration_ms:1000}), false);
+  assert.equal(client.getSnapshot().issue, "restore_blocked");
+  assert.equal(client.getSnapshot().pending, true);
+  assert.ok(store.getItem(PENDING_KEY));
+});

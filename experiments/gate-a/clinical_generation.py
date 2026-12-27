@@ -81,6 +81,9 @@ _ENTRIES=(
     GenerationRoute("new-adrenal","Generate adrenal-axis assessment","focused","Fictional overlapping basal hormone-marker and solute-loss patterns; sodium, spot urine and paired cortisol/ACTH.",patient.ADRENAL_MODEL),
 )+tuple(GenerationRoute(family.route,family.route_label,"focused",family.description,family.version) for family in extensions.FAMILIES.values())+(GenerationRoute("new-whole-body-focused", "Generate five-pattern whole-body assessment", "focused",
                     "Cross-system fictional cases with corrected physiological clocks and conservation.", patient.WHOLE_BODY_V2_MODEL),)
+_ENTRIES += (GenerationRoute("new-whole-body-timed", "Generate timed whole-body assessment", "focused",
+                            "Versioned iron and inflammation timing with the existing cross-system patterns.",
+                            patient.WHOLE_BODY_V3_MODEL),)
 ROUTES=MappingProxyType({route.id:route for route in _ENTRIES})
 if len(ROUTES)!=len(_ENTRIES):
     raise ValueError("duplicate generation route")

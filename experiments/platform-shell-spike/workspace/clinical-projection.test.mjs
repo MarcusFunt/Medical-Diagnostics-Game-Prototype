@@ -128,3 +128,14 @@ test("duplicate playable case identity is rejected before the library renders or
  const s=state();s.catalog.data.playable_case_ids.push("clinical-1");
  assert.throws(()=>assertWorkspaceProjection(s),/invalid workspace projection/i);
 });
+
+
+test("retired model projections are explicit and cannot expose clinical data",()=>{
+  const s=state();
+  s.projection={target_id:"play-1",revision:2,elapsed_ms:900000,status:"unsupported_model_version",data:{continuation_status:"unsupported_model_version"}};
+  assert.doesNotThrow(()=>assertWorkspaceProjection(s));
+  s.projection.data.continuation_status="restore_blocked";
+  assert.throws(()=>assertWorkspaceProjection(s));
+  s.projection.data={continuation_status:"unsupported_model_version",clinical:clinical()};
+  assert.throws(()=>assertWorkspaceProjection(s));
+});

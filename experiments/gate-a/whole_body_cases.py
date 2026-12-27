@@ -3,20 +3,22 @@
 All observations are generated from one PatientSpec. Marker rules and grading
 thresholds are illustrative engineering assumptions, not clinical criteria.
 """
-from dataclasses import replace
 from types import MappingProxyType
 
 import body_model_v16 as body
 import body_observations_v16 as observations
-from body_spec_v16 import Constitution, DiseaseLoad, PatientSpec, mechanisms_for, baselines_for
 import body_model as current_body
 import body_spec as current_spec
-from pathology_composition import Component, Effect, Rule, Variable, compose
+import body_model_v18 as pinned_body
+import body_spec_v18 as pinned_spec
+import timed_iron_v20
+from pathology_composition import Component, Effect, Rule, Variable
 from marker_rubric import MarkerRubric
 
 VERSION = "adult-whole-body-v16"
 VERSION_V2 = "adult-whole-body-v19"
-VERSIONS = frozenset((VERSION, VERSION_V2))
+VERSION_V3 = "adult-whole-body-v20"
+VERSIONS = frozenset((VERSION_V2, VERSION_V3))
 GRAPH = "whole-body-gate-a/1"
 RUBRIC = "whole-body-gate-a-rubric/1"
 RUBRIC_V2 = "whole-body-gate-a-rubric/2"
@@ -98,7 +100,7 @@ EXTRA_PANELS = {
 }
 
 
-def profile(seed, version=VERSION):
+def profile(seed, version=VERSION_V2):
     if version not in VERSIONS:
         raise ValueError("invalid whole-body version")
     if type(seed) is not int or not 0 <= seed <= 2**31 - 1:
@@ -110,10 +112,10 @@ def profile(seed, version=VERSION):
     mechanisms = dict(SCENARIOS[index][0])
     # Small, bounded variation keeps each case within its declared pattern.
     mechanisms = {k: round(v * (0.96 + .01 * variation), 4) for k, v in mechanisms.items()}
-    return {
+    model = {
         "version": version, "seed": seed, "sex": sex, "age": age,
         "infection": False, "iron_deficiency": False, "variation": variation,
-        "graph_version": GRAPH if version == VERSION else "whole-body-gate-a/2", "scenario": index,
+        "graph_version": "whole-body-gate-a/3" if version == VERSION_V3 else "whole-body-gate-a/2", "scenario": index,
         "patient_spec": {
             "constitution": {"age_years": age, "sex": sex,
                              "height_cm": 165.0 if sex == "female" else 178.0,
@@ -127,33 +129,51 @@ def profile(seed, version=VERSION):
         },
     }
 
+    if version == VERSION_V3 and index == 0:
+        # Keep the iron history fixed while varying the inflammatory history.
+        disease = model["patient_spec"]["disease"]
+        disease["elapsed_hours"] = 2160
+        disease["durations"] = {"iron_deficiency": 2160,
+                                "chronic_inflammation": 24 if (seed // len(SCENARIOS)) % 2 == 0 else 2160}
+    return model
+
 
 def patient_spec(model):
+    version = model["version"]
+    if version not in VERSIONS:
+        raise ValueError("unsupported whole-body version")
+    spec = pinned_spec if version == VERSION_V3 else current_spec
     record = model["patient_spec"]
-    spec = current_spec if model["version"] == VERSION_V2 else None
-    if spec:
-        return spec.PatientSpec(spec.Constitution(**record["constitution"]),
-                                spec.DiseaseLoad(**record["disease"]),
-                                record["exposures"], record["spec_schema"])
-    return PatientSpec(Constitution(**record["constitution"]),
-                       DiseaseLoad(**record["disease"]),
-                       record["exposures"], record["spec_schema"])
+    return spec.PatientSpec(
+        spec.Constitution(**record["constitution"]),
+        spec.DiseaseLoad(**record["disease"]),
+        record["exposures"], record["spec_schema"])
 
 
 def evaluate(model, time_ms):
     spec = patient_spec(model)
-    if model["version"] == VERSION_V2:
+    if type(time_ms) is not int or not 0 <= time_ms <= 2**31 - 1:
+        raise ValueError("invalid whole-body time")
+    hours = time_ms / 3600000
+    if model["version"] == VERSION_V3:
+        baselines = pinned_spec.baselines_for(spec)
+        mechanisms = pinned_spec.mechanisms_for(spec)
+        for key in ("marrow_hours", "haemolysis_hours", "acute_hours"):
+            if key in baselines:
+                baselines[key] = min(pinned_body.VARIABLES[key].maximum, baselines[key] + hours)
+        if model["scenario"] == 0:
+            durations = {name: min(pinned_spec.MAX_HOURS, spec.disease.duration_of(name) + hours)
+                         for name in mechanisms}
+            raw = timed_iron_v20.evaluate(mechanisms, baselines, durations).values
+        else:
+            raw = timed_iron_v20.evaluate_general(mechanisms, baselines).values
+    else:
         baselines = current_spec.baselines_for(spec)
-        hours = time_ms / 3600000
         for key in ("marrow_hours", "haemolysis_hours", "acute_hours"):
             if key in baselines:
                 baselines[key] = min(current_body.VARIABLES[key].maximum, baselines[key] + hours)
         raw = current_body.evaluate(current_spec.mechanisms_for(spec), baselines).values
-        return {**raw, "serum_b12": raw["serum_cobalamin"], "mma": raw["methylmalonic_acid"]}
-    baselines = baselines_for(spec)
-    baselines["elapsed_hours"] = min(8760, baselines["elapsed_hours"] + time_ms / 3600000)
-    variables = {**VARIABLES, **{k: replace(VARIABLES[k], baseline=v) for k, v in baselines.items()}}
-    return compose(mechanisms_for(spec), variables, COMPONENTS, RULES).values
+    return {**raw, "serum_b12": raw["serum_cobalamin"], "mma": raw["methylmalonic_acid"]}
 
 
 def panel_entries(panel):
@@ -433,10 +453,10 @@ def grade(play, submission, catalog):
 def rubric_for(version):
     if version not in VERSIONS:
         raise ValueError("invalid whole-body version")
-    return RUBRIC if version == VERSION else RUBRIC_V2
+    return RUBRIC_V2
 
 
 def method_for(version):
     if version not in VERSIONS:
         raise ValueError("invalid whole-body version")
-    return GRAPH if version == VERSION else "whole-body-gate-a/2"
+    return "whole-body-gate-a/3" if version == VERSION_V3 else "whole-body-gate-a/2"

@@ -451,11 +451,11 @@ class PlaythroughTest(unittest.TestCase):
         stored_before = dict(play["shared_patient"]["values"]["state.wb_haemoglobin"])
 
         with corrected_model(1.03):
-            # What the model would say now is not what it said then.
+            # The live graph correction cannot change the pinned v18 model.
             recomputed = patient.snapshot(play["_private_case"]["clinical_model"],
                                           play["playthrough_id"], play["case_version_id"],
                                           play["elapsed_ms"], play["revision"])
-            self.assertNotEqual(recomputed["values"]["state.wb_haemoglobin"], stored_before)
+            self.assertEqual(recomputed["values"]["state.wb_haemoglobin"], stored_before)
             # The save is still valid, and what was released stays released.
             patient.validate(play)
             lab.validate_capture(play, order_id, order)

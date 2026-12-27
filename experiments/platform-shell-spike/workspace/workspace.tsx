@@ -47,11 +47,13 @@ const client = new WorkspaceClient({
 });
 
 function recoveryBlocked(state:Snapshot) {
-  return state.issue === "restore_blocked" || state.projection?.status === "restore_blocked" ||
-    state.projection?.data.continuation_status === "restore_blocked";
+  return state.issue === "restore_blocked" ||
+    ["restore_blocked", "unsupported_model_version"].includes(state.projection?.status ?? "") ||
+    ["restore_blocked", "unsupported_model_version"].includes(state.projection?.data.continuation_status ?? "");
 }
 function encounterKind(state:Snapshot) {
-  return recoveryBlocked(state)?"Restore blocked":!state.projection?"No encounter selected":
+  return state.projection?.status === "unsupported_model_version" ? "Unsupported version" :
+    recoveryBlocked(state)?"Restore blocked":!state.projection?"No encounter selected":
     state.projection.data.clinical?"Fictional clinical case":"Engineering fixture";
 }
 const navGroups = [
@@ -789,6 +791,8 @@ function App() {
         state.projection?.data.continuation_status === "restore_blocked") &&
         <p className="work-recovery" role="alert">This encounter cannot be continued. Check the local runtime
           and database backup, or select another saved encounter.</p>}
+      {section !== "developer" && state.projection?.status === "unsupported_model_version" &&
+        <p className="work-recovery" role="alert">This encounter uses a retired physiology model and cannot be continued. Select another saved encounter.</p>}
       {state.pending && <button disabled={state.busy} onClick={() => void client.retry()}>Retry same request</button>}
       {state.issue && ["unreadable", "different_database", "restore_blocked"].includes(state.issue) &&
         <button onClick={() => client.discard()}>Discard saved request after checking</button>}

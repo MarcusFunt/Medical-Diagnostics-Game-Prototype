@@ -35,7 +35,7 @@ def _version_order(version):
 
 def _route(version, field):
     if field == "model_version" and version in patient.RETIRED_MODELS:
-        return "Retired: replayed only, authors no new case"
+        return "Retired: generation and restoration unsupported"
     candidates = [r.id for r in generation.ROUTES.values() if getattr(r, field) == version]
     if field == "model_version" and version == patient.MULTIMODAL_MODEL:
         candidates.extend(r.id for r in generation.ROUTES.values() if r.model_version is None and r.practice_version is None)
@@ -52,6 +52,9 @@ def render():
         "",
         "Reproduce with `python experiments/gate-a/clinical_capability_matrix.py --check` "
         "from the repository root; use `--write` after a deliberate capability change.",
+        "",
+        "Retired whole-body version adult-whole-body-v16 cannot be generated or restored. "
+        "The separate thyroid v16 contract remains supported.",
         "",
         "## Focused model contracts",
         "",

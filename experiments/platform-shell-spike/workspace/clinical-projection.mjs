@@ -164,8 +164,8 @@ export function assertWorkspaceProjection(state) {
   check(object(p)&&text(p.target_id)&&time(p.revision)&&time(p.elapsed_ms)&&text(p.status)&&object(p.data),"encounter");
   const selected=state.sessions.find(s=>s.playthrough_id===p.target_id);
   if(selected&&own(p.data,"case_id")) check(p.data.case_id===selected.case_id,"encounter identity");
-  if(p.status==="restore_blocked") {
-    check(p.data.continuation_status==="restore_blocked"&&!own(p.data,"clinical"),"blocked encounter");
+  if(["restore_blocked","unsupported_model_version"].includes(p.status)) {
+    check(p.data.continuation_status===p.status&&!own(p.data,"clinical"),"blocked encounter");
     return;
   }
   const knownClinical=(cases||[]).some(c=>c.id===(selected?.case_id||p.data.case_id));

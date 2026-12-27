@@ -7,10 +7,10 @@ prevalence claim and nothing here is a real patient.
 """
 import hashlib
 
-import body_model as body
-import body_spec as spec
+import body_model_v18 as body
+import body_spec_v18 as spec
 import whole_body_catalogue_v18 as catalogue
-import whole_body_evidence as evidence
+import whole_body_evidence_v18 as evidence
 
 VERSION = "adult-whole-body-v18"
 HORIZON_MS = 21600000

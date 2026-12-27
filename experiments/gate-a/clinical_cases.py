@@ -434,16 +434,20 @@ def case_id_for(seed, version=MODEL_VERSION):
     return "clinical-" + digest([version, seed])[:16]
 
 
-def make_case(seed, version=MODEL_VERSION, replay=False):
-    """Build a case. `replay` reconstructs one from a retired model version.
+def unsupported_model_version(play):
+    """Recognize a retired save before attempting to reconstruct its patient."""
+    if not isinstance(play, dict):
+        return False
+    case = play.get("_private_case")
+    model = case.get("clinical_model") if isinstance(case, dict) else None
+    return (isinstance(model, dict) and isinstance(model.get("version"), str)
+            and model["version"] in patient_state.RETIRED_MODELS)
 
-    A retired version is still restored, so encounters played against it keep
-    opening, but nothing the player can reach may author a new one: the
-    authority calls this without `replay`, so a retired version is refused
-    there. Replaying or re-examining an old encounter passes `replay=True`.
-    """
-    if version in patient_state.RETIRED_MODELS and not replay:
-        raise ValueError("retired case version")
+
+def make_case(seed, version=MODEL_VERSION, replay=False):
+    """Build a supported case. Retired whole-body saves cannot be replayed."""
+    if version in patient_state.RETIRED_MODELS:
+        raise ValueError("unsupported model version")
     case_id=case_id_for(seed,version)
     profile = ("pneumonia", "iron_deficiency_anemia", "both")[seed % 3]
     renal = version == patient_state.MULTIMODAL_MODEL and seed % 6 >= 3

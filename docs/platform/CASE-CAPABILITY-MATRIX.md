@@ -4,6 +4,8 @@ Generated from the immutable case-capability and generation registries. This des
 
 Reproduce with `python experiments/gate-a/clinical_capability_matrix.py --check` from the repository root; use `--write` after a deliberate capability change.
 
+Retired whole-body version adult-whole-body-v16 cannot be generated or restored. The separate thyroid v16 contract remains supported.
+
 ## Focused model contracts
 
 | Model | Generation route | Offered investigations (IDs) | Managed panels | Offered exams | Synthetic ECG waveform |
@@ -24,10 +26,10 @@ Reproduce with `python experiments/gate-a/clinical_capability_matrix.py --check`
 | adult-water-balance-v14 | `new-water-balance` | sodium_osmolality<br>urine_osmolality_sodium | sodium_osmolality<br>urine_osmolality_sodium | general | No |
 | adult-adrenal-v15 | `new-adrenal` | sodium_osmolality<br>urine_osmolality_sodium<br>basal_adrenal_markers | basal_adrenal_markers<br>sodium_osmolality<br>urine_osmolality_sodium | general<br>abdomen | No |
 | adult-thyroid-v16 | `new-thyroid` | thyroid_function | thyroid_function | general<br>cardiovascular | No |
-| adult-whole-body-v16 | Retired: replayed only, authors no new case | cbc<br>chemistry<br>abg<br>iron_studies<br>crp<br>bnp<br>echo_measurements<br>ferritin<br>nutritional_vitamin_markers<br>nutritional_functional_markers | abg<br>bnp<br>cbc<br>chemistry<br>crp<br>echo_measurements<br>ferritin<br>iron_studies<br>nutritional_functional_markers<br>nutritional_vitamin_markers | general<br>respiratory<br>cardiovascular<br>abdomen | No |
 | adult-nutrition-v17 | `new-nutrition` | cbc<br>ferritin<br>nutritional_vitamin_markers<br>nutritional_functional_markers | cbc<br>ferritin<br>nutritional_functional_markers<br>nutritional_vitamin_markers | general<br>neuro_sensation_gait | No |
 | adult-whole-body-v18 | `new-whole-body` | wb_cbc<br>wb_chemistry<br>wb_abg<br>wb_iron_studies<br>wb_haematinics<br>wb_inflammatory_markers<br>wb_liver_enzymes<br>wb_bilirubin_fractionation<br>wb_haemolysis_markers<br>wb_coagulation<br>wb_thyroid_function<br>wb_basal_adrenal_markers<br>wb_natriuretic_peptide<br>wb_echo_measurements<br>wb_sodium_osmolality<br>wb_urine_chemistry<br>wb_urinalysis<br>wb_ketone_markers<br>wb_respiratory_function | wb_abg<br>wb_basal_adrenal_markers<br>wb_bilirubin_fractionation<br>wb_cbc<br>wb_chemistry<br>wb_coagulation<br>wb_echo_measurements<br>wb_haematinics<br>wb_haemolysis_markers<br>wb_inflammatory_markers<br>wb_iron_studies<br>wb_ketone_markers<br>wb_liver_enzymes<br>wb_natriuretic_peptide<br>wb_respiratory_function<br>wb_sodium_osmolality<br>wb_thyroid_function<br>wb_urinalysis<br>wb_urine_chemistry | general<br>cardiovascular<br>respiratory<br>abdomen<br>neurological | No |
 | adult-whole-body-v19 | `new-whole-body-focused` | cbc<br>chemistry<br>abg<br>iron_studies<br>crp<br>bnp<br>echo_measurements<br>ferritin<br>nutritional_vitamin_markers<br>nutritional_functional_markers | abg<br>bnp<br>cbc<br>chemistry<br>crp<br>echo_measurements<br>ferritin<br>iron_studies<br>nutritional_functional_markers<br>nutritional_vitamin_markers | general<br>respiratory<br>cardiovascular<br>abdomen | No |
+| adult-whole-body-v20 | `new-whole-body-timed` | cbc<br>chemistry<br>abg<br>iron_studies<br>crp<br>bnp<br>echo_measurements<br>ferritin<br>nutritional_vitamin_markers<br>nutritional_functional_markers | abg<br>bnp<br>cbc<br>chemistry<br>crp<br>echo_measurements<br>ferritin<br>iron_studies<br>nutritional_functional_markers<br>nutritional_vitamin_markers | general<br>respiratory<br>cardiovascular<br>abdomen | No |
 
 Managed panels have versioned patient-state captures. Other offered items may be bounded authored written reports, historical records, legacy observations or supported artifacts. Echo measurements are written reports, not image frames. Synthetic ECG capability is not validated diagnostic ECG. Investigations outside the underlying family scope do not become fabricated normal results.
 

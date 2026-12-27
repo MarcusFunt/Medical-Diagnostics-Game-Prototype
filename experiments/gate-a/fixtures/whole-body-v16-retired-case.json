@@ -1,0 +1,38 @@
+{
+  "case_id": "clinical-f53a1410e61ab2a5",
+  "case_version_id": "clinical-f53a1410e61ab2a5:adult-whole-body-v16",
+  "clinical_model": {
+    "age": 38,
+    "graph_version": "whole-body-gate-a/1",
+    "infection": false,
+    "iron_deficiency": false,
+    "patient_spec": {
+      "constitution": {
+        "age_years": 38,
+        "baselines": {},
+        "height_cm": 165.0,
+        "sex": "female",
+        "weight_kg": 68.0
+      },
+      "disease": {
+        "elapsed_hours": 8760,
+        "mechanisms": {
+          "chronic_inflammation": 0.528,
+          "iron_deficiency": 0.912
+        }
+      },
+      "exposures": {},
+      "spec_schema": "whole-body-spec/1"
+    },
+    "scenario": 0,
+    "seed": 0,
+    "sex": "female",
+    "variation": 0,
+    "version": "adult-whole-body-v16"
+  },
+  "dialogue_mode": "clinical_grounded",
+  "initial_state": {},
+  "published": true,
+  "schema_version": 1,
+  "trajectory": []
+}

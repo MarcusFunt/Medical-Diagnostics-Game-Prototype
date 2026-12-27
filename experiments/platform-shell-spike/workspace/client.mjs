@@ -100,6 +100,7 @@ export class WorkspaceClient {
         source && typeof source.url === "string" && source.url.startsWith("https://")) : [],
       projection: selection.projection, artifact: null,
       message: selection.missing ? "That saved encounter was not found." :
+        selection.projection?.status === "unsupported_model_version" ? "This encounter uses a retired physiology model and cannot be continued." :
         selection.playId ? "Encounter restored." : "Choose a fictional encounter.",
     });
   }
@@ -176,6 +177,11 @@ export class WorkspaceClient {
       this.update({ pending: false, issue: "different_database", message: "The local database changed. Check the encounter before discarding the request." });
       return false;
     }
+    if (result.status === "unsupported_model_version" || result.receipt?.status === "unsupported_model_version") {
+      this.update({ issue: "restore_blocked", pending: true,
+        message: "This encounter uses a retired model. Check the saved encounter before discarding the request." });
+      return false;
+    }
     if (isUncertainResponse(result)) {
       if ((result.receipt?.status || result.status) === "restore_blocked") {
         const blockedProjection = result.projection?.target_id === request.body.playthrough_id &&
@@ -206,10 +212,10 @@ export class WorkspaceClient {
     // authoritative refreshed encounter is missing, blocked or older.
     if (status === "committed") {
       const confirmed=state.projection;
-      if (confirmed?.target_id === play && (confirmed.status === "restore_blocked" ||
-          confirmed.data?.continuation_status === "restore_blocked")) {
+      if (confirmed?.target_id === play && (["restore_blocked", "unsupported_model_version"].includes(confirmed.status) ||
+          ["restore_blocked", "unsupported_model_version"].includes(confirmed.data?.continuation_status))) {
         this.update({issue:"restore_blocked",pending:true,projection:confirmed,
-          message:"Restoration is blocked. This request may already have committed. Check the encounter and backup before discarding it."});
+          message:"Continuation is blocked. This request may already have committed. Check the encounter before discarding it."});
         return false;
       }
       const receiptRevision=starting ? result.projection?.revision : result.receipt?.revision;
@@ -329,8 +335,8 @@ export class WorkspaceClient {
   }
   async command(kind, payload, reviewed) {
     const projection = this.snapshot.projection;
-    if (!this.canAct() || !projection || projection.status === "restore_blocked" ||
-        projection.data?.continuation_status === "restore_blocked") return false;
+    if (!this.canAct() || !projection || ["restore_blocked", "unsupported_model_version"].includes(projection.status) ||
+        ["restore_blocked", "unsupported_model_version"].includes(projection.data?.continuation_status)) return false;
     if (kind === "submit_diagnosis" && (projection.status !== "active" || !reviewed ||
         reviewed.databaseId !== this.snapshot.databaseId ||
         reviewed.playthroughId !== projection.target_id || reviewed.revision !== projection.revision)) {
