@@ -44,8 +44,15 @@ case's reference diagnoses. The differential is assessed for reference
 coverage. Core investigation coverage uses released results. Evidence support
 requires the relevant cited findings. Pneumonia requires a focal opacity and
 respiratory history or examination findings. Iron deficiency anaemia requires
-both low haemoglobin and low ferritin. The free-text explanation is retained
-without automatic clinical assessment.
+both low haemoglobin and low ferritin in the v3 rubric. The rubric assesses
+support for the diagnoses the player submitted, including concurrent diagnoses.
+Incomplete findings can support unspecified anaemia without establishing its
+cause. The free-text explanation is retained without automatic clinical assessment.
+
+New v3 submissions record `adult-acute-rubric-v3`. Previously completed
+submissions retain their original rubric and remain recoverable. History
+questions receive only the modeled facts relevant to the question. Unmodeled
+history is reported as uncertain.
 
 ## Scope and sources
 

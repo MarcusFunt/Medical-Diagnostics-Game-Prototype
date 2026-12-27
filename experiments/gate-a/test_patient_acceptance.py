@@ -97,18 +97,16 @@ class PatientAcceptanceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate_owner_or_provider"):
             Registry(doc)
 
-    @unittest.expectedFailure
     def test_02_missing_required_input_reports_unavailable(self):
-        # Known gap: construction rejects the whole configuration instead.
+        # Preflight explains the failure while construction remains fail-closed.
         doc = registry_document()
         doc["profiles"][0]["initial_parameters"] = [
             p for p in doc["profiles"][0]["initial_parameters"] if p["code"] != "heart_rate"
         ]
-        try:
-            registry = Registry(doc)
-        except ValueError as exc:
-            self.fail(f"Configuration rejected before capability status was available: {exc}")
-        self.assertEqual(registry.explain("combined-1", "vital_snapshot", "1")["status"], "unavailable")
+        self.assertEqual(Registry.preflight(doc, "combined-1", "vital_snapshot", "1"),
+                         {"status": "unavailable", "reasons": ["missing_profile_input:heart_rate"]})
+        self.assertEqual(Registry.preflight(registry_document(), "combined-1", "vital_snapshot", "1"),
+                         Registry(registry_document()).explain("combined-1", "vital_snapshot", "1"))
 
     def test_02b_missing_required_input_fails_closed(self):
         doc = registry_document()
@@ -253,14 +251,13 @@ class PatientAcceptanceTest(unittest.TestCase):
                 self.assertEqual(result.status, "committed")
                 debrief = self.view(play).data["debrief"]
                 binding = debrief["dimensions"]["evidence_binding"]
-                self.assertEqual(binding["status"], "partial" if cite_cbc else "none_cited")
-                self.assertEqual(binding["supported_diagnoses"], [])
+                self.assertEqual(binding["status"], "insufficient" if cite_cbc else "none_cited")
+                self.assertEqual(binding["supported_diagnoses"], ["anemia_unspecified"] if cite_cbc else [])
                 self.assertEqual(binding["missing_diagnoses"], ["iron_deficiency_anemia"])
                 self.assertIn("not established", debrief["uncertainty"]["cause"])
                 # Accuracy measures the submitted label independently of evidence.
                 self.assertEqual(debrief["dimensions"]["diagnostic_accuracy"]["status"], "correct")
 
-    @unittest.expectedFailure
     def test_13_authority_rejects_unexpected_model_assertions(self):
         # Defense in depth if an adapter bypasses the production normalizer.
         response = {"status": "success", "topic_id": "cough", "answer": INVENTED}
@@ -270,17 +267,12 @@ class PatientAcceptanceTest(unittest.TestCase):
         self.assertEqual(result.status, "dialogue_blocked")
         self.assertEqual(self.view(play).data["clinical"]["evidence"], [])
 
-    def test_13b_direct_model_text_never_becomes_patient_evidence(self):
-        response = {"status": "success", "topic_id": "cough", "answer": INVENTED}
-        self.authority = SQLiteAuthority(self.db, player_safe=True, luna=SuppliedModel(response))
-        play = self.start(0)
-        result = self.act(play, "ask_patient", {"question": "Do you have a cough?", "use_model": True})
-        self.assertEqual(result.status, "committed")
-        evidence = self.view(play).data["clinical"]["evidence"]
-        self.assertEqual(len(evidence), 1)
-        self.assertNotIn(INVENTED, json.dumps(evidence))
-        self.assertEqual(evidence[0]["body"]["answer"], clinical.answer(
-            clinical.make_case(0)["clinical_model"], "Do you have a cough?", "cough")[1])
+    def test_13b_model_response_must_have_one_topic_field(self):
+        for response in ({"status": "success", "topic_ids": ["cough"], "answer": INVENTED},
+                         {"status": "success", "topic_id": "cough", "topic_ids": ["cough"]}):
+            with self.subTest(response=response):
+                self.assertEqual(clinical.model_topics("Do you have a cough?", [response]),
+                                 {"status": "invalid_model_output"})
 
 
 if __name__ == "__main__":

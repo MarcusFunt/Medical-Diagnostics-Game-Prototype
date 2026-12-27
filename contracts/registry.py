@@ -5,6 +5,14 @@ from copy import deepcopy
 from .platform_v1 import require_valid
 
 
+class MissingProfileInput(ValueError):
+    """A selected provider cannot start with the supplied profile."""
+
+    def __init__(self, code):
+        super().__init__("profile input or unit mismatch: " + code)
+        self.code = code
+
+
 def _index(rows, kind, fields):
     result = {}
     for row in rows:
@@ -62,7 +70,9 @@ class Registry:
                 raise ValueError("continuous provider cannot restore: " + pid)
             for rule in manifest["inputs"]:
                 parameter = parameters.get(rule["code"])
-                if (parameter is None or parameter["unit"] != rule["unit"]
+                if parameter is None:
+                    raise MissingProfileInput(rule["code"])
+                if (parameter["unit"] != rule["unit"]
                         or not rule["min"] <= parameter["value"] <= rule["max"]):
                     raise ValueError("profile input or unit mismatch: " + rule["code"])
             selected[pid] = manifest
@@ -114,3 +124,15 @@ class Registry:
             elif compiled["owners"].get(r["code"]) != (r["provider_id"], r["unit"]):
                 reasons.append("owner_or_unit_mismatch:" + r["code"])
         return {"status": "unavailable" if reasons else "available", "reasons": reasons}
+
+    @classmethod
+    def preflight(cls, document, configuration_id, investigation_id, version):
+        """Explain availability without making an incomplete configuration executable.
+
+        Malformed documents and incompatible units still raise validation errors.
+        """
+        try:
+            registry = cls(document)
+        except MissingProfileInput as exc:
+            return {"status": "unavailable", "reasons": ["missing_profile_input:" + exc.code]}
+        return registry.explain(configuration_id, investigation_id, version)

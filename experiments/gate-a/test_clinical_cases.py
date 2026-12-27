@@ -146,7 +146,7 @@ class ClinicalCasesTest(unittest.TestCase):
                    "evidence_ids": [e["id"] for e in evidence]}
         self.act(play, "submit_diagnosis", payload)
         view = self.projection(play)
-        self.assertEqual(view.data["debrief"]["dimensions"]["evidence_binding"]["status"], "partial")
+        self.assertEqual(view.data["debrief"]["dimensions"]["evidence_binding"]["status"], "insufficient")
         self.assertEqual(view.data["debrief"]["dimensions"]["test_selection"]["missing_released"], ["ferritin"])
         self.assertEqual(view.data["clinical"]["orders"][1]["status"], "closed_at_submission")
         self.assertEqual(len(view.data["clinical"]["evidence"]), 1)
