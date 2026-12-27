@@ -123,3 +123,8 @@ test("known private fields nested in active clinical payload are rejected withou
  const s=state();s.projection.data.clinical.evidence[0].body.notes=["The word truth in ordinary text is not a private field."];
  assert.doesNotThrow(()=>assertWorkspaceProjection(s));
 });
+
+test("duplicate playable case identity is rejected before the library renders or starts it",()=>{
+ const s=state();s.catalog.data.playable_case_ids.push("clinical-1");
+ assert.throws(()=>assertWorkspaceProjection(s),/invalid workspace projection/i);
+});

@@ -387,7 +387,9 @@ try {
   await page.getByRole("heading", {name:"Presenting patient"}).waitFor();
   await page.getByText("Mixed-case practice. The family is withheld until feedback; available tests remain model-specific.", {exact:true}).waitFor();
   await openCaseLibrary(page);
+  await page.getByLabel("Filter clinical cases").fill("Mixed clinical practice");
   await page.getByRole("button", {name:/^Play .*Mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Clear filter"}).click();
   const practiceUrl=page.url();
   await page.getByRole("button", {name:"Reasoning", exact:true}).click();
   await page.getByLabel("Leading diagnosis").selectOption("ketotic_acidosis");
@@ -424,9 +426,42 @@ try {
   await comparison.getByLabel("Measurement to compare").selectOption({label:"Haemoglobin (g/L)"});
   assert.equal(await comparison.getByRole("table").getByRole("row").count(),3);
   await comparison.getByRole("img").waitFor();
+  const baselineSample=comparison.getByLabel("Baseline sample");
+  const followupSample=comparison.getByLabel("Follow-up sample");
+  const beforeId=await baselineSample.inputValue(),afterId=await followupSample.inputValue();
+  assert.ok(beforeId&&afterId&&beforeId!==afterId);
+  const sampleValue=(await baselineSample.locator("option").evaluateAll(options=>Object.fromEntries(options.filter(o=>o.value).map(o=>[o.value,Number(o.textContent.split(" · ")[1].split(" ")[0])]))));
+  const difference=sampleValue[afterId]-sampleValue[beforeId];
+  const expectedDelta=`${difference>0?"+":""}${Number(difference.toPrecision(6))} g/L`;
+  assert.equal((await comparison.getByLabel("Observed absolute change").textContent()).trim(),expectedDelta);
+  await baselineSample.selectOption(afterId);
+  await followupSample.selectOption(beforeId);
+  await comparison.getByText("The follow-up must be collected after the baseline.",{exact:true}).waitFor();
+  await baselineSample.selectOption(beforeId);
+  await followupSample.selectOption(afterId);
+  await comparison.getByLabel("Observed absolute change").waitFor();
   await page.reload();
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
   await page.getByRole("heading",{name:"Compare released measurements"}).waitFor();
+  await comparison.getByLabel("Measurement to compare").selectOption({label:"Haemoglobin (g/L)"});
+  assert.equal((await comparison.getByLabel("Observed absolute change").textContent()).trim(),expectedDelta);
+  for(let i=0;i<4;i++)await page.getByRole("button",{name:"Advance 1 h"}).click();
+  await page.getByRole("note",{name:"Model time boundary"}).waitFor();
+  await page.getByRole("heading",{name:"Order investigations"}).locator("..").getByRole("listitem").filter({hasText:"Full blood count"}).getByRole("button",{name:"Order"}).click();
+  await page.getByRole("button",{name:/Advance to next expected report/}).click();
+  await comparison.getByRole("table").getByRole("row").nth(3).waitFor();
+  await comparison.getByText(/Follow-up is at or beyond the six-hour authored model boundary/).waitFor();
+  if(process.env.GAME_PROOF_DIR)await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"sample-change-after-horizon.png"),fullPage:true});
+  {
+  await page.setViewportSize({width:320,height:844});
+  const mobileSize=await page.evaluate(()=>({document:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth}));
+  assert.ok(mobileSize.document<=mobileSize.viewport+1,JSON.stringify(mobileSize));
+  const changeCard=comparison.getByRole("region",{name:"Observed sample change"});
+  await changeCard.scrollIntoViewIfNeeded();
+  const box=await changeCard.boundingBox();assert.ok(box&&box.x>=0&&box.x+box.width<=321,JSON.stringify(box));
+  if(process.env.GAME_PROOF_DIR)await changeCard.screenshot({path:join(process.env.GAME_PROOF_DIR,"sample-change-mobile-320.png")});
+  await page.setViewportSize({width:1280,height:900});
+  }
   console.log("Browser encounter: Generate renal assessment");
   await openCaseLibrary(page);
   await page.getByRole("button",{name:"Generate renal assessment",exact:true}).click();
@@ -609,7 +644,9 @@ try {
   const expandedUrl=page.url();
   await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
   await openCaseLibrary(page);
+  await page.getByLabel("Filter clinical cases").fill("Expanded mixed clinical practice");
   await page.getByRole("button",{name:/^Play .*Expanded mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Clear filter"}).click();
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
   // Simulate a committed clock action followed by a malformed authoritative
   // readback. The UI must retain the original journal and recover exactly once.
@@ -660,7 +697,9 @@ try {
   const comprehensiveUrl=page.url();
   await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
   await openCaseLibrary(page);
+  await page.getByLabel("Filter clinical cases").fill("Comprehensive mixed clinical practice");
   await page.getByRole("button",{name:/^Play .*Comprehensive mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Clear filter"}).click();
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
   const comprehensiveCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
   // Select an investigation from the actual public catalog, not hidden family truth.
@@ -729,7 +768,9 @@ try {
   const tenFamilyUrl=page.url();
   await page.getByText("Laboratory variation is fictional and bounded; repeat results may differ.",{exact:true}).waitFor();
   await openCaseLibrary(page);
+  await page.getByLabel("Filter clinical cases").fill("Ten-family mixed clinical practice");
   await page.getByRole("button",{name:/^Play .*Ten-family mixed clinical practice/}).waitFor();
+  await page.getByRole("button",{name:"Clear filter"}).click();
   await page.getByRole("button",{name:"Investigations",exact:true}).click();
   const tenFamilyCard=page.getByRole("heading",{name:"Order investigations"}).locator("..");
   let selected5Panel="";
@@ -913,6 +954,25 @@ try {
   await page.getByRole("button",{name:"Reasoning",exact:true}).click();
   await page.getByRole("heading",{name:"Case feedback"}).waitFor();
   assert.deepEqual(pageErrors, []);
+  console.log("Browser encounter: Patient and contact history separation");
+  await openCaseLibrary(page);
+  await page.getByLabel("Filter clinical cases").fill(id);
+  await page.getByRole("button", {name:"Play · Adult acute assessment · " + id.slice(-6)}).click();
+  await page.getByRole("heading",{name:"Presenting patient"}).waitFor();
+  const contactPlayUrl=page.url();
+  await page.getByRole("button",{name:"Interview",exact:true}).click();
+  await page.getByLabel("Question for the patient").fill("Does your roommate have fever?");
+  await page.getByRole("button",{name:"Ask patient"}).click();
+  await page.getByText("I'm not sure about that.",{exact:true}).waitFor();
+  await page.getByLabel("Question for the patient").fill("Have you been around anyone with a cough?");
+  await page.getByRole("button",{name:"Ask patient"}).click();
+  await page.getByText("I haven't travelled recently and don't know of anyone sick around me.",{exact:true}).waitFor();
+  await page.getByLabel("Question for the patient").fill("Have you had a cough and has your roommate had fever?");
+  await page.getByRole("button",{name:"Ask patient"}).click();
+  await page.getByText(/I've had a cough for about four days\. I'm not sure about that\./).waitFor();
+  await page.reload();await page.getByRole("button",{name:"Interview",exact:true}).click();
+  await page.getByText(/I've had a cough for about four days\. I'm not sure about that\./).waitFor();
+  assert.equal(page.url(),contactPlayUrl);assert.deepEqual(pageErrors,[]);assert.deepEqual(externalRequests,[]);
   console.log("Clinical browser workflow passed.");
 } finally {
   if (browser) await browser.close();

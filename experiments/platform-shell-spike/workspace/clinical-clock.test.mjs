@@ -13,3 +13,11 @@ test("malformed, duplicate, overdue, zero and beyond-clock dates cannot drive a 
  assert.equal(clock.nextRelease([o("a","processing",300000),o("b","ordered",2**31),o("c","processing",NaN),o("d","ordered",900000),o("d","ordered",1000000)],300000),null);
  assert.equal(clock.nextRelease([o("a","ordered",900000)],Number.NaN),null);
 });
+
+test("fictional trajectory notice begins at the six-hour authored boundary",()=>{
+ assert.equal(clock.FICTIONAL_TRAJECTORY_HORIZON_MS,21600000);
+ assert.equal(clock.trajectoryAtHorizon(21599999),false);
+ assert.equal(clock.trajectoryAtHorizon(21600000),true);
+ assert.equal(clock.trajectoryAtHorizon(43200000),true);
+ assert.equal(clock.trajectoryAtHorizon(NaN),false);
+});

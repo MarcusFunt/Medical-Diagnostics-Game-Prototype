@@ -77,3 +77,10 @@ export function nextRelease(orders,elapsedMs){
   const atMs=Math.min(...valid.map(o=>o.release_at_ms));
   return {atMs,durationMs:atMs-elapsedMs,count:valid.filter(o=>o.release_at_ms===atMs).length};
 }
+
+// All current authored model trajectories have a six-hour boundary.
+// This is a common educational scope, not a family-identifying signal.
+export const FICTIONAL_TRAJECTORY_HORIZON_MS=21600000;
+export function trajectoryAtHorizon(elapsedMs) {
+  return time(elapsedMs)&&elapsedMs>=FICTIONAL_TRAJECTORY_HORIZON_MS;
+}

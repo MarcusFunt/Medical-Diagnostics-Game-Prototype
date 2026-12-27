@@ -1,9 +1,9 @@
 import React from "react";
 import type { ClinicalEvidence, ClinicalVitals, Projection } from "./client.mjs";
 import { WorkspaceClient } from "./client.mjs";
-import { measurementHistory, scatterGeometry } from "./measurement-history.mjs";
+import { measurementHistory, scatterGeometry, defaultMeasurementPair, measurementChange } from "./measurement-history.mjs";
 import { debriefView } from "./debrief-view.mjs";
-import { timelineEntries, timelineFilter, nextRelease } from "./clinical-timeline.mjs";
+import { timelineEntries, timelineFilter, nextRelease, trajectoryAtHorizon } from "./clinical-timeline.mjs";
 import { filterInvestigations, investigationGroups } from "./investigation-search.mjs";
 import { EvidenceCitationToggle } from "./ClinicalCitationControls";
 import { StudyExportControls } from "./StudyExportControls";
@@ -39,10 +39,12 @@ export function ClinicalOverview({ projection, navigate }: {
       {c.presentation.practice_version && projection.status === "active" &&
         <p className="work-muted">{focusedJudgment
           ? "Focused judgment practice. The broad assessment family is known; the underlying fictional findings and conclusion are not."
-          : ["mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "")
+          : ["mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "")
           ? "Mixed-case practice. The family is withheld until feedback; the assessment menu is shared. Some requests may not be modeled."
           : "Mixed-case practice. The family is withheld until feedback; available tests remain model-specific."}</p>}
-      {(focusedJudgment || ["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "")) &&
+      {c.presentation.practice_version==="mixed-practice/10"&&projection.status==="active"&&
+        <p className="work-muted">In this targeted fictional practice, some authored reference causes cannot be established from the available observations alone. The rubric separates reference matching, cited support and justified uncertainty.</p>}
+      {(focusedJudgment || ["mixed-practice/2","mixed-practice/3","mixed-practice/4","mixed-practice/5","mixed-practice/6","mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "")) &&
         <p className="work-muted">Laboratory variation is fictional and bounded; repeat results may differ.</p>}
     </section>
     <section className="work-card"><h2>Assess the patient</h2>
@@ -82,12 +84,19 @@ export function ClinicalEvidenceCard({ item, client, allowCitation=false }: { it
   </article>;
 }
 
+function reviewCutoff(projection:Projection) {
+  if(projection.status!=="encounter_complete")return projection.elapsed_ms;
+  const submission=projection.data.submission as {evidence_cutoff_ms?:unknown;submitted_at_ms?:unknown}|undefined;
+  const cutoff=submission?.evidence_cutoff_ms;
+  return typeof cutoff==="number"&&Number.isSafeInteger(cutoff)&&cutoff>=0&&cutoff===submission?.submitted_at_ms&&cutoff<=projection.elapsed_ms?cutoff:-1;
+}
 const timelineNames={order:"Investigation ordered",collection:"Sample collected",chart_review:"Historical chart checked",capture:"Investigation captured",cancellation:"Investigation cancelled",release:"Report released",interview:"Patient interview",examination:"Examination recorded"};
 function ClinicalTimeline({projection}:{projection:Projection}) {
   const c=projection.data.clinical!;
   const [category,setCategory]=React.useState("all"),[limit,setLimit]=React.useState(10);
   React.useEffect(()=>{setCategory("all");setLimit(10);},[projection.target_id]);
-  const rows=timelineEntries(c,projection.elapsed_ms),filtered=timelineFilter(rows,category);
+  const cutoff=reviewCutoff(projection);
+  const rows=timelineEntries(c,cutoff),filtered=timelineFilter(rows,category);
   const evidence=new Map(c.evidence.map(e=>[e.id,e]));
   return <section className="work-card"><h2>Encounter timeline</h2>
     <p className="work-muted">Recorded activity, most recent first. Actual capture events may be shown before release, but withheld results cannot be reviewed or cited. Expected times are not completed events.</p>
@@ -103,7 +112,7 @@ function ClinicalTimeline({projection}:{projection:Projection}) {
         <strong>{row.label}</strong>{row.preview&&<p>{row.preview}</p>}
         {!!row.status&&<p className="work-muted">Current status: {row.status.replaceAll("_"," ")}{row.expectedAtMs!==undefined?` · Expected ${clinicalTime(row.expectedAtMs)}`:""}</p>}
         {row.historicalDaysBefore!==undefined&&<p className="work-muted">Prior sample: {row.historicalDaysBefore} days before encounter.</p>}
-        {item&&<details><summary>Review recorded observation</summary><ClinicalEvidenceCard item={item} allowCitation/></details>}
+        {item&&<details><summary>Review recorded observation</summary><ClinicalEvidenceCard item={item} allowCitation={projection.status==="active"}/></details>}
       </div></li>;
     })}</ol>:<p>No recorded events in this view.</p>}
     {filtered.length>limit&&<button className="work-secondary" onClick={()=>setLimit(n=>n+10)}>Show earlier events</button>}
@@ -116,7 +125,7 @@ export function ClinicalExaminations({ projection, client }: { projection: Proje
   return <>
     <section className="work-card"><h2>Physical examination</h2>
       <p>Choose an examination to record the findings at the current clinical time.</p>
-      {["mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. An unmodeled examination records no findings.</p>}
+      {["mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. An unmodeled examination records no findings.</p>}
       <ul className="work-list">{c.exams.map(exam => <li key={exam.id}><strong>{exam.label}</strong>
         <button disabled={disabled} onClick={() => void client.command("clinical_examine", { exam_id: exam.id })}>Examine</button>
       </li>)}</ul>
@@ -128,10 +137,27 @@ export function ClinicalExaminations({ projection, client }: { projection: Proje
 }
 
 function ClinicalMeasurementHistory({ projection }: { projection: Projection }) {
-  const groups = measurementHistory(projection.data.clinical?.evidence, projection.elapsed_ms);
+  const cutoff=reviewCutoff(projection);
+  const groups = measurementHistory(projection.data.clinical?.evidence, cutoff);
   const [selected, setSelected] = React.useState("");
+  const [sampleChoice,setSampleChoice]=React.useState({scope:"",baselineId:"",followupId:""});
   if (!groups.length) return null;
   const g = groups.find(x => x.key === selected) || groups[0];
+  const scope=JSON.stringify([projection.target_id,g.key]);
+  const available=(id:string)=>id===""||g.current.some(p=>p.evidenceId===id);
+  const pair=sampleChoice.scope===scope&&available(sampleChoice.baselineId)&&available(sampleChoice.followupId)
+    ? sampleChoice:defaultMeasurementPair(g);
+  const change=measurementChange(g,pair.baselineId,pair.followupId);
+  const changeReasons={
+    select_two_samples:"Choose two distinct current released samples.",
+    same_sample:"Select two different samples.",
+    same_acquisition:"These records refer to the same acquisition.",
+    identity_or_method_unknown:"The acquisition identity or reported method is unavailable.",
+    different_method_or_panel:"Choose two samples from the same reported panel and method.",
+    followup_not_later:"The follow-up must be collected after the baseline."
+  };
+  const sampleLabel=(p:typeof g.current[number])=>`${clinicalTime(p.sourceMs)} · ${p.value} ${g.unit} · ${p.label} · ${p.evidenceId}`;
+  const formatDelta=(value:number,precision=6)=>`${value>0?"+":""}${Number(value.toPrecision(precision))}`;
   const plot = scatterGeometry(g.current);
   const axis = (value: number) => Number(value.toPrecision(4)).toString();
   return <section className="work-card"><h2>Compare released measurements</h2>
@@ -159,6 +185,28 @@ function ClinicalMeasurementHistory({ projection }: { projection: Projection }) 
       </svg>
       <figcaption className="work-muted">Current encounter collection times only. Prior chart results, if available, are shown separately below.</figcaption>
     </figure> : <p className="work-muted">A time plot needs at least two distinct current collection times.</p>}
+    {g.current.length>=2&&<section className="work-lab-compare" aria-label="Observed sample change">
+      <h3>Observed sample change</h3>
+      <p className="work-muted">Select exact released acquisitions. Historical records and different methods are not used in this calculation.</p>
+      <div className="work-lab-pair work-form">
+        <label>Baseline sample<select value={pair.baselineId}
+          onChange={event=>setSampleChoice({scope,baselineId:event.target.value,followupId:pair.followupId})}>
+          <option value="">Choose sample</option>
+          {g.current.map(p=><option key={p.evidenceId} value={p.evidenceId}>{sampleLabel(p)}</option>)}
+        </select></label>
+        <label>Follow-up sample<select value={pair.followupId}
+          onChange={event=>setSampleChoice({scope,baselineId:pair.baselineId,followupId:event.target.value})}>
+          <option value="">Choose sample</option>
+          {g.current.map(p=><option key={p.evidenceId} value={p.evidenceId}>{sampleLabel(p)}</option>)}
+        </select></label>
+      </div>
+      {change.status==="comparable"?<>
+        <p><strong>Observed change:</strong> <output aria-label="Observed absolute change">{formatDelta(change.absoluteDelta)} {change.unit}</output>
+          {change.percentDelta!==null&&<span className="work-muted"> ({formatDelta(change.percentDelta,3)}%)</span>}</p>
+        <p className="work-muted">Collection gap: {clinicalTime(change.elapsedMs)} · {change.baseline.method}. Descriptive difference, not clinical significance.</p>
+        {trajectoryAtHorizon(change.followup.sourceMs)&&<p className="work-muted">Follow-up is at or beyond the six-hour authored model boundary. Later measured differences can reflect fictional variation without further modeled progression.</p>}
+      </>:<p className="work-muted" role="status">{changeReasons[change.reason]}</p>}
+    </section>}
     <div className="work-table-scroll"><table aria-label={`${g.name} released samples`}>
       <thead><tr><th>Collection time</th><th>Result</th><th>Method / source</th><th>Evidence</th></tr></thead>
       <tbody>
@@ -188,7 +236,7 @@ export function ClinicalInvestigations({ projection, client }: { projection: Pro
   return <>
     <section className="work-card"><h2>Order investigations</h2>
       <p>Results are collected and released on the clinical clock. Advance time to receive them.</p>
-      {["mixed-practice/7","mixed-practice/8","mixed-practice/9"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. Unmodeled requests return no observation and must not be interpreted as normal results.</p>}
+      {["mixed-practice/7","mixed-practice/8","mixed-practice/9","mixed-practice/10"].includes(c.presentation.practice_version ?? "") && projection.status === "active" && <p className="work-muted">The same menu is offered across this practice format. Unmodeled requests return no observation and must not be interpreted as normal results.</p>}
       <div className="work-investigation-filter work-form">
         <label>Search investigations<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="e.g. CBC, cortisol, ECG"/></label>
         <label>Investigation category<select value={activeCategory} onChange={event=>setCategory(event.target.value)}>
@@ -299,6 +347,11 @@ export function ClinicalFeedback({ projection, client }: { projection: Projectio
         <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ul>
       <StudyExportControls key={projection.target_id} projection={projection}/>
     </section>
+    <section className="work-card"><details><summary>Review the completed encounter timeline and samples</summary>
+      <p className="work-muted">Read-only review of recorded observations at the saved submission cutoff. Sample changes are descriptive only.</p>
+      <ClinicalTimeline projection={projection}/>
+      <ClinicalMeasurementHistory projection={projection}/>
+    </details></section>
     {projection.data.review && typeof projection.data.review === "object" &&
       (projection.data.review as { status?: string }).status === "prompted" &&
       <section className="work-card"><h2>Review the case</h2>

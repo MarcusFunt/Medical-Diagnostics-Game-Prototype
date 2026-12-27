@@ -21,6 +21,7 @@ import { DraftSession, IndexedDraftStore, draftKey, emptyDraft } from "./drafts.
 import type { Draft, DraftSnapshot } from "./drafts.mjs";
 import { makeReview, reviewIsCurrent, rememberReview, forgetReview, recoverReview } from "./submission-review.mjs";
 import type { SubmissionReview } from "./submission-review.mjs";
+import { trajectoryAtHorizon } from "./clinical-timeline.mjs";
 
 type Section = "library" | "overview" | "interview" | "examinations" | "investigations" | "reasoning" | "progress" | "data-sources" | "developer";
 const sections: { id: Section; label: string }[] = [
@@ -732,6 +733,11 @@ function App() {
           section === "library" ? "Choose an assessment or return to an existing encounter" : section === "progress" ? "Validated fictional practice history" : state.projection ? `${state.projection.data.case_id || "Encounter"} · ${state.projection.status} · revision ${state.projection.revision}` : "No encounter selected"}</p>
       </div>{section !== "developer" && section !== "progress" && section !== "library" && state.projection && !recoveryBlocked(state) && <div className="work-clock"><span>Clinical time</span><strong>{state.projection?.data.clinical ? clinicalTime(state.projection.elapsed_ms) : formatTime(state.projection?.elapsed_ms)}</strong></div>}</header>
       {section !== "developer" && <div className="work-notice" role="status" aria-live="polite">{state.message}</div>}
+      {["overview","interview","examinations","investigations","reasoning"].includes(section)&&
+        !recoveryBlocked(state)&&state.projection?.data.clinical&&trajectoryAtHorizon(state.projection.elapsed_ms)&&
+        <p className="work-recovery" role="note" aria-label="Model time boundary">
+          Authored six-hour trajectory boundary reached. The modeled state is held at its boundary; later fictional samples may differ from measurement variation without further modeled progression.
+        </p>}
       {section !== "developer" && (state.projection?.status === "restore_blocked" ||
         state.projection?.data.continuation_status === "restore_blocked") &&
         <p className="work-recovery" role="alert">This encounter cannot be continued. Check the local runtime

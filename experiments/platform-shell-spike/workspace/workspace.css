@@ -300,3 +300,8 @@ h2 { font-size: 1.2rem; }
 
 .work-evidence-annotation { display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; margin-top:0.75rem; }
 .work-evidence-annotation button[aria-pressed="true"] { background:#e2f2ef; border-color:#006b70; color:#075860; }
+
+.work-lab-compare { margin: .9rem 0; padding: .8rem; border: 1px solid var(--line); border-radius: .55rem; min-width: 0; }
+.work-lab-compare h3 { margin: 0 0 .4rem; }
+.work-lab-pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap: .7rem; }
+.work-lab-pair label, .work-lab-pair select { min-width: 0; max-width: 100%; }

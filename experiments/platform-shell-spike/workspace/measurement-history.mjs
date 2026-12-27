@@ -46,8 +46,10 @@ export function measurementHistory(evidence, elapsedMs) {
         g.history.get(hkey).evidenceIds.push(e.id);
       } else {
         const method=validText(e.acquisition?.method)?e.acquisition.method:"Method not supplied";
+        const acquisitionId=validText(e.acquisition?.acquisition_id)&&e.acquisition.source_ms===e.source_ms
+          ? e.acquisition.acquisition_id : "";
         g.current.push({evidenceId:e.id,sourceMs:e.source_ms,recordedMs:e.at_ms,label:e.label,
-                        value:m.value,reference,method});
+                        value:m.value,reference,method,acquisitionId});
       }
     }
   }
@@ -76,4 +78,40 @@ export function scatterGeometry(points) {
     x:left+(p.sourceMs-startMs)/(endMs-startMs)*(width-left-right),
     y:top+(maximum-p.value)/(maximum-minimum)*(height-top-bottom)}));
   return {width,height,left,right,top,bottom,startMs,endMs,minimum,maximum,points:plotted};
+}
+
+/** Compare two distinct released samples, not historical records or estimates. */
+export function measurementChange(group,baselineId,followupId) {
+  const unavailable=reason=>({status:"unavailable",reason});
+  if (!Array.isArray(group?.current)||!validText(group.unit)||!validText(baselineId)||!validText(followupId))
+    return unavailable("select_two_samples");
+  if(baselineId===followupId)return unavailable("same_sample");
+  const first=group.current.filter(x=>x?.evidenceId===baselineId);
+  const last=group.current.filter(x=>x?.evidenceId===followupId);
+  if(first.length!==1||last.length!==1)return unavailable("select_two_samples");
+  const baseline=first[0],followup=last[0];
+  if(![baseline,followup].every(x=>validTime(x.sourceMs)&&validTime(x.recordedMs)&&x.sourceMs<=x.recordedMs&&validValue(x.value)&&validText(x.label)&&
+      validText(x.acquisitionId)&&validText(x.method)&&x.method!=="Method not supplied"))
+    return unavailable("identity_or_method_unknown");
+  if(baseline.acquisitionId===followup.acquisitionId)return unavailable("same_acquisition");
+  if(baseline.label!==followup.label||baseline.method!==followup.method)return unavailable("different_method_or_panel");
+  if(followup.sourceMs<=baseline.sourceMs)return unavailable("followup_not_later");
+  const absoluteDelta=followup.value-baseline.value;
+  const percent=baseline.value>0?100*absoluteDelta/baseline.value:null;
+  return {status:"comparable",baseline,followup,unit:group.unit,absoluteDelta,
+    percentDelta:percent!==null&&Number.isFinite(percent)?percent:null,elapsedMs:followup.sourceMs-baseline.sourceMs};
+}
+
+/** Default only when the earliest and latest actual sample choices are unambiguous. */
+export function defaultMeasurementPair(group) {
+  const empty={baselineId:"",followupId:""};
+  if(!Array.isArray(group?.current)||group.current.length<2||group.current.some(x=>!validTime(x?.sourceMs)))return empty;
+  const times=group.current.map(x=>x.sourceMs);
+  const earliest=times.reduce((a,b)=>Math.min(a,b));
+  const latest=times.reduce((a,b)=>Math.max(a,b));
+  const first=group.current.filter(x=>x.sourceMs===earliest);
+  const last=group.current.filter(x=>x.sourceMs===latest);
+  if(first.length!==1||last.length!==1)return empty;
+  const baselineId=first[0].evidenceId,followupId=last[0].evidenceId;
+  return measurementChange(group,baselineId,followupId).status==="comparable"?{baselineId,followupId}:empty;
 }

@@ -1,5 +1,7 @@
 /** Local-only export of a completed fictional assessment. Copy explicit public
  * fields, never serialize the private state or an unreviewed clinical object. */
+import { measurementHistory,defaultMeasurementPair,measurementChange } from "./measurement-history.mjs";
+import { FICTIONAL_TRAJECTORY_HORIZON_MS,trajectoryAtHorizon } from "./clinical-timeline.mjs";
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const text=v=>typeof v==='string'&&v.trim()&&v.length<=16000;
 const time=v=>Number.isSafeInteger(v)&&v>=0;
@@ -27,7 +29,13 @@ function observation(item,cutoff,revision,cited){
   body.qualitative=b.qualitative.map(m=>({name:m.name,value:m.value,reference:m.reference}));
  }
  if(object(b.artifact)&&text(b.artifact.artifact_id)&&text(b.artifact.modality))body.artifact=takeStrings(b.artifact,['artifact_id','modality']);
- if(object(b.collection_context)&&b.collection_context.kind==='historical_chart')body.collection_context={kind:'historical_chart',days_before_encounter:time(b.collection_context.days_before_encounter)?b.collection_context.days_before_encounter:null};
+ if(b.collection_context!=null){
+  const context=b.collection_context;
+  requireValue(object(context)&&context.kind==='historical_chart'&&
+    ((time(context.days_before_encounter)&&context.days_before_encounter>0)||
+      (context.days_before_encounter===null&&!(body.measurements?.length))), 'invalid historical collection context');
+  body.collection_context={kind:'historical_chart',days_before_encounter:context.days_before_encounter};
+ }
  const result={id:item.id,label:item.label,kind:item.kind,cited:cited.has(item.id),source_ms:item.source_ms,at_ms:item.at_ms,sha256:item.sha256,body};
  if(item.acquisition!==undefined){const a=item.acquisition;requireValue(object(a)&&text(a.acquisition_id)&&text(a.method)&&a.source_ms===item.source_ms&&time(a.source_revision)&&a.source_revision<=revision,'invalid acquisition provenance');result.acquisition={acquisition_id:a.acquisition_id,method:a.method,source_ms:a.source_ms,source_revision:a.source_revision};}
  return result;
@@ -56,6 +64,7 @@ export function studyExport(projection){
  const byId=new Map(evidence.map(e=>[e.id,e]));
  requireValue(Array.isArray(feedback.key_evidence)&&new Set(feedback.key_evidence.map(e=>e?.item_id)).size===feedback.key_evidence.length&&
   feedback.key_evidence.every(e=>object(e)&&ids.has(e.item_id)&&e.cited===cited.has(e.item_id)), 'inconsistent feedback citation binding');
+ for(const entries of [c.diagnosis_catalog,c.investigations])requireValue(entries.every(e=>object(e)&&text(e.id)&&text(e.label))&&new Set(entries.map(e=>e.id)).size===entries.length,'invalid or duplicate catalog identity');
  const diagnoses=new Map(c.diagnosis_catalog.filter(e=>object(e)&&text(e.id)&&text(e.label)).map(e=>[e.id,e.label]));
  const tests=new Map(c.investigations.filter(e=>object(e)&&text(e.id)&&text(e.label)).map(e=>[e.id,e.label]));
  const label=id=>diagnoses.get(id)||id;
@@ -70,12 +79,26 @@ export function studyExport(projection){
   return {order_id:o.order_id,test_id:o.test_id,label:tests.get(o.test_id),status:o.status,...timeFields(o,['ordered_at_ms','release_at_ms','captured_at_ms','cancelled_at_ms']),...takeStrings(o,['evidence_id','capture_kind'])};
  });
  requireValue(new Set(orders.map(o=>o.order_id)).size===orders.length,'duplicate investigation order');
+ const released=orders.filter(o=>o.status==='released').map(o=>o.evidence_id);
+ const linked=new Set(released);
+ requireValue(linked.size===released.length&&evidence.filter(e=>e.kind==='investigation').every(e=>linked.has(e.id)),'duplicate or unlinked released investigation evidence');
+ const sampleChanges=[];
+ const endpoint=p=>({evidence_id:p.evidenceId,acquisition_id:p.acquisitionId,source_ms:p.sourceMs,value:p.value});
+ for(const group of measurementHistory(evidence,sub.evidence_cutoff_ms)){
+  const pair=defaultMeasurementPair(group),change=measurementChange(group,pair.baselineId,pair.followupId);
+  if(change.status!=='comparable')continue;
+  sampleChanges.push({name:group.name,unit:change.unit,panel:change.baseline.label,method:change.baseline.method,
+    baseline:endpoint(change.baseline),followup:endpoint(change.followup),elapsed_ms:change.elapsedMs,
+    absolute_delta:change.absoluteDelta,percent_delta:change.percentDelta,
+    followup_at_or_beyond_horizon:trajectoryAtHorizon(change.followup.sourceMs)});
+ }
  const presented=c.presentation;
  const clinical={...takeStrings(presented,['sex','chief_complaint','setting','model_version','practice_version']),...(time(presented.age)?{age:presented.age}:{}),initial_vitals:vitals(presented.initial_vitals),current_vitals:vitals(c.current_vitals)};
  const dimensionObjects=Object.fromEntries(dimensionKeys.filter(key=>object(feedback.dimensions?.[key])).map(key=>[key,dimension(feedback.dimensions[key])]));
  const result={schema:'fictional-clinical-study-export/1',disclaimer:'Fictional educational simulation, not a medical record or clinical advice. Authored observations and rubric are not clinically validated.',
   encounter:{id:p.target_id,case_id:typeof d.case_id==='string'?d.case_id:'',revision:p.revision,elapsed_ms:p.elapsed_ms,submitted_at_ms:sub.submitted_at_ms},clinical,
   submission:{leading_diagnosis:sub.leading_diagnosis,leading_label:label(sub.leading_diagnosis),concurrent_diagnoses:strings(sub.concurrent_diagnoses),concurrent_labels:strings(sub.concurrent_diagnoses).map(label),differential:strings(sub.differential),differential_labels:strings(sub.differential).map(label),reasoning:typeof sub.reasoning==='string'?sub.reasoning:'',cited_evidence_ids:[...cited]},
+  trajectory_scope:{schema:"authored-trajectory-scope/1",horizon_ms:FICTIONAL_TRAJECTORY_HORIZON_MS,submission_at_or_beyond_horizon:trajectoryAtHorizon(sub.submitted_at_ms)},sample_changes:sampleChanges,
   evidence,orders,feedback:{rubric_version:feedback.rubric_version,reference_diagnoses:strings(feedback.reference_diagnoses),reference_labels:strings(feedback.reference_diagnoses).map(label),reference_explanation:strings(feedback.reference_explanation),dimensions:dimensionObjects,uncertainty:takeStrings(feedback.uncertainty,['scope','cause','interpretation','measurement','limitations']),sources:(Array.isArray(feedback.sources)?feedback.sources:[]).map(publicSource).filter(Boolean)}};
  return result;
 }
@@ -112,6 +135,16 @@ export function studyMarkdown(report){
    for(const note of e.body.notes||[])sections.push(`- ${line(note)}`);
  }
  sections.push('','## Investigation orders');for(const o of report.orders)sections.push(`- ${line(o.label)}: ${line(heading(o.status))}; ordered ${o.ordered_at_ms} ms; expected ${o.release_at_ms} ms${time(o.captured_at_ms)?`; actual capture ${o.captured_at_ms} ms`:''}${time(o.cancelled_at_ms)?`; cancelled ${o.cancelled_at_ms} ms`:''}`);
+ if(report.trajectory_scope?.schema==='authored-trajectory-scope/1'){
+  sections.push('','## Fictional model time scope','- Current authored trajectories hold at the six-hour authored model boundary. Later observed variation does not establish further progression.');
+  if(report.trajectory_scope.submission_at_or_beyond_horizon===true)sections.push('- Submission occurred at or beyond this boundary.');
+ }
+ if(Array.isArray(report.sample_changes)&&report.sample_changes.length){
+  sections.push('','## Observed sample changes','Earliest and latest unambiguous comparable current samples only. Each is a descriptive difference, not clinical significance.');
+  for(const c of report.sample_changes){
+   sections.push(`- ${line(c.name)} (${line(c.unit)}): ${line(c.baseline.value)} to ${line(c.followup.value)}; change ${line(Number(c.absolute_delta.toPrecision(6)))}${c.percent_delta===null?'':` (${line(Number(c.percent_delta.toPrecision(3)))}%)`}; collection gap ${c.elapsed_ms} ms; evidence ${line(c.baseline.evidence_id)} to ${line(c.followup.evidence_id)}; ${line(c.panel)} / ${line(c.method)}${c.followup_at_or_beyond_horizon?'; follow-up at or beyond authored horizon':''}.`);
+  }
+ }
  sections.push('','## Limitations');for(const v of Object.values(report.feedback.uncertainty))sections.push(`- ${line(v)}`);
  sections.push('','## Reference sources');for(const src of report.feedback.sources)sections.push(`- ${line(src.title)}: ${src.url}`);
  return sections.join('\n')+'\n';

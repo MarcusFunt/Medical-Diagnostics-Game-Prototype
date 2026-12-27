@@ -73,20 +73,67 @@ try {
  if(process.env.GAME_PROOF_DIR)await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"nutrition-investigations.png"),fullPage:true});
  await page.getByRole("button",{name:"Reasoning",exact:true}).click();
  await page.getByText("2 of 6 recorded evidence items cited. Showing 6.",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Investigations",exact:true}).click();
+ await page.getByLabel("Investigation category").selectOption("all");
+ await page.getByLabel("Search investigations").fill("");
+ // First repeat is collected at 5 h 55 min, but not released until 6 h 5 min.
+ for(let i=0;i<3;i++)await page.getByRole("button",{name:"Advance 1 h"}).click();
+ for(let i=0;i<3;i++)await page.getByRole("button",{name:"Advance 15 min"}).click();
+ await page.getByRole("button",{name:"Advance 5 min"}).click();
+ const sampleAgain=async (index)=>{
+  await card.getByRole("listitem").filter({hasText:"Full blood count"}).getByRole("button",{name:"Order"}).click();
+  await page.getByRole("button",{name:/Advance to next expected report/}).click();
+  await page.getByRole("rowheader",{name:"Haemoglobin",exact:true}).nth(index).waitFor();
+ };
+ await sampleAgain(1);
+ await page.getByRole("note",{name:"Model time boundary"}).waitFor();
+ const activeComparison=page.getByRole("heading",{name:"Compare released measurements"}).locator("..");
+ await activeComparison.getByLabel("Measurement to compare").selectOption({label:"Haemoglobin (g/L)"});
+ await activeComparison.getByLabel("Observed absolute change").waitFor();
+ assert.equal(await activeComparison.getByText(/Follow-up is at or beyond the six-hour authored model boundary/).count(),0);
+ // Next sample at 6 h 10 min, then another at 12 h 5 min.
+ await sampleAgain(2);
+ await activeComparison.getByText(/Follow-up is at or beyond the six-hour authored model boundary/).waitFor();
+ for(let i=0;i<5;i++)await page.getByRole("button",{name:"Advance 1 h"}).click();
+ for(let i=0;i<2;i++)await page.getByRole("button",{name:"Advance 15 min"}).click();
+ for(let i=0;i<2;i++)await page.getByRole("button",{name:"Advance 5 min"}).click();
+ await sampleAgain(3);
+ await activeComparison.getByText(/Follow-up is at or beyond the six-hour authored model boundary/).waitFor();
+ await page.getByRole("button",{name:"Reasoning",exact:true}).click();
+ await page.getByText("2 of 9 recorded evidence items cited. Showing 9.",{exact:true}).waitFor();
  assert.equal(await page.getByRole("button",{name:/Download study/}).count(),0);
  await page.getByLabel("Leading diagnosis").selectOption("nutritional_marker_unspecified");
  await page.getByRole("button",{name:"Review submission"}).click();await page.getByRole("button",{name:"Confirm submission"}).click();
  await page.getByRole("heading",{name:"Case feedback"}).waitFor();await page.getByText(/No dietary or absorption etiology/).waitFor();
+ await page.getByText("Review the completed encounter timeline and samples",{exact:true}).click();
+ const timeline=page.getByRole("heading",{name:"Encounter timeline"}).locator("..");
+ await timeline.getByRole("list",{name:"Recorded encounter events"}).waitFor();
+ assert.equal(await timeline.getByRole("button",{name:/^Cite/}).count(),0);
+ const comparison=page.getByRole("heading",{name:"Compare released measurements"}).locator("..");
+ await comparison.getByLabel("Measurement to compare").selectOption({label:"Haemoglobin (g/L)"});
+ await comparison.getByLabel("Observed absolute change").waitFor();
  const download=async(label,filename)=>{
    const pending=page.waitForEvent("download");await page.getByRole("button",{name:label,exact:true}).click();
    const result=await pending;assert.match(result.suggestedFilename(),/^fictional-study-/);const file=join(temp,filename);await result.saveAs(file);return readFile(file,"utf-8");
  };
  const json=await download("Download study evidence (JSON)","completed.json"),report=JSON.parse(json);
- assert.equal(report.schema,"fictional-clinical-study-export/1");assert.equal(report.evidence.length,6);assert.equal(report.evidence.filter(x=>x.cited).length,2);
+ assert.equal(report.schema,"fictional-clinical-study-export/1");assert.equal(report.evidence.length,9);assert.equal(report.evidence.filter(x=>x.cited).length,2);
  assert.ok(report.evidence.some(x=>x.label==="Functional vitamin markers and creatinine"&&x.cited&&x.source_ms===300000&&x.at_ms===7200000));
+ assert.deepEqual(report.trajectory_scope,{schema:"authored-trajectory-scope/1",horizon_ms:21600000,submission_at_or_beyond_horizon:true});
+ const cbc=report.evidence.filter(x=>x.label==="Full blood count").sort((a,b)=>a.source_ms-b.source_ms);
+ assert.equal(cbc.length,4);assert.equal(cbc[1].source_ms,21300000);assert.equal(cbc[1].at_ms,21900000);assert.equal(cbc[2].source_ms,22200000);assert.equal(cbc[3].source_ms,43500000);
+ const hb=report.sample_changes.find(x=>x.name==="Haemoglobin"&&x.unit==="g/L");assert.ok(hb);
+ assert.equal(hb.baseline.evidence_id,cbc[0].id);assert.equal(hb.followup.evidence_id,cbc[3].id);
+ assert.equal(hb.absolute_delta,cbc[3].body.measurements.find(x=>x.name==="Haemoglobin").value-cbc[0].body.measurements.find(x=>x.name==="Haemoglobin").value);
+ assert.equal(hb.followup_at_or_beyond_horizon,true);
  assert.ok(!json.includes('"clinical_model"')&&!json.includes('"pathologies"')&&!json.includes('"capture":'));
- const markdown=await download("Download study summary (Markdown)","completed.md");assert.match(markdown,/Fictional educational simulation/);assert.match(markdown,/Sensation and gait examination/);assert.match(markdown,/Reference and feedback/);assert.match(markdown,/7200000 ms/);
+ const markdown=await download("Download study summary (Markdown)","completed.md");assert.match(markdown,/Fictional educational simulation/);assert.match(markdown,/Sensation and gait examination/);assert.match(markdown,/Reference and feedback/);assert.match(markdown,/7200000 ms/);assert.match(markdown,/six-hour authored model boundary/);assert.match(markdown,/Observed sample changes/);
  if(process.env.GAME_PROOF_DIR){await page.screenshot({path:join(process.env.GAME_PROOF_DIR,"study-export-controls.png"),fullPage:true});}
+ await page.setViewportSize({width:320,height:844});
+ const mobile=await page.evaluate(()=>({w:document.documentElement.scrollWidth,c:document.documentElement.clientWidth}));assert.ok(mobile.w<=mobile.c+1,JSON.stringify(mobile));
+ const observedChanges=comparison.getByRole("region",{name:"Observed sample change"});await observedChanges.scrollIntoViewIfNeeded();
+ if(process.env.GAME_PROOF_DIR)await observedChanges.screenshot({path:join(process.env.GAME_PROOF_DIR,"completed-sample-comparison-320.png")});
+ await page.setViewportSize({width:1280,height:900});
 
  await page.reload();await page.getByRole("button",{name:"Reasoning",exact:true}).click();await page.getByRole("heading",{name:"Case feedback"}).waitFor();
  assert.equal(await download("Download study evidence (JSON)","restored.json"),json);
