@@ -1,0 +1,3830 @@
+{
+  "baseline_commit": "e299e03ed46c92ccafc566662ef7a9dc8571c646",
+  "conditions_v18": {
+    "acute_asthma": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "airway_obstruction"
+      ],
+      "durations_hours": {
+        "airway_obstruction": [
+          3.0,
+          96
+        ]
+      },
+      "exposures": {},
+      "label": "Acute asthma",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "airway_obstruction": [
+          0.55,
+          1.0
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "acute_blood_loss_anaemia": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "acute_blood_loss"
+      ],
+      "durations_hours": {
+        "acute_blood_loss": [
+          2.0,
+          60.0
+        ],
+        "volume_depletion": [
+          2.0,
+          60.0
+        ]
+      },
+      "exposures": {},
+      "label": "Acute blood loss",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "acute_blood_loss": [
+          0.45,
+          1.0
+        ],
+        "volume_depletion": [
+          0.2,
+          0.6
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "acute_hepatitis": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "hepatocellular_injury"
+      ],
+      "durations_hours": {
+        "hepatocellular_injury": [
+          72,
+          504.0
+        ]
+      },
+      "exposures": {
+        "alcohol_units_per_week": [
+          0.0,
+          50.0
+        ]
+      },
+      "label": "Acute hepatocellular injury",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "hepatocellular_injury": [
+          0.5,
+          0.95
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "acute_kidney_injury": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "acute_tubular_injury"
+      ],
+      "durations_hours": {
+        "acute_tubular_injury": [
+          12.0,
+          120
+        ],
+        "renal_hypoperfusion": [
+          12.0,
+          120
+        ],
+        "volume_depletion": [
+          12.0,
+          120
+        ]
+      },
+      "exposures": {},
+      "label": "Acute kidney injury",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "acute_tubular_injury": [
+          0.5,
+          0.95
+        ],
+        "renal_hypoperfusion": [
+          0.3,
+          0.8
+        ],
+        "volume_depletion": [
+          0.3,
+          0.8
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "alveolar_hypoventilation": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "alveolar_hypoventilation"
+      ],
+      "durations_hours": {
+        "alveolar_hypoventilation": [
+          6.0,
+          72
+        ]
+      },
+      "exposures": {},
+      "label": "Alveolar hypoventilation",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "alveolar_hypoventilation": [
+          0.5,
+          0.95
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "anaemia_of_inflammation": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "chronic_inflammation"
+      ],
+      "durations_hours": {
+        "chronic_inflammation": [
+          2190.0,
+          26280.0
+        ]
+      },
+      "exposures": {},
+      "label": "Anaemia of chronic inflammation",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "chronic_inflammation": [
+          0.62,
+          0.95
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "biliary_obstruction": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "cholestasis"
+      ],
+      "durations_hours": {
+        "cholestasis": [
+          168.0,
+          1460.0
+        ]
+      },
+      "exposures": {},
+      "label": "Biliary obstruction",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "cholestasis": [
+          0.55,
+          0.95
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "chronic_kidney_disease": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "chronic_nephropathy"
+      ],
+      "durations_hours": {
+        "chronic_nephropathy": [
+          8760.0,
+          70080.0
+        ]
+      },
+      "exposures": {
+        "established_diabetes": [
+          0.0,
+          1.0
+        ],
+        "established_kidney_disease": [
+          1.0,
+          1.0
+        ]
+      },
+      "label": "Chronic kidney disease",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "chronic_nephropathy": [
+          0.5,
+          0.95
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "cobalamin_deficiency": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "cobalamin_deficiency"
+      ],
+      "durations_hours": {
+        "cobalamin_deficiency": [
+          4380.0,
+          35040.0
+        ]
+      },
+      "exposures": {},
+      "label": "Vitamin B12 deficiency",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "cobalamin_deficiency": [
+          0.55,
+          1.0
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "community_acquired_pneumonia": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "pneumonic_consolidation"
+      ],
+      "durations_hours": {
+        "pneumonic_consolidation": [
+          24.0,
+          240
+        ]
+      },
+      "exposures": {
+        "pack_years": [
+          0.0,
+          35.0
+        ]
+      },
+      "label": "Community-acquired pneumonia",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "pneumonic_consolidation": [
+          0.5,
+          0.95
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "diabetic_ketoacidosis": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "ketoacidosis",
+        "insulin_deficiency"
+      ],
+      "durations_hours": {
+        "insulin_deficiency": [
+          8.0,
+          72.0
+        ],
+        "ketoacidosis": [
+          8.0,
+          72.0
+        ],
+        "volume_depletion": [
+          8.0,
+          72.0
+        ]
+      },
+      "exposures": {
+        "established_diabetes": [
+          1.0,
+          1.0
+        ]
+      },
+      "label": "Diabetic ketoacidosis",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "insulin_deficiency": [
+          0.6,
+          1.0
+        ],
+        "ketoacidosis": [
+          0.5,
+          0.95
+        ],
+        "volume_depletion": [
+          0.3,
+          0.8
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "folate_deficiency": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "folate_deficiency"
+      ],
+      "durations_hours": {
+        "alcohol_exposure": [
+          1460.0,
+          17520.0
+        ],
+        "folate_deficiency": [
+          1460.0,
+          17520.0
+        ]
+      },
+      "exposures": {
+        "alcohol_units_per_week": [
+          25.0,
+          60.0
+        ]
+      },
+      "label": "Folate deficiency",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "alcohol_exposure": [
+          0.3,
+          0.8
+        ],
+        "folate_deficiency": [
+          0.75,
+          1.0
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "gastric_acid_loss": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "gastric_acid_loss"
+      ],
+      "durations_hours": {
+        "gastric_acid_loss": [
+          24.0,
+          168.0
+        ],
+        "volume_depletion": [
+          24.0,
+          168.0
+        ]
+      },
+      "exposures": {},
+      "label": "Metabolic alkalosis from gastric acid loss",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "gastric_acid_loss": [
+          0.5,
+          0.95
+        ],
+        "volume_depletion": [
+          0.3,
+          0.8
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "gastrointestinal_alkali_loss": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "gastrointestinal_alkali_loss"
+      ],
+      "durations_hours": {
+        "gastrointestinal_alkali_loss": [
+          24.0,
+          168.0
+        ],
+        "volume_depletion": [
+          24.0,
+          168.0
+        ]
+      },
+      "exposures": {},
+      "label": "Normal anion gap acidosis from gastrointestinal alkali loss",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "gastrointestinal_alkali_loss": [
+          0.5,
+          0.95
+        ],
+        "volume_depletion": [
+          0.3,
+          0.8
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "haemolytic_anaemia": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "haemolysis"
+      ],
+      "durations_hours": {
+        "haemolysis": [
+          48,
+          504.0
+        ]
+      },
+      "exposures": {},
+      "label": "Haemolytic anaemia",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "haemolysis": [
+          0.5,
+          1.0
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "hypothyroidism": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "hypothyroidism"
+      ],
+      "durations_hours": {
+        "hypothyroidism": [
+          4380.0,
+          35040.0
+        ]
+      },
+      "exposures": {},
+      "label": "Primary hypothyroidism",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "hypothyroidism": [
+          0.55,
+          1.0
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "iron_deficiency_anaemia": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "iron_deficiency"
+      ],
+      "durations_hours": {
+        "iron_deficiency": [
+          4380.0,
+          26280.0
+        ],
+        "menstrual_iron_loss": [
+          4380.0,
+          26280.0
+        ]
+      },
+      "exposures": {
+        "menstrual_blood_loss": [
+          0.5,
+          1.0
+        ]
+      },
+      "label": "Iron deficiency anaemia",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "iron_deficiency": [
+          0.55,
+          1.0
+        ],
+        "menstrual_iron_loss": [
+          0.3,
+          0.9
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "iron_deficiency_from_gut_loss": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "iron_deficiency",
+        "chronic_blood_loss"
+      ],
+      "durations_hours": {
+        "chronic_blood_loss": [
+          2190.0,
+          17520.0
+        ],
+        "iron_deficiency": [
+          4380.0,
+          26280.0
+        ]
+      },
+      "exposures": {},
+      "label": "Iron deficiency anaemia from gastrointestinal blood loss",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "chronic_blood_loss": [
+          0.25,
+          0.7
+        ],
+        "iron_deficiency": [
+          0.6,
+          1.0
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "lactic_acidosis": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "lactic_acidosis"
+      ],
+      "durations_hours": {
+        "lactic_acidosis": [
+          4.0,
+          48.0
+        ],
+        "systemic_infection": [
+          12.0,
+          120
+        ]
+      },
+      "exposures": {},
+      "label": "Lactic acidosis",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "lactic_acidosis": [
+          0.5,
+          0.95
+        ],
+        "systemic_infection": [
+          0.4,
+          0.9
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "marrow_suppression": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "marrow_suppression"
+      ],
+      "durations_hours": {
+        "marrow_suppression": [
+          336.0,
+          4380.0
+        ]
+      },
+      "exposures": {},
+      "label": "Marrow suppression",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "marrow_suppression": [
+          0.7,
+          0.95
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "primary_adrenal_insufficiency": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "primary_adrenal_insufficiency"
+      ],
+      "durations_hours": {
+        "primary_adrenal_insufficiency": [
+          730.0,
+          17520.0
+        ]
+      },
+      "exposures": {},
+      "label": "Primary adrenal insufficiency",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "primary_adrenal_insufficiency": [
+          0.5,
+          1.0
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "protein_energy_undernutrition": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "protein_energy_undernutrition"
+      ],
+      "durations_hours": {
+        "protein_energy_undernutrition": [
+          1460.0,
+          17520.0
+        ]
+      },
+      "exposures": {
+        "dietary_iron_restriction": [
+          0.3,
+          1.0
+        ]
+      },
+      "label": "Protein-energy undernutrition",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "protein_energy_undernutrition": [
+          0.78,
+          0.95
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "sodium_depletion": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "sodium_depletion"
+      ],
+      "durations_hours": {
+        "sodium_depletion": [
+          24.0,
+          168.0
+        ],
+        "volume_depletion": [
+          24.0,
+          168.0
+        ]
+      },
+      "exposures": {},
+      "label": "Hypovolaemic hyponatraemia from sodium loss",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "sodium_depletion": [
+          0.55,
+          0.95
+        ],
+        "volume_depletion": [
+          0.45,
+          0.9
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "systolic_heart_failure": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "systolic_dysfunction"
+      ],
+      "durations_hours": {
+        "impaired_filling": [
+          730.0,
+          26280.0
+        ],
+        "pulmonary_congestion": [
+          24.0,
+          730.0
+        ],
+        "systolic_dysfunction": [
+          730.0,
+          26280.0
+        ]
+      },
+      "exposures": {
+        "established_heart_failure": [
+          0.0,
+          1.0
+        ],
+        "pack_years": [
+          0.0,
+          40.0
+        ]
+      },
+      "label": "Heart failure with reduced ejection fraction",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "impaired_filling": [
+          0.2,
+          0.6
+        ],
+        "pulmonary_congestion": [
+          0.4,
+          0.9
+        ],
+        "systolic_dysfunction": [
+          0.5,
+          0.9
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "thyrotoxicosis": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "thyrotoxicosis"
+      ],
+      "durations_hours": {
+        "thyrotoxicosis": [
+          1460.0,
+          17520.0
+        ]
+      },
+      "exposures": {},
+      "label": "Thyrotoxicosis",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "thyrotoxicosis": [
+          0.5,
+          1.0
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    },
+    "water_retention_hyponatraemia": {
+      "available_panels": [
+        "wb_abg",
+        "wb_basal_adrenal_markers",
+        "wb_bilirubin_fractionation",
+        "wb_cbc",
+        "wb_chemistry",
+        "wb_coagulation",
+        "wb_echo_measurements",
+        "wb_haematinics",
+        "wb_haemolysis_markers",
+        "wb_inflammatory_markers",
+        "wb_iron_studies",
+        "wb_ketone_markers",
+        "wb_liver_enzymes",
+        "wb_natriuretic_peptide",
+        "wb_respiratory_function",
+        "wb_sodium_osmolality",
+        "wb_thyroid_function",
+        "wb_urinalysis",
+        "wb_urine_chemistry"
+      ],
+      "defining": [
+        "water_retention"
+      ],
+      "durations_hours": {
+        "water_retention": [
+          72,
+          730.0
+        ]
+      },
+      "exposures": {
+        "pack_years": [
+          0.0,
+          45.0
+        ]
+      },
+      "label": "Hyponatraemia from water retention",
+      "limitation": "Severity and duration ranges are authored fictional parameters.",
+      "mechanisms": {
+        "water_retention": [
+          0.5,
+          0.95
+        ]
+      },
+      "source": "whole_body_catalogue_v18.py"
+    }
+  },
+  "focused_v19": {
+    "extra_panels": {
+      "ferritin": [
+        [
+          "ferritin",
+          "Ferritin",
+          "ug/L",
+          1,
+          "15-150"
+        ]
+      ],
+      "nutritional_functional_markers": [
+        [
+          "mma",
+          "Methylmalonic acid",
+          "umol/L",
+          3,
+          "Context dependent"
+        ],
+        [
+          "homocysteine",
+          "Homocysteine",
+          "umol/L",
+          1,
+          "Context dependent"
+        ],
+        [
+          "creatinine",
+          "Creatinine",
+          "umol/L",
+          0,
+          "Context dependent"
+        ]
+      ],
+      "nutritional_vitamin_markers": [
+        [
+          "serum_b12",
+          "Vitamin B12",
+          "pmol/L",
+          1,
+          "Assay dependent"
+        ]
+      ]
+    },
+    "panel_map": {
+      "abg": "abg",
+      "bnp": "natriuretic_peptide",
+      "cbc": "cbc",
+      "chemistry": "chemistry",
+      "crp": "inflammatory_markers",
+      "echo_measurements": "echo_measurements",
+      "ferritin": null,
+      "iron_studies": "iron_studies",
+      "nutritional_functional_markers": null,
+      "nutritional_vitamin_markers": null
+    },
+    "patterns": [
+      {
+        "labels": [
+          "iron_deficiency_anemia",
+          "anemia_of_inflammation"
+        ],
+        "patient_spec": {
+          "constitution": {
+            "age_years": 38,
+            "baselines": {},
+            "height_cm": 165.0,
+            "sex": "female",
+            "weight_kg": 68.0
+          },
+          "disease": {
+            "elapsed_hours": 8760,
+            "mechanisms": {
+              "chronic_inflammation": 0.528,
+              "iron_deficiency": 0.912
+            }
+          },
+          "exposures": {},
+          "spec_schema": "whole-body-spec/1"
+        },
+        "seed": 0,
+        "source": "whole_body_cases.SCENARIOS"
+      },
+      {
+        "labels": [
+          "chronic_kidney_disease",
+          "renal_anemia"
+        ],
+        "patient_spec": {
+          "constitution": {
+            "age_years": 45,
+            "baselines": {},
+            "height_cm": 165.0,
+            "sex": "female",
+            "weight_kg": 68.0
+          },
+          "disease": {
+            "elapsed_hours": 8760,
+            "mechanisms": {}
+          },
+          "exposures": {
+            "established_kidney_disease": 0.85
+          },
+          "spec_schema": "whole-body-spec/1"
+        },
+        "seed": 1,
+        "source": "whole_body_cases.SCENARIOS"
+      },
+      {
+        "labels": [
+          "heart_failure",
+          "renal_hypoperfusion"
+        ],
+        "patient_spec": {
+          "constitution": {
+            "age_years": 52,
+            "baselines": {},
+            "height_cm": 165.0,
+            "sex": "female",
+            "weight_kg": 68.0
+          },
+          "disease": {
+            "elapsed_hours": 48,
+            "mechanisms": {
+              "impaired_filling": 0.336,
+              "systolic_dysfunction": 0.816
+            }
+          },
+          "exposures": {},
+          "spec_schema": "whole-body-spec/1"
+        },
+        "seed": 2,
+        "source": "whole_body_cases.SCENARIOS"
+      },
+      {
+        "labels": [
+          "metabolic_acidosis",
+          "impaired_respiratory_compensation"
+        ],
+        "patient_spec": {
+          "constitution": {
+            "age_years": 59,
+            "baselines": {},
+            "height_cm": 165.0,
+            "sex": "female",
+            "weight_kg": 68.0
+          },
+          "disease": {
+            "elapsed_hours": 48,
+            "mechanisms": {
+              "alveolar_hypoventilation": 0.768,
+              "lactic_acidosis": 0.864
+            }
+          },
+          "exposures": {},
+          "spec_schema": "whole-body-spec/1"
+        },
+        "seed": 3,
+        "source": "whole_body_cases.SCENARIOS"
+      },
+      {
+        "labels": [
+          "cobalamin_deficit_pattern",
+          "renal_marker_clearance_confound"
+        ],
+        "patient_spec": {
+          "constitution": {
+            "age_years": 66,
+            "baselines": {},
+            "height_cm": 165.0,
+            "sex": "female",
+            "weight_kg": 68.0
+          },
+          "disease": {
+            "elapsed_hours": 8760,
+            "mechanisms": {
+              "cobalamin_deficiency": 0.816
+            }
+          },
+          "exposures": {
+            "established_kidney_disease": 0.8
+          },
+          "spec_schema": "whole-body-spec/1"
+        },
+        "seed": 4,
+        "source": "whole_body_cases.SCENARIOS"
+      }
+    ],
+    "source": "whole_body_cases.py"
+  },
+  "mechanisms": {
+    "acute_blood_loss": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "blood_loss_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "acute_tubular_injury": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "tubular_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "airway_obstruction": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "obstruction_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "alcohol_exposure": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "alcohol_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.22,
+          "target": "hepatocellular_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "alveolar_hypoventilation": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "hypoventilation_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "central_adrenal_insufficiency": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "acth_suppression_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.85,
+          "target": "cortisol_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.45,
+          "target": "water_retention_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "cholestasis": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "cholestasis_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "chronic_blood_loss": {
+      "clock_domains": [
+        "acute_hours",
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 0.15,
+          "target": "blood_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.8,
+          "target": "iron_deficit_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "chronic_inflammation": {
+      "clock_domains": [
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "inflammation_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "chronic_nephropathy": {
+      "clock_domains": [
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "nephron_loss_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "cobalamin_deficiency": {
+      "clock_domains": [
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "cobalamin_deficit_load",
+          "unit": "1"
+        },
+        {
+          "change": 1.0,
+          "target": "megaloblastic_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "dietary_iron_restriction": {
+      "clock_domains": [
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 0.45,
+          "target": "iron_deficit_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "folate_deficiency": {
+      "clock_domains": [
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "folate_deficit_load",
+          "unit": "1"
+        },
+        {
+          "change": 1.0,
+          "target": "megaloblastic_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "free_water_loss": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "free_water_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.3,
+          "target": "volume_loss_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "gastric_acid_loss": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "acid_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.25,
+          "target": "sodium_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.5,
+          "target": "volume_loss_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "gastrointestinal_alkali_loss": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "bicarbonate_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.3,
+          "target": "sodium_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.45,
+          "target": "volume_loss_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "haemolysis": {
+      "clock_domains": [
+        "haemolysis_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "haemolysis_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "hepatic_synthetic_failure": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "synthetic_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "hepatocellular_injury": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "hepatocellular_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "hypothyroidism": {
+      "clock_domains": [
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "thyroid_deficit_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "impaired_filling": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "filling_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "insulin_deficiency": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "insulin_deficit_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "iron_deficiency": {
+      "clock_domains": [
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "iron_deficit_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "ketoacidosis": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 0.3,
+          "target": "free_water_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.9,
+          "target": "insulin_deficit_load",
+          "unit": "1"
+        },
+        {
+          "change": 1.0,
+          "target": "ketone_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.45,
+          "target": "volume_loss_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "lactic_acidosis": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "lactate_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "marrow_suppression": {
+      "clock_domains": [
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "marrow_suppression_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "menstrual_iron_loss": {
+      "clock_domains": [
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 0.5,
+          "target": "iron_deficit_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "pneumonic_consolidation": {
+      "clock_domains": [
+        "acute_hours",
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "consolidation_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.85,
+          "target": "infection_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.8,
+          "target": "inflammation_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "pregnancy": {
+      "clock_domains": [
+        "acute_hours",
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 0.3,
+          "target": "iron_deficit_load",
+          "unit": "1"
+        },
+        {
+          "change": 1.0,
+          "target": "plasma_expansion_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "primary_adrenal_insufficiency": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "acth_release_load",
+          "unit": "1"
+        },
+        {
+          "change": 1.0,
+          "target": "aldosterone_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 1.0,
+          "target": "cortisol_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.35,
+          "target": "volume_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.5,
+          "target": "water_retention_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "protein_energy_undernutrition": {
+      "clock_domains": [
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 0.25,
+          "target": "iron_deficit_load",
+          "unit": "1"
+        },
+        {
+          "change": 1.0,
+          "target": "undernutrition_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "pulmonary_congestion": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "congestion_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "renal_hypoperfusion": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "perfusion_loss_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "sodium_depletion": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "sodium_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.5,
+          "target": "volume_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.45,
+          "target": "water_retention_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "systemic_infection": {
+      "clock_domains": [
+        "acute_hours",
+        "marrow_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "infection_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.8,
+          "target": "inflammation_load",
+          "unit": "1"
+        },
+        {
+          "change": 0.35,
+          "target": "lactate_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "systolic_dysfunction": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "systolic_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "thyrotoxicosis": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "thyroid_excess_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "tobacco_exposure": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 0.35,
+          "target": "obstruction_load",
+          "unit": "1"
+        },
+        {
+          "change": 1.0,
+          "target": "tobacco_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "volume_depletion": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 1.0,
+          "target": "volume_loss_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    },
+    "water_retention": {
+      "clock_domains": [
+        "acute_hours"
+      ],
+      "effects": [
+        {
+          "change": 0.3,
+          "target": "sodium_loss_load",
+          "unit": "1"
+        },
+        {
+          "change": 1.0,
+          "target": "water_retention_load",
+          "unit": "1"
+        }
+      ],
+      "source": "body_model._MECHANISM_EFFECTS"
+    }
+  },
+  "model": "whole-body/1",
+  "panels_v18": {
+    "wb_abg": {
+      "label": "Arterial blood gas",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "arterial_ph",
+          "decimal_places": 3,
+          "display_unit": "1",
+          "graph_unit": "1",
+          "inputs": [
+            "bicarbonate",
+            "arterial_pco2"
+          ],
+          "kind": "graph_derived",
+          "label": "Arterial pH",
+          "reference_interval": "7.35-7.45",
+          "source": "body_model.arterial_ph"
+        },
+        {
+          "code": "arterial_pco2",
+          "decimal_places": 1,
+          "display_unit": "mmHg",
+          "graph_unit": "mmHg",
+          "inputs": [
+            "bicarbonate",
+            "baseline_bicarbonate",
+            "ventilatory_capacity",
+            "hypoventilation_drive",
+            "obstruction_drive",
+            "hypoxic_drive",
+            "infection_drive",
+            "respiratory_fatigue"
+          ],
+          "kind": "graph_derived",
+          "label": "PaCO2",
+          "reference_interval": "35-45",
+          "source": "body_model.arterial_pco2"
+        },
+        {
+          "code": "arterial_po2",
+          "decimal_places": 1,
+          "display_unit": "mmHg",
+          "graph_unit": "mmHg",
+          "inputs": [
+            "alveolar_po2",
+            "alveolar_arterial_gradient"
+          ],
+          "kind": "graph_derived",
+          "label": "PaO2",
+          "reference_interval": "75-100",
+          "source": "body_model.arterial_po2"
+        },
+        {
+          "code": "bicarbonate",
+          "decimal_places": 1,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "baseline_bicarbonate",
+            "ketones",
+            "lactate",
+            "uraemic_acid_load",
+            "bicarbonate_loss_drive",
+            "acid_loss_drive",
+            "aldosterone_loss_drive",
+            "retention_progress"
+          ],
+          "kind": "graph_derived",
+          "label": "Calculated bicarbonate",
+          "reference_interval": "22-26",
+          "source": "body_model.bicarbonate"
+        },
+        {
+          "code": "arterial_saturation",
+          "decimal_places": 1,
+          "display_unit": "%",
+          "graph_unit": "%",
+          "inputs": [
+            "arterial_po2",
+            "p50"
+          ],
+          "kind": "graph_derived",
+          "label": "Arterial oxygen saturation",
+          "reference_interval": "95-100",
+          "source": "body_model.arterial_saturation"
+        },
+        {
+          "code": "lactate",
+          "decimal_places": 2,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "lactate_drive",
+            "stroke_volume_ratio",
+            "circulating_volume_ratio",
+            "infection_drive",
+            "hepatocellular_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Lactate",
+          "reference_interval": "0.5-1.6",
+          "source": "body_model.lactate"
+        }
+      ],
+      "method": "whole-body-abg/1",
+      "release_delay_ms": 600000
+    },
+    "wb_basal_adrenal_markers": {
+      "label": "Basal adrenal markers",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "cortisol",
+          "decimal_places": 0,
+          "display_unit": "nmol/L",
+          "graph_unit": "nmol/L",
+          "inputs": [
+            "baseline_cortisol",
+            "cortisol_loss_drive",
+            "infection_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Morning cortisol",
+          "reference_interval": "Context dependent",
+          "source": "body_model.cortisol"
+        },
+        {
+          "code": "corticotropin",
+          "decimal_places": 0,
+          "display_unit": "ng/L",
+          "graph_unit": "ng/L",
+          "inputs": [
+            "baseline_corticotropin",
+            "acth_release_drive",
+            "acth_suppression_drive",
+            "infection_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "ACTH",
+          "reference_interval": "7-63",
+          "source": "body_model.corticotropin"
+        },
+        {
+          "code": "aldosterone",
+          "decimal_places": 0,
+          "display_unit": "pmol/L",
+          "graph_unit": "pmol/L",
+          "inputs": [
+            "baseline_aldosterone",
+            "aldosterone_loss_drive",
+            "volume_loss_drive",
+            "potassium",
+            "baseline_potassium"
+          ],
+          "kind": "graph_derived",
+          "label": "Aldosterone",
+          "reference_interval": "Context dependent",
+          "source": "body_model.aldosterone"
+        },
+        {
+          "code": "renin_activity",
+          "decimal_places": 2,
+          "display_unit": "ug/L/h",
+          "graph_unit": "ug/L/h",
+          "inputs": [
+            "aldosterone_loss_drive",
+            "volume_loss_drive",
+            "sodium_avidity",
+            "nephron_loss_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Plasma renin activity",
+          "reference_interval": "Context dependent",
+          "source": "body_model.renin_activity"
+        }
+      ],
+      "method": "whole-body-basal-adrenal-markers/1",
+      "release_delay_ms": 7200000
+    },
+    "wb_bilirubin_fractionation": {
+      "label": "Bilirubin fractionation",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "total_bilirubin",
+          "decimal_places": 1,
+          "display_unit": "umol/L",
+          "graph_unit": "umol/L",
+          "inputs": [
+            "conjugated_bilirubin",
+            "unconjugated_bilirubin"
+          ],
+          "kind": "graph_derived",
+          "label": "Total bilirubin",
+          "reference_interval": "under 21",
+          "source": "body_model.total_bilirubin"
+        },
+        {
+          "code": "conjugated_bilirubin",
+          "decimal_places": 1,
+          "display_unit": "umol/L",
+          "graph_unit": "umol/L",
+          "inputs": [
+            "baseline_bilirubin",
+            "cholestasis_drive",
+            "hepatocellular_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Conjugated bilirubin",
+          "reference_interval": "under 7",
+          "source": "body_model.conjugated_bilirubin"
+        },
+        {
+          "code": "unconjugated_bilirubin",
+          "decimal_places": 1,
+          "display_unit": "umol/L",
+          "graph_unit": "umol/L",
+          "inputs": [
+            "baseline_bilirubin",
+            "haemolysis_drive",
+            "hepatic_function"
+          ],
+          "kind": "graph_derived",
+          "label": "Unconjugated bilirubin",
+          "reference_interval": "under 17",
+          "source": "body_model.unconjugated_bilirubin"
+        }
+      ],
+      "method": "whole-body-bilirubin-fractionation/1",
+      "release_delay_ms": 1800000
+    },
+    "wb_cbc": {
+      "label": "Full blood count",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "haemoglobin",
+          "decimal_places": 0,
+          "display_unit": "g/L",
+          "graph_unit": "g/L",
+          "inputs": [
+            "baseline_haemoglobin",
+            "red_cell_mass_ratio",
+            "dilution_factor"
+          ],
+          "kind": "graph_derived",
+          "label": "Haemoglobin",
+          "reference_interval": {
+            "female": "120-160",
+            "male": "130-170"
+          },
+          "source": "body_model.haemoglobin"
+        },
+        {
+          "code": "mcv",
+          "decimal_places": 1,
+          "display_unit": "fL",
+          "graph_unit": "fL",
+          "inputs": [
+            "baseline_mcv",
+            "iron_stores",
+            "megaloblastic_drive",
+            "alcohol_drive",
+            "inflammation_drive",
+            "thyroid_deficit_drive",
+            "anaemia_progress"
+          ],
+          "kind": "graph_derived",
+          "label": "MCV",
+          "reference_interval": "80-100",
+          "source": "body_model.mcv"
+        },
+        {
+          "code": "white_cells",
+          "decimal_places": 1,
+          "display_unit": "10^9/L",
+          "graph_unit": "10^9/L",
+          "inputs": [
+            "baseline_white_cells",
+            "infection_drive",
+            "inflammation_drive",
+            "marrow_suppression_drive",
+            "cortisol_loss_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "White cell count",
+          "reference_interval": "4-11",
+          "source": "body_model.white_cells"
+        },
+        {
+          "code": "neutrophil_count",
+          "decimal_places": 1,
+          "display_unit": "10^9/L",
+          "graph_unit": null,
+          "inputs": null,
+          "kind": "calculated_projection",
+          "label": "Neutrophils",
+          "reference_interval": "2-7.5",
+          "source": "body_observations._COMPUTED"
+        },
+        {
+          "code": "red_cells",
+          "decimal_places": 2,
+          "display_unit": "10^12/L",
+          "graph_unit": "10^12/L",
+          "inputs": [
+            "haemoglobin",
+            "mcv",
+            "mchc"
+          ],
+          "kind": "graph_derived",
+          "label": "Red cell count",
+          "reference_interval": {
+            "female": "3.8-5.2",
+            "male": "4.3-5.7"
+          },
+          "source": "body_model.red_cells"
+        },
+        {
+          "code": "haematocrit",
+          "decimal_places": 1,
+          "display_unit": "%",
+          "graph_unit": "%",
+          "inputs": [
+            "red_cells",
+            "mcv"
+          ],
+          "kind": "graph_derived",
+          "label": "Haematocrit",
+          "reference_interval": {
+            "female": "36-46",
+            "male": "40-50"
+          },
+          "source": "body_model.haematocrit"
+        },
+        {
+          "code": "mch",
+          "decimal_places": 1,
+          "display_unit": "pg",
+          "graph_unit": "pg",
+          "inputs": [
+            "haemoglobin",
+            "red_cells"
+          ],
+          "kind": "graph_derived",
+          "label": "MCH",
+          "reference_interval": "27-33",
+          "source": "body_model.mch"
+        },
+        {
+          "code": "mchc",
+          "decimal_places": 0,
+          "display_unit": "g/L",
+          "graph_unit": "g/L",
+          "inputs": [
+            "iron_stores",
+            "megaloblastic_drive",
+            "anaemia_progress"
+          ],
+          "kind": "graph_derived",
+          "label": "MCHC",
+          "reference_interval": "320-360",
+          "source": "body_model.mchc"
+        },
+        {
+          "code": "platelets",
+          "decimal_places": 0,
+          "display_unit": "10^9/L",
+          "graph_unit": "10^9/L",
+          "inputs": [
+            "baseline_platelets",
+            "iron_stores",
+            "inflammation_drive",
+            "synthetic_drive",
+            "marrow_suppression_drive",
+            "infection_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Platelet count",
+          "reference_interval": "150-400",
+          "source": "body_model.platelets"
+        },
+        {
+          "code": "red_cell_distribution_width",
+          "decimal_places": 1,
+          "display_unit": "%",
+          "graph_unit": "%",
+          "inputs": [
+            "baseline_cell_width",
+            "iron_stores",
+            "megaloblastic_drive",
+            "haemolysis_drive",
+            "reticulocyte_fraction",
+            "anaemia_progress"
+          ],
+          "kind": "graph_derived",
+          "label": "RDW",
+          "reference_interval": "11.5-14.5",
+          "source": "body_model.red_cell_distribution_width"
+        },
+        {
+          "code": "reticulocyte_fraction",
+          "decimal_places": 2,
+          "display_unit": "%",
+          "graph_unit": "%",
+          "inputs": [
+            "haemolysis_drive",
+            "blood_loss_drive",
+            "plasma_refill",
+            "iron_availability",
+            "marrow_suppression_drive",
+            "megaloblastic_drive",
+            "marrow_turnover"
+          ],
+          "kind": "graph_derived",
+          "label": "Reticulocytes",
+          "reference_interval": "0.5-2.5",
+          "source": "body_model.reticulocyte_fraction"
+        }
+      ],
+      "method": "whole-body-cbc/1",
+      "release_delay_ms": 900000
+    },
+    "wb_chemistry": {
+      "label": "Chemistry",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "sodium",
+          "decimal_places": 0,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "tonicity_sodium",
+            "glucose_excess",
+            "glucose",
+            "baseline_glucose"
+          ],
+          "kind": "graph_derived",
+          "label": "Sodium",
+          "reference_interval": "135-145",
+          "source": "body_model.sodium"
+        },
+        {
+          "code": "potassium",
+          "decimal_places": 2,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "baseline_potassium",
+            "chronic_clearance",
+            "baseline_clearance",
+            "acute_clearance_fraction",
+            "retention_progress",
+            "acidosis_shift",
+            "aldosterone_loss_drive",
+            "insulin_deficit_drive",
+            "acid_loss_drive",
+            "bicarbonate_loss_drive",
+            "haemolysis_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Potassium",
+          "reference_interval": "3.5-5.1",
+          "source": "body_model.potassium"
+        },
+        {
+          "code": "chloride",
+          "decimal_places": 0,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "sodium",
+            "bicarbonate",
+            "unmeasured_anions"
+          ],
+          "kind": "graph_derived",
+          "label": "Chloride",
+          "reference_interval": "98-107",
+          "source": "body_model.chloride"
+        },
+        {
+          "code": "bicarbonate",
+          "decimal_places": 1,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "baseline_bicarbonate",
+            "ketones",
+            "lactate",
+            "uraemic_acid_load",
+            "bicarbonate_loss_drive",
+            "acid_loss_drive",
+            "aldosterone_loss_drive",
+            "retention_progress"
+          ],
+          "kind": "graph_derived",
+          "label": "Serum total CO2",
+          "reference_interval": "22-29",
+          "source": "body_model.bicarbonate"
+        },
+        {
+          "code": "anion_gap",
+          "decimal_places": 1,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "sodium",
+            "chloride",
+            "bicarbonate"
+          ],
+          "kind": "graph_derived",
+          "label": "Anion gap",
+          "reference_interval": "8-16",
+          "source": "body_model.anion_gap"
+        },
+        {
+          "code": "urea",
+          "decimal_places": 1,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "urea_nitrogen"
+          ],
+          "kind": "graph_derived",
+          "label": "Urea",
+          "reference_interval": "3.0-7.0",
+          "source": "body_model.urea"
+        },
+        {
+          "code": "creatinine",
+          "decimal_places": 0,
+          "display_unit": "umol/L",
+          "graph_unit": "umol/L",
+          "inputs": [
+            "steady_creatinine",
+            "chronic_clearance",
+            "effective_clearance",
+            "total_body_water",
+            "acute_hours",
+            "undernutrition_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Creatinine",
+          "reference_interval": {
+            "female": "45-90",
+            "male": "60-110"
+          },
+          "source": "body_model.creatinine"
+        },
+        {
+          "code": "glucose",
+          "decimal_places": 1,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "baseline_glucose",
+            "insulin_deficit_drive",
+            "cortisol_loss_drive",
+            "infection_drive",
+            "undernutrition_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Glucose",
+          "reference_interval": "3.9-7.8",
+          "source": "body_model.glucose"
+        },
+        {
+          "code": "albumin",
+          "decimal_places": 1,
+          "display_unit": "g/L",
+          "graph_unit": "g/L",
+          "inputs": [
+            "baseline_albumin",
+            "synthetic_drive",
+            "undernutrition_drive",
+            "inflammation_drive",
+            "dilution_factor"
+          ],
+          "kind": "graph_derived",
+          "label": "Albumin",
+          "reference_interval": "35-50",
+          "source": "body_model.albumin"
+        },
+        {
+          "code": "total_protein",
+          "decimal_places": 1,
+          "display_unit": "g/L",
+          "graph_unit": "g/L",
+          "inputs": [
+            "albumin",
+            "globulin"
+          ],
+          "kind": "graph_derived",
+          "label": "Total protein",
+          "reference_interval": "60-80",
+          "source": "body_model.total_protein"
+        },
+        {
+          "code": "corrected_calcium",
+          "decimal_places": 2,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "calcium",
+            "albumin"
+          ],
+          "kind": "graph_derived",
+          "label": "Adjusted calcium",
+          "reference_interval": "2.20-2.60",
+          "source": "body_model.corrected_calcium"
+        },
+        {
+          "code": "phosphate",
+          "decimal_places": 2,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "baseline_phosphate",
+            "nephron_loss_drive",
+            "tubular_drive",
+            "undernutrition_drive",
+            "insulin_deficit_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Phosphate",
+          "reference_interval": "0.80-1.50",
+          "source": "body_model.phosphate"
+        },
+        {
+          "code": "magnesium",
+          "decimal_places": 2,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "baseline_magnesium",
+            "undernutrition_drive",
+            "alcohol_drive",
+            "bicarbonate_loss_drive",
+            "nephron_loss_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Magnesium",
+          "reference_interval": "0.70-1.00",
+          "source": "body_model.magnesium"
+        }
+      ],
+      "method": "whole-body-chemistry/1",
+      "release_delay_ms": 1800000
+    },
+    "wb_coagulation": {
+      "label": "Coagulation screen",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "prothrombin_ratio",
+          "decimal_places": 2,
+          "display_unit": "1",
+          "graph_unit": "1",
+          "inputs": [
+            "synthetic_drive",
+            "hepatocellular_drive",
+            "undernutrition_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Prothrombin ratio",
+          "reference_interval": "0.9-1.2",
+          "source": "body_model.prothrombin_ratio"
+        },
+        {
+          "code": "platelets",
+          "decimal_places": 0,
+          "display_unit": "10^9/L",
+          "graph_unit": "10^9/L",
+          "inputs": [
+            "baseline_platelets",
+            "iron_stores",
+            "inflammation_drive",
+            "synthetic_drive",
+            "marrow_suppression_drive",
+            "infection_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Platelet count",
+          "reference_interval": "150-400",
+          "source": "body_model.platelets"
+        }
+      ],
+      "method": "whole-body-coagulation/1",
+      "release_delay_ms": 1800000
+    },
+    "wb_echo_measurements": {
+      "label": "Echocardiogram measurements",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "ejection_fraction",
+          "decimal_places": 0,
+          "display_unit": "%",
+          "graph_unit": "%",
+          "inputs": [
+            "contractility"
+          ],
+          "kind": "graph_derived",
+          "label": "Left ventricular ejection fraction",
+          "reference_interval": "over 50",
+          "source": "body_model.ejection_fraction"
+        },
+        {
+          "code": "filling_ratio_e_over_e_prime",
+          "decimal_places": 1,
+          "display_unit": "1",
+          "graph_unit": "1",
+          "inputs": [
+            "filling_drive",
+            "systolic_drive",
+            "filling_pressure_ratio"
+          ],
+          "kind": "graph_derived",
+          "label": "E/e-prime",
+          "reference_interval": "under 9",
+          "source": "body_model.filling_ratio_e_over_e_prime"
+        }
+      ],
+      "method": "whole-body-echo-measurements/1",
+      "release_delay_ms": 7200000
+    },
+    "wb_haematinics": {
+      "label": "Vitamin B12, folate and metabolites",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "serum_cobalamin",
+          "decimal_places": 0,
+          "display_unit": "pmol/L",
+          "graph_unit": "pmol/L",
+          "inputs": [
+            "baseline_cobalamin",
+            "cobalamin_deficit_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Serum vitamin B12",
+          "reference_interval": "150-650",
+          "source": "body_model.serum_cobalamin"
+        },
+        {
+          "code": "serum_folate",
+          "decimal_places": 1,
+          "display_unit": "nmol/L",
+          "graph_unit": "nmol/L",
+          "inputs": [
+            "baseline_folate",
+            "folate_deficit_drive",
+            "alcohol_drive",
+            "undernutrition_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Serum folate",
+          "reference_interval": "7-45",
+          "source": "body_model.serum_folate"
+        },
+        {
+          "code": "methylmalonic_acid",
+          "decimal_places": 2,
+          "display_unit": "umol/L",
+          "graph_unit": "umol/L",
+          "inputs": [
+            "cobalamin_deficit_drive",
+            "clearance_ratio"
+          ],
+          "kind": "graph_derived",
+          "label": "Methylmalonic acid",
+          "reference_interval": "0.08-0.28",
+          "source": "body_model.methylmalonic_acid"
+        },
+        {
+          "code": "homocysteine",
+          "decimal_places": 1,
+          "display_unit": "umol/L",
+          "graph_unit": "umol/L",
+          "inputs": [
+            "cobalamin_deficit_drive",
+            "folate_deficit_drive",
+            "clearance_ratio"
+          ],
+          "kind": "graph_derived",
+          "label": "Homocysteine",
+          "reference_interval": "5-15",
+          "source": "body_model.homocysteine"
+        }
+      ],
+      "method": "whole-body-haematinics/1",
+      "release_delay_ms": 7200000
+    },
+    "wb_haemolysis_markers": {
+      "label": "Haemolysis markers",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "lactate_dehydrogenase",
+          "decimal_places": 0,
+          "display_unit": "U/L",
+          "graph_unit": "U/L",
+          "inputs": [
+            "haemolysis_drive",
+            "hepatocellular_drive",
+            "consolidation_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Lactate dehydrogenase",
+          "reference_interval": "120-250",
+          "source": "body_model.lactate_dehydrogenase"
+        },
+        {
+          "code": "haptoglobin",
+          "decimal_places": 2,
+          "display_unit": "g/L",
+          "graph_unit": "g/L",
+          "inputs": [
+            "haemolysis_drive",
+            "inflammation_drive",
+            "synthetic_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Haptoglobin",
+          "reference_interval": "0.30-2.00",
+          "source": "body_model.haptoglobin"
+        },
+        {
+          "code": "reticulocyte_fraction",
+          "decimal_places": 2,
+          "display_unit": "%",
+          "graph_unit": "%",
+          "inputs": [
+            "haemolysis_drive",
+            "blood_loss_drive",
+            "plasma_refill",
+            "iron_availability",
+            "marrow_suppression_drive",
+            "megaloblastic_drive",
+            "marrow_turnover"
+          ],
+          "kind": "graph_derived",
+          "label": "Reticulocytes",
+          "reference_interval": "0.5-2.5",
+          "source": "body_model.reticulocyte_fraction"
+        },
+        {
+          "code": "unconjugated_bilirubin",
+          "decimal_places": 1,
+          "display_unit": "umol/L",
+          "graph_unit": "umol/L",
+          "inputs": [
+            "baseline_bilirubin",
+            "haemolysis_drive",
+            "hepatic_function"
+          ],
+          "kind": "graph_derived",
+          "label": "Unconjugated bilirubin",
+          "reference_interval": "under 17",
+          "source": "body_model.unconjugated_bilirubin"
+        }
+      ],
+      "method": "whole-body-haemolysis-markers/1",
+      "release_delay_ms": 3600000
+    },
+    "wb_inflammatory_markers": {
+      "label": "Inflammatory markers",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "c_reactive_protein",
+          "decimal_places": 1,
+          "display_unit": "mg/L",
+          "graph_unit": "mg/L",
+          "inputs": [
+            "inflammation_drive",
+            "infection_drive",
+            "consolidation_drive",
+            "synthetic_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "C-reactive protein",
+          "reference_interval": "under 5",
+          "source": "body_model.c_reactive_protein"
+        },
+        {
+          "code": "white_cells",
+          "decimal_places": 1,
+          "display_unit": "10^9/L",
+          "graph_unit": "10^9/L",
+          "inputs": [
+            "baseline_white_cells",
+            "infection_drive",
+            "inflammation_drive",
+            "marrow_suppression_drive",
+            "cortisol_loss_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "White cell count",
+          "reference_interval": "4-11",
+          "source": "body_model.white_cells"
+        }
+      ],
+      "method": "whole-body-inflammatory-markers/1",
+      "release_delay_ms": 1800000
+    },
+    "wb_iron_studies": {
+      "label": "Iron studies",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "ferritin",
+          "decimal_places": 1,
+          "display_unit": "ug/L",
+          "graph_unit": "ug/L",
+          "inputs": [
+            "baseline_ferritin",
+            "iron_stores",
+            "inflammation_drive",
+            "hepatocellular_drive",
+            "infection_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Ferritin",
+          "reference_interval": "15-150",
+          "source": "body_model.ferritin"
+        },
+        {
+          "code": "serum_iron",
+          "decimal_places": 1,
+          "display_unit": "umol/L",
+          "graph_unit": "umol/L",
+          "inputs": [
+            "baseline_serum_iron",
+            "iron_availability",
+            "inflammation_drive",
+            "infection_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Serum iron",
+          "reference_interval": "11-30",
+          "source": "body_model.serum_iron"
+        },
+        {
+          "code": "transferrin",
+          "decimal_places": 2,
+          "display_unit": "g/L",
+          "graph_unit": "g/L",
+          "inputs": [
+            "baseline_transferrin",
+            "iron_stores",
+            "inflammation_drive",
+            "undernutrition_drive",
+            "synthetic_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Transferrin",
+          "reference_interval": "2.0-3.6",
+          "source": "body_model.transferrin"
+        },
+        {
+          "code": "total_iron_binding_capacity",
+          "decimal_places": 1,
+          "display_unit": "umol/L",
+          "graph_unit": "umol/L",
+          "inputs": [
+            "transferrin"
+          ],
+          "kind": "graph_derived",
+          "label": "Total iron binding capacity",
+          "reference_interval": "45-80",
+          "source": "body_model.total_iron_binding_capacity"
+        },
+        {
+          "code": "transferrin_saturation",
+          "decimal_places": 1,
+          "display_unit": "%",
+          "graph_unit": "%",
+          "inputs": [
+            "serum_iron",
+            "total_iron_binding_capacity"
+          ],
+          "kind": "graph_derived",
+          "label": "Transferrin saturation",
+          "reference_interval": "20-45",
+          "source": "body_model.transferrin_saturation"
+        },
+        {
+          "code": "soluble_transferrin_receptor",
+          "decimal_places": 2,
+          "display_unit": "mg/L",
+          "graph_unit": "mg/L",
+          "inputs": [
+            "iron_stores",
+            "haemolysis_drive",
+            "marrow_output"
+          ],
+          "kind": "graph_derived",
+          "label": "Soluble transferrin receptor",
+          "reference_interval": "1.0-3.0",
+          "source": "body_model.soluble_transferrin_receptor"
+        }
+      ],
+      "method": "whole-body-iron-studies/1",
+      "release_delay_ms": 3600000
+    },
+    "wb_ketone_markers": {
+      "label": "Ketones and glucose",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "ketones",
+          "decimal_places": 2,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "ketone_drive",
+            "insulin_deficit_drive",
+            "undernutrition_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Beta-hydroxybutyrate",
+          "reference_interval": "under 0.6",
+          "source": "body_model.ketones"
+        },
+        {
+          "code": "glucose",
+          "decimal_places": 1,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "baseline_glucose",
+            "insulin_deficit_drive",
+            "cortisol_loss_drive",
+            "infection_drive",
+            "undernutrition_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Glucose",
+          "reference_interval": "3.9-7.8",
+          "source": "body_model.glucose"
+        },
+        {
+          "code": "bicarbonate",
+          "decimal_places": 1,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "baseline_bicarbonate",
+            "ketones",
+            "lactate",
+            "uraemic_acid_load",
+            "bicarbonate_loss_drive",
+            "acid_loss_drive",
+            "aldosterone_loss_drive",
+            "retention_progress"
+          ],
+          "kind": "graph_derived",
+          "label": "Serum total CO2",
+          "reference_interval": "22-29",
+          "source": "body_model.bicarbonate"
+        }
+      ],
+      "method": "whole-body-ketone-markers/1",
+      "release_delay_ms": 900000
+    },
+    "wb_liver_enzymes": {
+      "label": "Liver enzymes",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "alanine_aminotransferase",
+          "decimal_places": 0,
+          "display_unit": "U/L",
+          "graph_unit": "U/L",
+          "inputs": [
+            "baseline_alanine_aminotransferase",
+            "hepatocellular_drive",
+            "cholestasis_drive",
+            "congestion_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "ALT",
+          "reference_interval": "under 45",
+          "source": "body_model.alanine_aminotransferase"
+        },
+        {
+          "code": "aspartate_aminotransferase",
+          "decimal_places": 0,
+          "display_unit": "U/L",
+          "graph_unit": "U/L",
+          "inputs": [
+            "alanine_aminotransferase",
+            "alcohol_drive",
+            "haemolysis_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "AST",
+          "reference_interval": "under 40",
+          "source": "body_model.aspartate_aminotransferase"
+        },
+        {
+          "code": "alkaline_phosphatase",
+          "decimal_places": 0,
+          "display_unit": "U/L",
+          "graph_unit": "U/L",
+          "inputs": [
+            "baseline_alkaline_phosphatase",
+            "cholestasis_drive",
+            "hepatocellular_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "ALP",
+          "reference_interval": "40-130",
+          "source": "body_model.alkaline_phosphatase"
+        },
+        {
+          "code": "gamma_glutamyl_transferase",
+          "decimal_places": 0,
+          "display_unit": "U/L",
+          "graph_unit": "U/L",
+          "inputs": [
+            "baseline_gamma_glutamyl_transferase",
+            "cholestasis_drive",
+            "alcohol_drive",
+            "hepatocellular_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "GGT",
+          "reference_interval": "under 60",
+          "source": "body_model.gamma_glutamyl_transferase"
+        },
+        {
+          "code": "albumin",
+          "decimal_places": 1,
+          "display_unit": "g/L",
+          "graph_unit": "g/L",
+          "inputs": [
+            "baseline_albumin",
+            "synthetic_drive",
+            "undernutrition_drive",
+            "inflammation_drive",
+            "dilution_factor"
+          ],
+          "kind": "graph_derived",
+          "label": "Albumin",
+          "reference_interval": "35-50",
+          "source": "body_model.albumin"
+        }
+      ],
+      "method": "whole-body-liver-enzymes/1",
+      "release_delay_ms": 1800000
+    },
+    "wb_natriuretic_peptide": {
+      "label": "Natriuretic peptide",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "natriuretic_peptide",
+          "decimal_places": 0,
+          "display_unit": "pg/mL",
+          "graph_unit": "pg/mL",
+          "inputs": [
+            "baseline_natriuretic_peptide",
+            "filling_pressure_ratio",
+            "age_years",
+            "nephron_loss_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "BNP",
+          "reference_interval": "Context dependent",
+          "source": "body_model.natriuretic_peptide"
+        }
+      ],
+      "method": "whole-body-natriuretic-peptide/1",
+      "release_delay_ms": 3600000
+    },
+    "wb_respiratory_function": {
+      "label": "Respiratory function",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "peak_flow_ratio",
+          "decimal_places": 2,
+          "display_unit": "1",
+          "graph_unit": "1",
+          "inputs": [
+            "obstruction_drive",
+            "age_years"
+          ],
+          "kind": "graph_derived",
+          "label": "Peak flow, fraction of predicted",
+          "reference_interval": "over 0.80",
+          "source": "body_model.peak_flow_ratio"
+        },
+        {
+          "code": "respiratory_rate",
+          "decimal_places": 0,
+          "display_unit": "1/min",
+          "graph_unit": "1/min",
+          "inputs": [
+            "baseline_respiratory_rate",
+            "hypoxic_drive",
+            "acidosis_shift",
+            "temperature",
+            "baseline_temperature",
+            "ventilatory_capacity",
+            "congestion_drive",
+            "obstruction_drive",
+            "hypoventilation_drive",
+            "respiratory_fatigue"
+          ],
+          "kind": "graph_derived",
+          "label": "Respiratory rate",
+          "reference_interval": "12-20",
+          "source": "body_model.respiratory_rate"
+        },
+        {
+          "code": "pulse_oximetry",
+          "decimal_places": 0,
+          "display_unit": "%",
+          "graph_unit": "%",
+          "inputs": [
+            "arterial_saturation"
+          ],
+          "kind": "graph_derived",
+          "label": "Oxygen saturation by probe",
+          "reference_interval": "95-100",
+          "source": "body_model.pulse_oximetry"
+        }
+      ],
+      "method": "whole-body-respiratory-function/1",
+      "release_delay_ms": 1800000
+    },
+    "wb_sodium_osmolality": {
+      "label": "Sodium and osmolality",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "sodium",
+          "decimal_places": 0,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "tonicity_sodium",
+            "glucose_excess",
+            "glucose",
+            "baseline_glucose"
+          ],
+          "kind": "graph_derived",
+          "label": "Sodium",
+          "reference_interval": "135-145",
+          "source": "body_model.sodium"
+        },
+        {
+          "code": "potassium",
+          "decimal_places": 2,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "baseline_potassium",
+            "chronic_clearance",
+            "baseline_clearance",
+            "acute_clearance_fraction",
+            "retention_progress",
+            "acidosis_shift",
+            "aldosterone_loss_drive",
+            "insulin_deficit_drive",
+            "acid_loss_drive",
+            "bicarbonate_loss_drive",
+            "haemolysis_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Potassium",
+          "reference_interval": "3.5-5.1",
+          "source": "body_model.potassium"
+        },
+        {
+          "code": "glucose",
+          "decimal_places": 1,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "baseline_glucose",
+            "insulin_deficit_drive",
+            "cortisol_loss_drive",
+            "infection_drive",
+            "undernutrition_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Glucose",
+          "reference_interval": "3.9-7.8",
+          "source": "body_model.glucose"
+        },
+        {
+          "code": "urea",
+          "decimal_places": 1,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "urea_nitrogen"
+          ],
+          "kind": "graph_derived",
+          "label": "Urea",
+          "reference_interval": "3.0-7.0",
+          "source": "body_model.urea"
+        },
+        {
+          "code": "calculated_osmolarity",
+          "decimal_places": 0,
+          "display_unit": "mOsm/L",
+          "graph_unit": "mOsm/L",
+          "inputs": [
+            "sodium",
+            "glucose",
+            "urea"
+          ],
+          "kind": "graph_derived",
+          "label": "Calculated osmolarity",
+          "reference_interval": "275-295",
+          "source": "body_model.calculated_osmolarity"
+        },
+        {
+          "code": "effective_osmolarity",
+          "decimal_places": 0,
+          "display_unit": "mOsm/L",
+          "graph_unit": "mOsm/L",
+          "inputs": [
+            "sodium",
+            "glucose"
+          ],
+          "kind": "graph_derived",
+          "label": "Effective osmolarity",
+          "reference_interval": "270-290",
+          "source": "body_model.effective_osmolarity"
+        },
+        {
+          "code": "serum_osmolality",
+          "decimal_places": 0,
+          "display_unit": "mOsm/kg",
+          "graph_unit": "mOsm/kg",
+          "inputs": [
+            "calculated_osmolarity",
+            "ketones",
+            "lactate"
+          ],
+          "kind": "graph_derived",
+          "label": "Measured serum osmolality",
+          "reference_interval": "275-295",
+          "source": "body_model.serum_osmolality"
+        }
+      ],
+      "method": "whole-body-sodium-osmolality/1",
+      "release_delay_ms": 1800000
+    },
+    "wb_thyroid_function": {
+      "label": "Thyroid function",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "thyrotropin",
+          "decimal_places": 3,
+          "display_unit": "mIU/L",
+          "graph_unit": "mIU/L",
+          "inputs": [
+            "baseline_thyrotropin",
+            "thyroid_deficit_drive",
+            "thyroid_excess_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "TSH",
+          "reference_interval": "0.4-4.0",
+          "source": "body_model.thyrotropin"
+        },
+        {
+          "code": "free_thyroxine",
+          "decimal_places": 1,
+          "display_unit": "pmol/L",
+          "graph_unit": "pmol/L",
+          "inputs": [
+            "baseline_free_thyroxine",
+            "thyroid_deficit_drive",
+            "thyroid_excess_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Free thyroxine",
+          "reference_interval": "12-22",
+          "source": "body_model.free_thyroxine"
+        }
+      ],
+      "method": "whole-body-thyroid-function/1",
+      "release_delay_ms": 7200000
+    },
+    "wb_urinalysis": {
+      "label": "Urinalysis",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "urine_specific_gravity",
+          "decimal_places": 3,
+          "display_unit": "1",
+          "graph_unit": "1",
+          "inputs": [
+            "urine_osmolality",
+            "glucose_excess"
+          ],
+          "kind": "graph_derived",
+          "label": "Specific gravity",
+          "reference_interval": "1.003-1.030",
+          "source": "body_model.urine_specific_gravity"
+        },
+        {
+          "code": "urine_glucose",
+          "decimal_places": null,
+          "display_unit": "1",
+          "graph_unit": null,
+          "inputs": null,
+          "kind": "categorical_projection",
+          "label": "Glucose",
+          "reference_interval": "negative",
+          "source": "body_observations.categorical"
+        },
+        {
+          "code": "urine_ketones",
+          "decimal_places": null,
+          "display_unit": "1",
+          "graph_unit": null,
+          "inputs": null,
+          "kind": "categorical_projection",
+          "label": "Ketones",
+          "reference_interval": "negative",
+          "source": "body_observations.categorical"
+        },
+        {
+          "code": "urine_protein",
+          "decimal_places": null,
+          "display_unit": "1",
+          "graph_unit": null,
+          "inputs": null,
+          "kind": "categorical_projection",
+          "label": "Protein",
+          "reference_interval": "negative",
+          "source": "body_observations.categorical"
+        },
+        {
+          "code": "urine_bilirubin",
+          "decimal_places": null,
+          "display_unit": "1",
+          "graph_unit": null,
+          "inputs": null,
+          "kind": "categorical_projection",
+          "label": "Bilirubin",
+          "reference_interval": "negative",
+          "source": "body_observations.categorical"
+        },
+        {
+          "code": "urine_blood",
+          "decimal_places": null,
+          "display_unit": "1",
+          "graph_unit": null,
+          "inputs": null,
+          "kind": "categorical_projection",
+          "label": "Blood",
+          "reference_interval": "negative",
+          "source": "body_observations.categorical"
+        }
+      ],
+      "method": "whole-body-urinalysis/1",
+      "release_delay_ms": 900000
+    },
+    "wb_urine_chemistry": {
+      "label": "Urine chemistry",
+      "limitation": "Fictional projection with illustrative reference intervals; no assay validation.",
+      "measurements": [
+        {
+          "code": "urine_sodium",
+          "decimal_places": 0,
+          "display_unit": "mmol/L",
+          "graph_unit": "mmol/L",
+          "inputs": [
+            "sodium_avidity",
+            "water_retention_drive",
+            "volume_loss_drive",
+            "tubular_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Urine sodium",
+          "reference_interval": "Context dependent",
+          "source": "body_model.urine_sodium"
+        },
+        {
+          "code": "urine_osmolality",
+          "decimal_places": 0,
+          "display_unit": "mOsm/kg",
+          "graph_unit": "mOsm/kg",
+          "inputs": [
+            "water_retention_drive",
+            "free_water_loss_drive",
+            "tubular_drive",
+            "nephron_loss_drive",
+            "volume_loss_drive",
+            "glucose_excess",
+            "concentrating_reserve"
+          ],
+          "kind": "graph_derived",
+          "label": "Urine osmolality",
+          "reference_interval": "Context dependent",
+          "source": "body_model.urine_osmolality"
+        },
+        {
+          "code": "fractional_sodium_excretion",
+          "decimal_places": 2,
+          "display_unit": "%",
+          "graph_unit": "%",
+          "inputs": [
+            "sodium_avidity",
+            "tubular_drive",
+            "nephron_loss_drive"
+          ],
+          "kind": "graph_derived",
+          "label": "Fractional sodium excretion",
+          "reference_interval": "Context dependent",
+          "source": "body_model.fractional_sodium_excretion"
+        },
+        {
+          "code": "urine_albumin_creatinine",
+          "decimal_places": 1,
+          "display_unit": "mg/mmol",
+          "graph_unit": "mg/mmol",
+          "inputs": [
+            "nephron_loss_drive",
+            "tubular_drive",
+            "filling_pressure_ratio"
+          ],
+          "kind": "graph_derived",
+          "label": "Urine albumin:creatinine",
+          "reference_interval": "under 3",
+          "source": "body_model.urine_albumin_creatinine"
+        }
+      ],
+      "method": "whole-body-urine-chemistry/1",
+      "release_delay_ms": 3600000
+    }
+  },
+  "provenance": {
+    "authored": "Catalogue severity, duration, labels and teaching gates are authored.",
+    "limitations": [
+      "Clock domains are shared maxima and can mask the age of a mechanism in a mixture.",
+      "Panel release delay is distinct from physiological mechanism age and sample time.",
+      "Imaging, histology, microbiology, treatment response and clinical decision support are outside this scope.",
+      "The v19 focused set has additional version-specific projections; see whole_body_cases.py."
+    ],
+    "modeled": "Numeric graph outputs from body_model.py and pathology_composition.py.",
+    "projected": "Panel rounding, calculated counts and categorical bins in body_observations.py.",
+    "recorded": "No real patient observations in this inventory.",
+    "validation": "No independent clinical validation or assay calibration is established."
+  },
+  "ranked_planning_gaps": [
+    {
+      "affected_existing_patterns": [
+        "acute_blood_loss_anaemia",
+        "anaemia_of_inflammation",
+        "cobalamin_deficiency",
+        "folate_deficiency",
+        "haemolytic_anaemia",
+        "iron_deficiency_anaemia",
+        "iron_deficiency_from_gut_loss",
+        "marrow_suppression"
+      ],
+      "count": 8,
+      "gap": "haematology_process_timing",
+      "new_playable_patterns": "not yet measured",
+      "related_mechanisms": [
+        "iron_deficiency",
+        "chronic_inflammation",
+        "haemolysis",
+        "marrow_suppression",
+        "cobalamin_deficiency",
+        "folate_deficiency",
+        "acute_blood_loss",
+        "chronic_blood_loss"
+      ]
+    },
+    {
+      "affected_existing_patterns": [
+        "acute_blood_loss_anaemia",
+        "acute_kidney_injury",
+        "chronic_kidney_disease",
+        "diabetic_ketoacidosis",
+        "gastric_acid_loss",
+        "gastrointestinal_alkali_loss",
+        "sodium_depletion"
+      ],
+      "count": 7,
+      "gap": "renal_clearance_and_erythropoiesis",
+      "new_playable_patterns": "not yet measured",
+      "related_mechanisms": [
+        "chronic_nephropathy",
+        "acute_tubular_injury",
+        "renal_hypoperfusion",
+        "volume_depletion"
+      ]
+    },
+    {
+      "affected_existing_patterns": [
+        "acute_hepatitis",
+        "biliary_obstruction",
+        "gastric_acid_loss",
+        "gastrointestinal_alkali_loss",
+        "iron_deficiency_from_gut_loss",
+        "protein_energy_undernutrition"
+      ],
+      "count": 6,
+      "gap": "hepatic_nutritional_and_gut_interactions",
+      "new_playable_patterns": "not yet measured",
+      "related_mechanisms": [
+        "hepatocellular_injury",
+        "cholestasis",
+        "hepatic_synthetic_failure",
+        "protein_energy_undernutrition",
+        "gastric_acid_loss",
+        "gastrointestinal_alkali_loss",
+        "chronic_blood_loss"
+      ]
+    },
+    {
+      "affected_existing_patterns": [
+        "diabetic_ketoacidosis",
+        "hypothyroidism",
+        "primary_adrenal_insufficiency",
+        "thyrotoxicosis"
+      ],
+      "count": 4,
+      "gap": "endocrine_sampling_context",
+      "new_playable_patterns": "not yet measured",
+      "related_mechanisms": [
+        "hypothyroidism",
+        "thyrotoxicosis",
+        "primary_adrenal_insufficiency",
+        "insulin_deficiency",
+        "ketoacidosis"
+      ]
+    },
+    {
+      "affected_existing_patterns": [
+        "anaemia_of_inflammation",
+        "community_acquired_pneumonia",
+        "lactic_acidosis"
+      ],
+      "count": 3,
+      "gap": "inflammation_time_course",
+      "new_playable_patterns": "not yet measured",
+      "related_mechanisms": [
+        "systemic_infection",
+        "chronic_inflammation",
+        "pneumonic_consolidation"
+      ]
+    },
+    {
+      "affected_existing_patterns": [
+        "acute_asthma",
+        "alveolar_hypoventilation",
+        "community_acquired_pneumonia"
+      ],
+      "count": 3,
+      "gap": "respiratory_compensation",
+      "new_playable_patterns": "not yet measured",
+      "related_mechanisms": [
+        "airway_obstruction",
+        "pneumonic_consolidation",
+        "alveolar_hypoventilation"
+      ]
+    },
+    {
+      "affected_existing_patterns": [
+        "cobalamin_deficiency",
+        "folate_deficiency"
+      ],
+      "count": 2,
+      "gap": "neurological_localisation",
+      "new_playable_patterns": "not yet measured",
+      "related_mechanisms": [
+        "cobalamin_deficiency",
+        "folate_deficiency"
+      ]
+    },
+    {
+      "affected_existing_patterns": [
+        "systolic_heart_failure"
+      ],
+      "count": 1,
+      "gap": "cardiac_rhythm_and_signal_provenance",
+      "new_playable_patterns": "not yet measured",
+      "related_mechanisms": [
+        "systolic_dysfunction",
+        "impaired_filling",
+        "pulmonary_congestion"
+      ]
+    }
+  ],
+  "schema": "adult-simulator-inventory/1",
+  "scope": "Whole-body v18 catalogue and v19 focused patterns; software availability only.",
+  "spec_schema": "whole-body-spec/1",
+  "versions": [
+    "adult-whole-body-v18",
+    "adult-whole-body-v19"
+  ]
+}

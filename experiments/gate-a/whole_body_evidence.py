@@ -13,7 +13,7 @@ import math
 from types import MappingProxyType
 
 import body_observations as observations
-import whole_body_catalogue as catalogue
+import whole_body_catalogue_v18 as catalogue
 
 # code -> (role when below, low cut) and (role when above, high cut).
 # A cut is an illustrative teaching gate just outside the reference interval
