@@ -15,6 +15,8 @@ import timed_iron_v20
 import timed_body_v21
 import quantitative_body_v22 as quantitative
 import quantitative_body_v23 as quantitative23
+import quantitative_body_v24 as quantitative24
+import whole_body_v24_cases as cases24
 from pathology_composition import Component, Effect, Rule, Variable
 from marker_rubric import MarkerRubric
 
@@ -24,7 +26,8 @@ VERSION_V3 = "adult-whole-body-v20"
 VERSION_V4 = "adult-whole-body-v21"
 VERSION_V5 = "adult-whole-body-v22"
 VERSION_V6 = "adult-whole-body-v23"
-VERSIONS = frozenset((VERSION_V2, VERSION_V3, VERSION_V4, VERSION_V5, VERSION_V6))
+VERSION_V7 = "adult-whole-body-v24"
+VERSIONS = frozenset((VERSION_V2, VERSION_V3, VERSION_V4, VERSION_V5, VERSION_V6, VERSION_V7))
 GRAPH = "whole-body-gate-a/1"
 RUBRIC = "whole-body-gate-a-rubric/1"
 RUBRIC_V2 = "whole-body-gate-a-rubric/2"
@@ -78,6 +81,8 @@ SCENARIOS_V4 = SCENARIOS + ((MappingProxyType({"iron_deficiency": .85, "chronic_
                                   "chronic_kidney_disease")),)
 
 def scenarios_for(version):
+    if version == VERSION_V7:
+        return tuple((m, labels) for m, _, labels in cases24.SCENARIOS)
     return SCENARIOS_V4 if version in (VERSION_V4, VERSION_V5, VERSION_V6) else SCENARIOS
 
 DIAGNOSES = MappingProxyType({
@@ -112,7 +117,14 @@ LACTATE_PANELS = MappingProxyType({
 })
 
 
+V24_PANELS = MappingProxyType({k: {"label": label, "delay_ms": 900000} for k, label in (
+    ("coagulation_screen", "Coagulation screen"), ("platelet_fibrin_markers", "Platelet and fibrin markers"),
+    ("mineral_metabolism", "Mineral metabolism"), ("mineral_hormones", "Mineral hormone markers"),
+    ("hypoglycaemia_sample", "Paired hypoglycaemia sample"))})
+
 def panels_for(version):
+    if version == VERSION_V7:
+        return {**PANEL_MAP, **QUANT_PANELS, **LACTATE_PANELS, **V24_PANELS}
     if version == VERSION_V6:
         return {**PANEL_MAP, **QUANT_PANELS, **LACTATE_PANELS}
     return {**PANEL_MAP, **QUANT_PANELS} if version == VERSION_V5 else PANEL_MAP
@@ -130,6 +142,8 @@ EXTRA_PANELS = {
 
 
 def profile(seed, version=VERSION_V2):
+    if version == VERSION_V7:
+        return cases24.profile(seed, version, lambda s: profile(s, VERSION_V6))
     if version not in VERSIONS:
         raise ValueError("invalid whole-body version")
     if type(seed) is not int or not 0 <= seed <= 2**31 - 1:
@@ -187,7 +201,7 @@ def patient_spec(model):
     version = model["version"]
     if version not in VERSIONS:
         raise ValueError("unsupported whole-body version")
-    spec = pinned_spec if version in (VERSION_V3, VERSION_V4, VERSION_V5, VERSION_V6) else current_spec
+    spec = pinned_spec if version in (VERSION_V3, VERSION_V4, VERSION_V5, VERSION_V6, VERSION_V7) else current_spec
     record = model["patient_spec"]
     return spec.PatientSpec(
         spec.Constitution(**record["constitution"]),
@@ -200,12 +214,14 @@ def evaluate(model, time_ms):
     if type(time_ms) is not int or not 0 <= time_ms <= 2**31 - 1:
         raise ValueError("invalid whole-body time")
     hours = time_ms / 3600000
-    if model["version"] in (VERSION_V4, VERSION_V5, VERSION_V6):
-        baselines = pinned_spec.baselines_for(spec)
+    if model["version"] in (VERSION_V4, VERSION_V5, VERSION_V6, VERSION_V7):
+        baselines = (quantitative24.baselines_for(spec, pinned_spec) if model["version"] == VERSION_V7
+                     else pinned_spec.baselines_for(spec))
         mechanisms = pinned_spec.mechanisms_for(spec)
         durations = {name: min(pinned_spec.MAX_HOURS, spec.disease.duration_of(name) + hours)
                      for name in mechanisms}
-        raw = (quantitative23.evaluate(mechanisms, baselines, durations).values if model["version"] == VERSION_V6
+        raw = (quantitative24.evaluate(mechanisms, baselines, durations).values if model["version"] == VERSION_V7
+               else quantitative23.evaluate(mechanisms, baselines, durations).values if model["version"] == VERSION_V6
                else quantitative.evaluate(mechanisms, baselines, durations).values if model["version"] == VERSION_V5
                else timed_body_v21.evaluate(mechanisms, baselines, durations).values)
     elif model["version"] == VERSION_V3:
@@ -230,6 +246,8 @@ def evaluate(model, time_ms):
 
 
 def panel_entries(panel):
+    if panel in V24_PANELS:
+        return quantitative24.PANELS[panel]
     if panel in LACTATE_PANELS:
         return quantitative23.PANELS[panel]
     if panel in quantitative.PANELS:
@@ -256,13 +274,16 @@ def observation_keys():
 KEYS = observation_keys()
 QUANT_KEYS = frozenset(quantitative.VARIABLES)
 QUANT23_KEYS = frozenset(quantitative23.KINETICS)
+V24_KEYS = frozenset(quantitative24.PUBLIC_VARIABLES)
 STATE_UNITS = MappingProxyType({**{"state.wb_" + key: VARIABLES[key].unit for key in KEYS},
-                              **{"state.wb_" + key: quantitative23.VARIABLES[key].unit for key in QUANT_KEYS | QUANT23_KEYS}})
+                              **{"state.wb_" + key: quantitative23.VARIABLES[key].unit for key in QUANT_KEYS | QUANT23_KEYS},
+                              **{"state.wb_" + key: quantitative24.PUBLIC_VARIABLES[key].unit for key in V24_KEYS}})
 
 
 def state_values(model, time_ms, owner):
     values = evaluate(model, time_ms)
-    keys = (KEYS | QUANT_KEYS | QUANT23_KEYS if model["version"] == VERSION_V6
+    keys = (KEYS | QUANT_KEYS | QUANT23_KEYS | V24_KEYS if model["version"] == VERSION_V7
+            else KEYS | QUANT_KEYS | QUANT23_KEYS if model["version"] == VERSION_V6
             else KEYS | QUANT_KEYS if model["version"] == VERSION_V5 else KEYS)
     return {"state.wb_" + key: {"value": values[key], "unit": STATE_UNITS["state.wb_" + key],
                               "owner": owner, "status": "known"} for key in sorted(keys)}
@@ -286,10 +307,10 @@ def measure(values, sex, panel, owner, annotate=True):
     for key, label, unit, decimals, reference in panel_entries(panel):
         if isinstance(reference, dict):
             reference = reference[sex]
-        if key in QUANT_KEYS | QUANT23_KEYS:
+        if key in QUANT_KEYS | QUANT23_KEYS | V24_KEYS:
             import math
             record = values.get("state.wb_" + key)
-            spec = quantitative23.VARIABLES[key]
+            spec = quantitative24.PUBLIC_VARIABLES[key] if key in V24_KEYS else quantitative23.VARIABLES[key]
             if (not isinstance(record, dict) or record.get("owner") != owner or record.get("status") != "known"
                     or record.get("unit") != spec.unit or type(record.get("value")) not in (int, float)
                     or not math.isfinite(record["value"]) or not spec.minimum <= record["value"] <= spec.maximum):
@@ -479,6 +500,8 @@ def truth(model):
 
 
 def grade(play, submission, catalog):
+    if play["_private_case"]["clinical_model"]["version"] == VERSION_V7:
+        return cases24.grade(play, submission, catalog)
     model = play["_private_case"]["clinical_model"]
     required = (
         ("cbc", "iron_studies", "crp"), ("cbc", "chemistry"),
@@ -528,10 +551,12 @@ def grade(play, submission, catalog):
 def rubric_for(version):
     if version not in VERSIONS:
         raise ValueError("invalid whole-body version")
-    return RUBRIC_V2
+    return "whole-body-extended-rubric/1" if version == VERSION_V7 else RUBRIC_V2
 
 
 def method_for(version):
     if version not in VERSIONS:
         raise ValueError("invalid whole-body version")
+    if version == VERSION_V7:
+        return "whole-body-gate-a/7"
     return "whole-body-gate-a/6" if version == VERSION_V6 else "whole-body-gate-a/5" if version == VERSION_V5 else "whole-body-gate-a/4" if version == VERSION_V4 else "whole-body-gate-a/3" if version == VERSION_V3 else "whole-body-gate-a/2"

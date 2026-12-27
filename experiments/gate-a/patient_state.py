@@ -57,6 +57,7 @@ WHOLE_BODY_V3_MODEL = whole_body.VERSION_V3
 WHOLE_BODY_V4_MODEL = whole_body.VERSION_V4
 WHOLE_BODY_V5_MODEL = whole_body.VERSION_V5
 WHOLE_BODY_V6_MODEL = whole_body.VERSION_V6
+WHOLE_BODY_V7_MODEL = whole_body.VERSION_V7
 WHOLE_BODY_MODELS = whole_body.VERSIONS
 # Retired versions are tombstones. They cannot author or restore encounters.
 # The separate thyroid version is unaffected.
@@ -64,7 +65,7 @@ RETIRED_MODELS = frozenset({WHOLE_BODY_MODEL})
 # A case whose patient is stored with the save is verified against those stored
 # values rather than recomputed, so a later correction to the physiology cannot
 # block an encounter that is already under way.
-STORED_VALUE_MODELS = frozenset({WHOLE_BODY_V2_MODEL, WHOLE_BODY_V3_MODEL, WHOLE_BODY_V4_MODEL, WHOLE_BODY_V5_MODEL, WHOLE_BODY_V6_MODEL})
+STORED_VALUE_MODELS = frozenset({WHOLE_BODY_V2_MODEL, WHOLE_BODY_V3_MODEL, WHOLE_BODY_V4_MODEL, WHOLE_BODY_V5_MODEL, WHOLE_BODY_V6_MODEL, WHOLE_BODY_V7_MODEL})
 COMPOSED_MODELS = {COMPOSED_MODEL, VARIED_MODEL}
 ANAEMIA_MODELS = {*COMPOSED_MODELS, MULTISYSTEM_MODEL}
 ACUTE_MODELS = {MULTIMODAL_MODEL, METABOLIC_MODEL, MULTISYSTEM_MODEL}
@@ -106,6 +107,8 @@ def _legacy_capability(investigations, panels, shared=True, waveform=True):
 
 
 CASE_CAPABILITIES = MappingProxyType({
+    WHOLE_BODY_V7_MODEL: CaseCapabilities(tuple(whole_body.panels_for(whole_body.VERSION_V7)),
+        frozenset(whole_body.panels_for(whole_body.VERSION_V7)), whole_body.EXAMS, True, False, True),
     WHOLE_BODY_V6_MODEL: CaseCapabilities(tuple(whole_body.panels_for(whole_body.VERSION_V6)),
         frozenset(whole_body.panels_for(whole_body.VERSION_V6)), whole_body.EXAMS, True, False, True),
     WHOLE_BODY_V5_MODEL: CaseCapabilities(tuple(whole_body.panels_for(whole_body.VERSION_V5)),

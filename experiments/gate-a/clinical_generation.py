@@ -90,6 +90,8 @@ _ENTRIES += (GenerationRoute("new-whole-body-quantities", "Generate quantitative
                             "Calculated oxygen, renal, acid-base and reticulocyte indices.", patient.WHOLE_BODY_V5_MODEL),)
 _ENTRIES += (GenerationRoute("new-whole-body-trajectories", "Generate time-resolved whole-body assessment", "focused",
                             "Bounded lactate trajectories and calculated response indices.", patient.WHOLE_BODY_V6_MODEL),)
+_ENTRIES += (GenerationRoute("new-whole-body-extended", "Generate extended physiology assessment", "focused",
+                            "Haemostasis, mineral and hypoglycaemia patterns with shared observations.", patient.WHOLE_BODY_V7_MODEL),)
 ROUTES=MappingProxyType({route.id:route for route in _ENTRIES})
 if len(ROUTES)!=len(_ENTRIES):
     raise ValueError("duplicate generation route")
