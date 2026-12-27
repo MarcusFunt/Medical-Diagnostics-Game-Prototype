@@ -1,0 +1,762 @@
+{
+  "schema": "medical-game-reconciliation/1",
+  "date": "2026-12-27",
+  "base": "e299e03ed46c92ccafc566662ef7a9dc8571c646",
+  "scope": "Initial audit before reconciliation branches were created",
+  "local_branches": [
+    {
+      "ref": "consolidation/main-20261226",
+      "sha": "5a30338bee2af3b338aaa7f53f41692d7dc4507f",
+      "behind_base": 10,
+      "ahead_base": 0
+    },
+    {
+      "ref": "docs/general-simulation-platform",
+      "sha": "a9ff96f0f01b70172e74bbd18ba9009173f8dc26",
+      "behind_base": 138,
+      "ahead_base": 0
+    },
+    {
+      "ref": "docs/resolve-repository-review-findings",
+      "sha": "7957a1e11e86445ee0b5f8713da49b931fcb1df3",
+      "behind_base": 159,
+      "ahead_base": 0
+    },
+    {
+      "ref": "experiments/gate-a",
+      "sha": "7e0938d3db721849fb3ff9a9099a2aab73d38d67",
+      "behind_base": 160,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/adult-physiology-m0-m1",
+      "sha": "e299e03ed46c92ccafc566662ef7a9dc8571c646",
+      "behind_base": 0,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/authorized-sandbox-pulse-labs",
+      "sha": "3d0f1baee2488713e32c88d2e0ebc3c1fbd1b6f9",
+      "behind_base": 126,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/clinical-workspace-preview-20261218",
+      "sha": "a9438b3fffb8345be2b5d0d56d73abf448781e89",
+      "behind_base": 130,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/europe-pmc-evidence-20261226",
+      "sha": "18fb176375ad1dd75269e83ba5291a7b5662f111",
+      "behind_base": 8,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/extended-investigations-20261221",
+      "sha": "8aa6f70ba3c2e25e0bb9ec68c40f7eb2f8d71ab2",
+      "behind_base": 123,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/first-playable-vertical-slice-20261122",
+      "sha": "9fcb113d89d4e8057390cd892f772caa5a8273cc",
+      "behind_base": 144,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/gate-a-waveform-provider",
+      "sha": "9cc1df324c055b79d63e68b09b34a11ae2ef8b67",
+      "behind_base": 135,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/general-medical-simulation-platform",
+      "sha": "14b727e5e1c6f5bf6a8bce94ca9d526e2b347cee",
+      "behind_base": 136,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/investigation-modalities-20261220",
+      "sha": "4d67d2dfa742ddabe5d1aa799f6f7fb8e777979f",
+      "behind_base": 124,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/physiology-data-tools-20261221",
+      "sha": "e32eac18906ad09c046b350ad48fbb0f1298f76d",
+      "behind_base": 121,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/provider-backed-workspace-20261220",
+      "sha": "f851b895f5ddbc11c97dc21ad43fdc3c60e2aed0",
+      "behind_base": 129,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/pulse-conditions-20261221",
+      "sha": "cc0f094515ac199a3fdafac93c630763a6e76518",
+      "behind_base": 122,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/react-authorized-interview",
+      "sha": "adf0ca20f48aabda17c4e8a5d27447f466bb44a1",
+      "behind_base": 127,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/react-draft-review-recovery-20261220",
+      "sha": "c78665f1c09010facf2093e198a9e9d3e414e654",
+      "behind_base": 128,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/wfdb-12lead-waveform-adapters",
+      "sha": "b8c9aaecf58ac3837178abc8b3b18d88fb82589a",
+      "behind_base": 125,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feat/whole-body-gate-a-20261226",
+      "sha": "6d6259ee5cb1a97c0f9876d98b255dc1d313b13e",
+      "behind_base": 22,
+      "ahead_base": 0
+    },
+    {
+      "ref": "feature/mimic-iv-demo-importer",
+      "sha": "0ffa9ffa23bc9c15f1000b835ae109697764f63f",
+      "behind_base": 119,
+      "ahead_base": 0
+    },
+    {
+      "ref": "integration/clinical-mimic-20261222",
+      "sha": "c4b60664517113ad066a70ec84eb241c4cd7533e",
+      "behind_base": 118,
+      "ahead_base": 0
+    },
+    {
+      "ref": "integration/reconcile-medical-game",
+      "sha": "026090a93cca53ebd6aa91473fcffb6856d277fa",
+      "behind_base": 140,
+      "ahead_base": 0
+    },
+    {
+      "ref": "main",
+      "sha": "851e36e32ea9921993736f6bea23d9dc0e363250",
+      "behind_base": 114,
+      "ahead_base": 0
+    },
+    {
+      "ref": "pip/christmas-20261224",
+      "sha": "a01a68dd0f15170a61ff39c0bebf50c95784229a",
+      "behind_base": 44,
+      "ahead_base": 0
+    },
+    {
+      "ref": "pip/gui-20261225",
+      "sha": "2ddb1ac86d76290a7200883aec50b3baf76d9631",
+      "behind_base": 24,
+      "ahead_base": 0
+    },
+    {
+      "ref": "pip/gui-verified-20261225",
+      "sha": "91b9be206fe8b9256a067d605c3c95faabed8464",
+      "behind_base": 36,
+      "ahead_base": 0
+    },
+    {
+      "ref": "pip/overnight-20261224",
+      "sha": "1a47da3cab65516dc47bbe4b2d50ec98c0c622e0",
+      "behind_base": 73,
+      "ahead_base": 0
+    }
+  ],
+  "github_branches": [
+    {
+      "ref": "origin/docs/general-simulation-platform",
+      "sha": "a9ff96f0f01b70172e74bbd18ba9009173f8dc26",
+      "behind_base": 138,
+      "ahead_base": 0
+    },
+    {
+      "ref": "origin/feat/gate-a-waveform-provider",
+      "sha": "cf28395800299d105ad814fe25618883dc0b5378",
+      "behind_base": 133,
+      "ahead_base": 0
+    },
+    {
+      "ref": "origin/feat/general-medical-simulation-platform",
+      "sha": "14b727e5e1c6f5bf6a8bce94ca9d526e2b347cee",
+      "behind_base": 136,
+      "ahead_base": 0
+    },
+    {
+      "ref": "origin/integration/clinical-observations-v1",
+      "sha": "b88d4122457013cf373ba9fe40b12212f8f5bfdc",
+      "behind_base": 117,
+      "ahead_base": 0
+    },
+    {
+      "ref": "origin/integration/reconcile-medical-game",
+      "sha": "026090a93cca53ebd6aa91473fcffb6856d277fa",
+      "behind_base": 140,
+      "ahead_base": 0
+    },
+    {
+      "ref": "origin/main",
+      "sha": "e299e03ed46c92ccafc566662ef7a9dc8571c646",
+      "behind_base": 0,
+      "ahead_base": 0
+    },
+    {
+      "ref": "origin/marcusfunt/project-thread-uiee3l",
+      "sha": "5ab41a0ac1ea0e49a940e9fa6cca4367cfacc02d",
+      "behind_base": 18,
+      "ahead_base": 0
+    },
+    {
+      "ref": "origin/pip/overnight-20261224",
+      "sha": "2e7e7bde771462ec4a71a520c8b560f80d848a9e",
+      "behind_base": 22,
+      "ahead_base": 0
+    }
+  ],
+  "worktrees": [
+    {
+      "name": "Medical-Diagnostics-Game-Prototype",
+      "head": "851e36e32ea9921993736f6bea23d9dc0e363250",
+      "branch": "main",
+      "detached": false,
+      "behind_base": 114,
+      "ahead_base": 0,
+      "changed_entries": 6,
+      "snapshot": "archive/reconciliation-20261227/main-working-tree",
+      "disposition": "Preserved in snapshot"
+    },
+    {
+      "name": "codex/gate-a",
+      "head": "7e0938d3db721849fb3ff9a9099a2aab73d38d67",
+      "branch": "experiments/gate-a",
+      "detached": false,
+      "behind_base": 160,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "codex/landscape-step-0-provenance",
+      "head": "7957a1e11e86445ee0b5f8713da49b931fcb1df3",
+      "branch": null,
+      "detached": true,
+      "behind_base": 159,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Adult-Physiology-20261227",
+      "head": "e299e03ed46c92ccafc566662ef7a9dc8571c646",
+      "branch": "feat/adult-physiology-m0-m1",
+      "detached": false,
+      "behind_base": 0,
+      "ahead_base": 0,
+      "changed_entries": 12,
+      "snapshot": "archive/reconciliation-20261227/adult-physiology-m0-m1",
+      "disposition": "Preserved in snapshot"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Christmas-20261224",
+      "head": "a01a68dd0f15170a61ff39c0bebf50c95784229a",
+      "branch": "pip/christmas-20261224",
+      "detached": false,
+      "behind_base": 44,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Christmas-Clean-20261224",
+      "head": "3e469f9fdda97d9dd4152f138943462ff6b51c06",
+      "branch": null,
+      "detached": true,
+      "behind_base": 55,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Draft-Recovery",
+      "head": "c78665f1c09010facf2093e198a9e9d3e414e654",
+      "branch": "feat/react-draft-review-recovery-20261220",
+      "detached": false,
+      "behind_base": 128,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Evening-Clean-20261224",
+      "head": "03ea10518f8015166d067f1b58bb4f8fb9d5ff87",
+      "branch": null,
+      "detached": true,
+      "behind_base": 45,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Evening-UI-Prototype",
+      "head": "aa897b91ccab119f3b1a0232a273688a0750120f",
+      "branch": null,
+      "detached": true,
+      "behind_base": 53,
+      "ahead_base": 0,
+      "changed_entries": 30,
+      "snapshot": "archive/reconciliation-20261227/evening-ui-working-tree",
+      "disposition": "Preserved in snapshot"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Evidence-Importer-20261226",
+      "head": "18fb176375ad1dd75269e83ba5291a7b5662f111",
+      "branch": "feat/europe-pmc-evidence-20261226",
+      "detached": false,
+      "behind_base": 8,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Extended-Investigations",
+      "head": "8aa6f70ba3c2e25e0bb9ec68c40f7eb2f8d71ab2",
+      "branch": "feat/extended-investigations-20261221",
+      "detached": false,
+      "behind_base": 123,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-GUI-20261225",
+      "head": "2ddb1ac86d76290a7200883aec50b3baf76d9631",
+      "branch": "pip/gui-20261225",
+      "detached": false,
+      "behind_base": 24,
+      "ahead_base": 0,
+      "changed_entries": 1210,
+      "snapshot": "archive/reconciliation-20261227/gui-evidence-20261225",
+      "disposition": "Preserved in snapshot"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-GUI-Verify-20261225",
+      "head": "91b9be206fe8b9256a067d605c3c95faabed8464",
+      "branch": "pip/gui-verified-20261225",
+      "detached": false,
+      "behind_base": 36,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Interview",
+      "head": "adf0ca20f48aabda17c4e8a5d27447f466bb44a1",
+      "branch": "feat/react-authorized-interview",
+      "detached": false,
+      "behind_base": 127,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Investigations",
+      "head": "4d67d2dfa742ddabe5d1aa799f6f7fb8e777979f",
+      "branch": "feat/investigation-modalities-20261220",
+      "detached": false,
+      "behind_base": 124,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Main-Consolidation-20261226",
+      "head": "5a30338bee2af3b338aaa7f53f41692d7dc4507f",
+      "branch": "consolidation/main-20261226",
+      "detached": false,
+      "behind_base": 10,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Next-20261221",
+      "head": "e32eac18906ad09c046b350ad48fbb0f1298f76d",
+      "branch": "feat/physiology-data-tools-20261221",
+      "detached": false,
+      "behind_base": 121,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Overnight-20261224",
+      "head": "1a47da3cab65516dc47bbe4b2d50ec98c0c622e0",
+      "branch": "pip/overnight-20261224",
+      "detached": false,
+      "behind_base": 73,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Platform",
+      "head": "9cc1df324c055b79d63e68b09b34a11ae2ef8b67",
+      "branch": "feat/gate-a-waveform-provider",
+      "detached": false,
+      "behind_base": 135,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Playable-Slice",
+      "head": "9fcb113d89d4e8057390cd892f772caa5a8273cc",
+      "branch": "feat/first-playable-vertical-slice-20261122",
+      "detached": false,
+      "behind_base": 144,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Provider-Workspace",
+      "head": "f851b895f5ddbc11c97dc21ad43fdc3c60e2aed0",
+      "branch": "feat/provider-backed-workspace-20261220",
+      "detached": false,
+      "behind_base": 129,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Pulse-Conditions",
+      "head": "cc0f094515ac199a3fdafac93c630763a6e76518",
+      "branch": "feat/pulse-conditions-20261221",
+      "detached": false,
+      "behind_base": 122,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Reconciled",
+      "head": "a9ff96f0f01b70172e74bbd18ba9009173f8dc26",
+      "branch": "docs/general-simulation-platform",
+      "detached": false,
+      "behind_base": 138,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Review-20261225-c66205f",
+      "head": "c66205f20a577e94dcad08dae880f753ce44ed24",
+      "branch": null,
+      "detached": true,
+      "behind_base": 38,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Sandbox-Labs",
+      "head": "3d0f1baee2488713e32c88d2e0ebc3c1fbd1b6f9",
+      "branch": "feat/authorized-sandbox-pulse-labs",
+      "detached": false,
+      "behind_base": 126,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-UI-Preview",
+      "head": "a9438b3fffb8345be2b5d0d56d73abf448781e89",
+      "branch": "feat/clinical-workspace-preview-20261218",
+      "detached": false,
+      "behind_base": 130,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Visual-Preview-20261225",
+      "head": "8d446ef0bd164ca04106888a19bc8e12863d4e0e",
+      "branch": null,
+      "detached": true,
+      "behind_base": 33,
+      "ahead_base": 0,
+      "changed_entries": 1,
+      "snapshot": null,
+      "disposition": "Runtime PID preserved in local backup"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Visual-Preview-R8-20261225",
+      "head": "c0491df1020990765a90db7d25492882013a86af",
+      "branch": null,
+      "detached": true,
+      "behind_base": 28,
+      "ahead_base": 0,
+      "changed_entries": 1,
+      "snapshot": null,
+      "disposition": "Runtime PID preserved in local backup"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Waveform-Adapters",
+      "head": "b8c9aaecf58ac3837178abc8b3b18d88fb82589a",
+      "branch": "feat/wfdb-12lead-waveform-adapters",
+      "detached": false,
+      "behind_base": 125,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    },
+    {
+      "name": "Medical-Diagnostics-Game-Whole-Body-20261226",
+      "head": "6d6259ee5cb1a97c0f9876d98b255dc1d313b13e",
+      "branch": "feat/whole-body-gate-a-20261226",
+      "detached": false,
+      "behind_base": 22,
+      "ahead_base": 0,
+      "changed_entries": 0,
+      "snapshot": null,
+      "disposition": "No uncommitted changes"
+    }
+  ],
+  "snapshots": [
+    {
+      "worktree": "Medical-Diagnostics-Game-Prototype",
+      "branch": "archive/reconciliation-20261227/main-working-tree",
+      "sha": "7b11abf3003a9b4805f6c516cf0069b17d6b6626",
+      "location": "local and GitHub"
+    },
+    {
+      "worktree": "Medical-Diagnostics-Game-Adult-Physiology-20261227",
+      "branch": "archive/reconciliation-20261227/adult-physiology-m0-m1",
+      "sha": "f2dc57edfb0f4b31937cc39af14ef8e9fb6327d9",
+      "location": "local and GitHub"
+    },
+    {
+      "worktree": "Medical-Diagnostics-Game-Evening-UI-Prototype",
+      "branch": "archive/reconciliation-20261227/evening-ui-working-tree",
+      "sha": "de03aca918d86729c102e70b0c1e6de060c39c19",
+      "location": "local and GitHub"
+    },
+    {
+      "worktree": "Medical-Diagnostics-Game-GUI-20261225",
+      "branch": "archive/reconciliation-20261227/gui-evidence-20261225",
+      "sha": "f5de5685a57913f3dc838ee8b7a16eee65edc88d",
+      "location": "local only"
+    }
+  ],
+  "unreachable_recovery": [
+    {
+      "sha": "d78a78d3bfb65236a584bf3f2ebfb57a1130a56c",
+      "subject": "index on docs/resolve-repository-review-findings: 7957a1e feat: add local player UI recovery prototype",
+      "location": "local refs/archive/reconciliation-20261227"
+    },
+    {
+      "sha": "0a12e51c6c38fd2b39db7b5bd683ef0bb8a3b06a",
+      "subject": "On docs/resolve-repository-review-findings: preserve pre-existing research work before main pull",
+      "location": "local refs/archive/reconciliation-20261227"
+    },
+    {
+      "sha": "eff6f212697f1bdcb52290c07d6cb3da7b22fe09",
+      "subject": "Merge 9cc1df324c055b79d63e68b09b34a11ae2ef8b67 into 14b727e5e1c6f5bf6a8bce94ca9d526e2b347cee",
+      "location": "local refs/archive/reconciliation-20261227"
+    },
+    {
+      "sha": "c3fcb12d2aff3bbc64f0e8b0fcde124e15502454",
+      "subject": "untracked files on docs/resolve-repository-review-findings: 7957a1e feat: add local player UI recovery prototype",
+      "location": "local refs/archive/reconciliation-20261227"
+    }
+  ],
+  "review": [
+    {
+      "worktree": "Medical-Diagnostics-Game-Prototype",
+      "files": [
+        {
+          "path": "contracts/registry.py",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/gate-a/CLINICAL-CASES.md",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/gate-a/clinical_cases.py",
+          "state": "merge_conflict"
+        },
+        {
+          "path": "experiments/gate-a/test_clinical_cases.py",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/gate-a/test_clinical_grounding.py",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/gate-a/test_patient_acceptance.py",
+          "state": "already_in_main"
+        }
+      ]
+    },
+    {
+      "worktree": "Medical-Diagnostics-Game-Evening-UI-Prototype",
+      "files": [
+        {
+          "path": "experiments/gate-a/clinical_cases.py",
+          "state": "merge_conflict"
+        },
+        {
+          "path": "experiments/gate-a/clinical_generation.py",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/gate-a/clinical_laboratory.py",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/gate-a/interview_scope.py",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/package.json",
+          "state": "merge_conflict"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/CaseLibrary.tsx",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/case-library.d.mts",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/case-library.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/case-library.test.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/clinical-clock.test.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/clinical-projection.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/clinical-projection.test.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/clinical-timeline.d.mts",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/clinical-timeline.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/clinical-workspace.tsx",
+          "state": "merge_conflict"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/debrief-export.d.mts",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/debrief-export.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/debrief-export.test.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/measurement-history.d.mts",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/measurement-history.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/measurement-history.test.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/submission-review.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/submission-review.test.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/verify-clinical-projections.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/verify-clinical.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/verify-library-scale.mjs",
+          "state": "new_file_collision"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/verify-overlap-practice.mjs",
+          "state": "new_file_collision"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/verify-study-export.mjs",
+          "state": "already_in_main"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/workspace.css",
+          "state": "merge_conflict"
+        },
+        {
+          "path": "experiments/platform-shell-spike/workspace/workspace.tsx",
+          "state": "merge_conflict"
+        }
+      ]
+    }
+  ]
+}
