@@ -128,7 +128,7 @@ if set(extensions.DIAGNOSES)&(set(DIAGNOSES)|set(ACID_BASE_DIAGNOSES)|set(renal_
 
 def diagnosis_catalog_for(model, practice=False):
     if model["version"] in patient_state.WHOLE_BODY_MODELS and not practice:
-        return {**DIAGNOSES, **whole_body.DIAGNOSES, **(whole_body.cases24.DIAGNOSES if model["version"] == whole_body.VERSION_V7 else {})}
+        return {**DIAGNOSES, **whole_body.DIAGNOSES, **(whole_body.cases24.DIAGNOSES if model["version"] == whole_body.VERSION_V7 else {}), **(whole_body.cases25.DIAGNOSES if model["version"] == whole_body.VERSION_V8 else {})}
     if practice in FOCUSED_JUDGMENT_FAMILIES:
         if model["version"]!=FOCUSED_JUDGMENT_FAMILIES[practice]:
             raise ValueError("focused judgment family mismatch")
@@ -170,6 +170,8 @@ def diagnosis_catalog_for(model, practice=False):
 
 def diagnosis_label(diagnosis):
     if diagnosis==DEFER:return DEFER_LABEL
+    if diagnosis in whole_body.cases25.DIAGNOSES:
+        return whole_body.cases25.DIAGNOSES[diagnosis]
     if diagnosis in whole_body.cases24.DIAGNOSES:
         return whole_body.cases24.DIAGNOSES[diagnosis]
     if diagnosis in DIAGNOSES:
@@ -204,6 +206,7 @@ if any(not set(family.exams)<=set(EXAMS) for family in extensions.FAMILIES.value
 
 
 INVESTIGATIONS = {
+    **whole_body.V25_PANELS,
     **whole_body.V24_PANELS,
     **whole_body.QUANT_PANELS,
     **whole_body.LACTATE_PANELS,
