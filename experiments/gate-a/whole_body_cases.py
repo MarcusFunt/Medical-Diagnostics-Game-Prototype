@@ -12,13 +12,15 @@ import body_spec as current_spec
 import body_model_v18 as pinned_body
 import body_spec_v18 as pinned_spec
 import timed_iron_v20
+import timed_body_v21
 from pathology_composition import Component, Effect, Rule, Variable
 from marker_rubric import MarkerRubric
 
 VERSION = "adult-whole-body-v16"
 VERSION_V2 = "adult-whole-body-v19"
 VERSION_V3 = "adult-whole-body-v20"
-VERSIONS = frozenset((VERSION_V2, VERSION_V3))
+VERSION_V4 = "adult-whole-body-v21"
+VERSIONS = frozenset((VERSION_V2, VERSION_V3, VERSION_V4))
 GRAPH = "whole-body-gate-a/1"
 RUBRIC = "whole-body-gate-a-rubric/1"
 RUBRIC_V2 = "whole-body-gate-a-rubric/2"
@@ -67,6 +69,12 @@ SCENARIOS = (
      ("cobalamin_deficit_pattern", "renal_marker_clearance_confound")),
 )
 SCENARIOS = tuple((MappingProxyType(dict(mechanisms)), labels) for mechanisms, labels in SCENARIOS)
+SCENARIOS_V4 = SCENARIOS + ((MappingProxyType({"iron_deficiency": .85, "chronic_inflammation": .65,
+    "chronic_nephropathy": .8}), ("iron_deficiency_anemia", "anemia_of_inflammation",
+                                  "chronic_kidney_disease")),)
+
+def scenarios_for(version):
+    return SCENARIOS_V4 if version == VERSION_V4 else SCENARIOS
 
 DIAGNOSES = MappingProxyType({
     "iron_deficiency_anemia": "Iron deficiency anaemia",
@@ -105,17 +113,18 @@ def profile(seed, version=VERSION_V2):
         raise ValueError("invalid whole-body version")
     if type(seed) is not int or not 0 <= seed <= 2**31 - 1:
         raise ValueError("invalid whole-body seed")
-    index = seed % len(SCENARIOS)
-    variation = (seed // len(SCENARIOS)) % 5
+    scenarios = scenarios_for(version)
+    index = seed % len(scenarios)
+    variation = (seed // len(scenarios)) % 5
     sex = "female" if (seed // 25) % 2 == 0 else "male"
     age = 38 + (seed * 7) % 31
-    mechanisms = dict(SCENARIOS[index][0])
+    mechanisms = dict(scenarios[index][0])
     # Small, bounded variation keeps each case within its declared pattern.
     mechanisms = {k: round(v * (0.96 + .01 * variation), 4) for k, v in mechanisms.items()}
     model = {
         "version": version, "seed": seed, "sex": sex, "age": age,
         "infection": False, "iron_deficiency": False, "variation": variation,
-        "graph_version": "whole-body-gate-a/3" if version == VERSION_V3 else "whole-body-gate-a/2", "scenario": index,
+        "graph_version": ("whole-body-gate-a/4" if version == VERSION_V4 else "whole-body-gate-a/3" if version == VERSION_V3 else "whole-body-gate-a/2"), "scenario": index,
         "patient_spec": {
             "constitution": {"age_years": age, "sex": sex,
                              "height_cm": 165.0 if sex == "female" else 178.0,
@@ -135,6 +144,17 @@ def profile(seed, version=VERSION_V2):
         disease["elapsed_hours"] = 2160
         disease["durations"] = {"iron_deficiency": 2160,
                                 "chronic_inflammation": 24 if (seed // len(SCENARIOS)) % 2 == 0 else 2160}
+    if version == VERSION_V4:
+        disease = model["patient_spec"]["disease"]
+        if index in (0, 5):
+            disease["elapsed_hours"] = 2160
+        if index == 0:
+            disease["durations"] = {"iron_deficiency": 2160,
+                                    "chronic_inflammation": 24 if variation % 2 == 0 else 2160}
+        elif index == 5:
+            disease["durations"] = {"iron_deficiency": 2160, "chronic_inflammation": 48,
+                                    "chronic_nephropathy": 8760}
+            model["patient_spec"]["exposures"] = {"established_kidney_disease": .8}
     return model
 
 
@@ -142,7 +162,7 @@ def patient_spec(model):
     version = model["version"]
     if version not in VERSIONS:
         raise ValueError("unsupported whole-body version")
-    spec = pinned_spec if version == VERSION_V3 else current_spec
+    spec = pinned_spec if version in (VERSION_V3, VERSION_V4) else current_spec
     record = model["patient_spec"]
     return spec.PatientSpec(
         spec.Constitution(**record["constitution"]),
@@ -155,7 +175,13 @@ def evaluate(model, time_ms):
     if type(time_ms) is not int or not 0 <= time_ms <= 2**31 - 1:
         raise ValueError("invalid whole-body time")
     hours = time_ms / 3600000
-    if model["version"] == VERSION_V3:
+    if model["version"] == VERSION_V4:
+        baselines = pinned_spec.baselines_for(spec)
+        mechanisms = pinned_spec.mechanisms_for(spec)
+        durations = {name: min(pinned_spec.MAX_HOURS, spec.disease.duration_of(name) + hours)
+                     for name in mechanisms}
+        raw = timed_body_v21.evaluate(mechanisms, baselines, durations).values
+    elif model["version"] == VERSION_V3:
         baselines = pinned_spec.baselines_for(spec)
         mechanisms = pinned_spec.mechanisms_for(spec)
         for key in ("marrow_hours", "haemolysis_hours", "acute_hours"):
@@ -402,7 +428,7 @@ def roles_for(items, sex):
 
 
 def truth(model):
-    return frozenset(SCENARIOS[model["scenario"]][1])
+    return frozenset(scenarios_for(model["version"])[model["scenario"]][1])
 
 
 def grade(play, submission, catalog):
@@ -411,6 +437,7 @@ def grade(play, submission, catalog):
         ("cbc", "iron_studies", "crp"), ("cbc", "chemistry"),
         ("bnp", "echo_measurements", "chemistry"), ("chemistry", "abg"),
         ("cbc", "chemistry", "nutritional_vitamin_markers", "nutritional_functional_markers"),
+        ("cbc", "iron_studies", "crp", "chemistry"),
     )[model["scenario"]]
     pathways = {
         "iron_deficiency_anemia": (("low haemoglobin", frozenset({"low_hb"})),
@@ -441,6 +468,7 @@ def grade(play, submission, catalog):
         "Reduced cardiac output lowers modeled renal perfusion and clearance.",
         "Metabolic acid accumulation lowers bicarbonate. Limited ventilation prevents the expected fall in carbon dioxide.",
         "Cobalamin deficit raises functional markers, and reduced renal clearance contributes independently.",
+        "Iron depletion, inflammation and chronic renal impairment can each contribute to anaemia.",
     )
     return rubric.grade(play, submission, catalog, truth(model),
                         lambda items: roles_for(items, model["sex"]),
@@ -459,4 +487,4 @@ def rubric_for(version):
 def method_for(version):
     if version not in VERSIONS:
         raise ValueError("invalid whole-body version")
-    return "whole-body-gate-a/3" if version == VERSION_V3 else "whole-body-gate-a/2"
+    return "whole-body-gate-a/4" if version == VERSION_V4 else "whole-body-gate-a/3" if version == VERSION_V3 else "whole-body-gate-a/2"
