@@ -18,7 +18,7 @@ import nutrition_evidence
 import whole_body_population
 import whole_body_clinical
 import whole_body_evidence
-import whole_body_catalogue
+import whole_body_catalogue_v18 as whole_body_catalogue
 
 # The questions a whole-body patient can answer beyond the standard seventeen.
 # Each one resolves against the body, so none of them is ever "I'm not sure".

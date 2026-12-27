@@ -9,7 +9,7 @@ import hashlib
 
 import body_model as body
 import body_spec as spec
-import whole_body_catalogue as catalogue
+import whole_body_catalogue_v18 as catalogue
 import whole_body_evidence as evidence
 
 VERSION = "adult-whole-body-v18"

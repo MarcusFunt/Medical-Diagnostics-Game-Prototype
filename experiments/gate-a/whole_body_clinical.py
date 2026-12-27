@@ -12,7 +12,7 @@ blood test and the patient cannot deny something their measurements show.
 from types import MappingProxyType
 
 import body_observations as observations
-import whole_body_catalogue as catalogue
+import whole_body_catalogue_v18 as catalogue
 import whole_body_evidence as evidence
 import whole_body_population as population
 from marker_rubric import MarkerRubric

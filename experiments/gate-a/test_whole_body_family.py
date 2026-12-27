@@ -17,7 +17,7 @@ import clinical_family_registry as extensions
 import clinical_generation as generation
 import clinical_laboratory as lab
 import patient_state as patient
-import whole_body_catalogue as catalogue
+import whole_body_catalogue_v18 as catalogue
 import whole_body_clinical as whole_body
 import whole_body_evidence as evidence
 import whole_body_population as population
