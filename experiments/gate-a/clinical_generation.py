@@ -96,6 +96,9 @@ _ENTRIES += (GenerationRoute("new-whole-body-leukocytes", "Generate leukocyte ph
                             "Absolute leukocyte differential and mixed lineage patterns.", patient.WHOLE_BODY_V8_MODEL),)
 _ENTRIES += (GenerationRoute("new-whole-body-pulmonary", "Generate pulmonary exchange assessment", "focused",
                             "Gas exchange, ventilation and dead-space patterns.", patient.WHOLE_BODY_V9_MODEL),)
+_ENTRIES += (GenerationRoute("new-whole-body-acid-base", "Generate respiratory acid-base assessment", "focused",
+                            "Acute and sustained ventilation changes with renal adaptation and mixed acid loads.",
+                            patient.WHOLE_BODY_V10_MODEL),)
 ROUTES=MappingProxyType({route.id:route for route in _ENTRIES})
 if len(ROUTES)!=len(_ENTRIES):
     raise ValueError("duplicate generation route")
