@@ -7,6 +7,9 @@ capabilities and rubric here instead of adding independent version switches.
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Mapping
+import csf_population
+import csf_clinical
+import csf_evidence
 import autoimmune_population
 import autoimmune_clinical
 import autoimmune_evidence
@@ -171,7 +174,17 @@ AUTOIMMUNE=MarkerFamily(autoimmune_population.VERSION,autoimmune_population,auto
  exam_labels=autoimmune_clinical.EXAM_LABELS,age_range=autoimmune_population.AGE_RANGE,
  categories=autoimmune_clinical.CATEGORIES,coded_panels=autoimmune_clinical.CODED_PANELS,
  qualitative_panels=autoimmune_clinical.QUALITATIVE_PANELS,stored_values=True,own_catalogue=True)
-FAMILIES=build_registry((THYROID,NUTRITION,WHOLE_BODY,AUTOIMMUNE))
+CSF=MarkerFamily(csf_population.VERSION,csf_population,csf_clinical,csf_evidence,
+ tuple(csf_clinical.DIAGNOSES),csf_clinical.UNITS,tuple(csf_clinical.CATEGORIES),csf_clinical.EXAMS,
+ (("csf_symptoms","headache|light sensitivity|neck stiffness|vision change|weak legs"),),
+ "new-csf-assessment","Adult cerebrospinal fluid assessment","Generate cerebrospinal fluid assessment",
+ "Headache or neurological symptoms, cause not established",
+ "Neurological symptoms and CSF investigation patterns with paired serum measurements.",
+ (("Imaging, treatment and full microbiology","Not simulated. CSF results cannot independently establish a cause."),),
+ exam_labels=csf_clinical.EXAM_LABELS,age_range=csf_population.AGE_RANGE,
+ categories=csf_clinical.CATEGORIES,coded_panels=csf_clinical.CODED_PANELS,
+ qualitative_panels=csf_clinical.QUALITATIVE_PANELS,stored_values=True,own_catalogue=True)
+FAMILIES=build_registry((THYROID,NUTRITION,WHOLE_BODY,AUTOIMMUNE,CSF))
 
 
 def family_for(version):return FAMILIES.get(version) if type(version) is str else None

@@ -49,11 +49,19 @@ class ClinicalTrajectoryAuditTests(unittest.TestCase):
             with self.subTest(versions=versions,first=first,last=last,count=count):
                 with self.assertRaises(ValueError):self.audit(versions,first,last,count)
 
+    def test_csf_kinetics_change_across_six_hour_boundary(self):
+        from csf_population import VERSION
+        result=self.audit([VERSION],baseline_ms=21600000,followup_ms=43200000,seed_count=2)
+        groups=result["versions"][0]["groups"]
+        self.assertTrue(any(g["state_unchanged_cases"]<g["cases"] for g in groups))
+        self.assertTrue(any(m["ideal_unchanged"]<m["n"] for g in groups for m in g["measurements"]))
+
     def test_common_six_hour_boundary_is_invariant_across_public_versions(self):
         import clinical_cases as clinical
-        # Earlier authored versions freeze at this boundary. The whole-body graph
-        # explicitly evolves its kinetic inputs and is tested separately.
-        versions=tuple(sorted(patient.SUPPORTED_MODELS - patient.WHOLE_BODY_MODELS))+tuple(clinical.PRACTICE_VERSIONS)
+        # Earlier authored versions freeze at this boundary. Whole-body and
+        # CSF models explicitly evolve their kinetic inputs and are tested separately.
+        from csf_population import VERSION as CSF_VERSION
+        versions=tuple(sorted(patient.SUPPORTED_MODELS - patient.WHOLE_BODY_MODELS - {CSF_VERSION}))+tuple(clinical.PRACTICE_VERSIONS)
         result=self.audit(versions,seed_count=5)
         for version in result["versions"]:
             with self.subTest(version=version["version"]):
