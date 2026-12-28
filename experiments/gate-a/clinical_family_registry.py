@@ -7,6 +7,10 @@ capabilities and rubric here instead of adding independent version switches.
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Mapping
+import autoimmune_population
+import autoimmune_clinical
+import autoimmune_evidence
+import autoimmune_pathology
 import thyroid_population
 import thyroid_pathology
 import thyroid_clinical
@@ -156,7 +160,18 @@ def build_registry(families):
         versions[family.version]=family;routes.add(family.route);panels.update(owned);diagnoses.update(family.clinical.DIAGNOSES);units.update(family.units);new_exams.update(family.exam_labels)
     return MappingProxyType(versions)
 
-FAMILIES=build_registry((THYROID,NUTRITION,WHOLE_BODY))
+AUTOIMMUNE=MarkerFamily(autoimmune_population.VERSION,autoimmune_population,autoimmune_clinical,autoimmune_evidence,
+ tuple(autoimmune_clinical.DIAGNOSES),
+ autoimmune_clinical.UNITS,tuple(autoimmune_clinical.CATEGORY_KEYS),autoimmune_clinical.EXAMS,
+ (("autoimmune_features",r"(?:joint stiffness|dry eyes|dry mouth|blisters|eyelid droop|muscle weakness|vision change)"),),
+ "new-autoimmune-serology","Adult autoimmune serology assessment","Generate autoimmune serology assessment",
+ "Feeling unwell, cause not yet established",
+ "Cross-specialty antibody testing with shared organ observations, serum and CSF specimens, and unresolved patterns.",
+ (("Biopsy, imaging, serial serology and treatment","Not modeled in this assessment. Antibodies alone do not establish diagnosis."),),
+ exam_labels=autoimmune_clinical.EXAM_LABELS,age_range=autoimmune_population.AGE_RANGE,
+ categories=autoimmune_clinical.CATEGORIES,coded_panels=autoimmune_clinical.CODED_PANELS,
+ qualitative_panels=autoimmune_clinical.QUALITATIVE_PANELS,stored_values=True,own_catalogue=True)
+FAMILIES=build_registry((THYROID,NUTRITION,WHOLE_BODY,AUTOIMMUNE))
 
 
 def family_for(version):return FAMILIES.get(version) if type(version) is str else None

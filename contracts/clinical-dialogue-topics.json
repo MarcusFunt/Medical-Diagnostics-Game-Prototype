@@ -247,5 +247,26 @@
     "heat_intolerance",
     "abdominal_discomfort",
     "unknown"
+  ],
+  "adult-autoimmune-serology-v1": [
+    "blood_loss",
+    "urination",
+    "thirst",
+    "fluid_intake",
+    "diet",
+    "sputum",
+    "cough",
+    "fever",
+    "chest_pain",
+    "breath",
+    "fatigue",
+    "medication",
+    "smoking",
+    "history",
+    "exposure",
+    "onset",
+    "presenting",
+    "autoimmune_features",
+    "unknown"
   ]
 }
