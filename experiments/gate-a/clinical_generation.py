@@ -99,6 +99,9 @@ _ENTRIES += (GenerationRoute("new-whole-body-pulmonary", "Generate pulmonary exc
 _ENTRIES += (GenerationRoute("new-whole-body-acid-base", "Generate respiratory acid-base assessment", "focused",
                             "Acute and sustained ventilation changes with renal adaptation and mixed acid loads.",
                             patient.WHOLE_BODY_V10_MODEL),)
+_ENTRIES += (GenerationRoute("new-whole-body-renal-acid", "Generate renal acid-excretion assessment", "focused",
+                            "Renal acid excretion, bicarbonate wasting and potassium-linked patterns.",
+                            patient.WHOLE_BODY_V11_MODEL),)
 ROUTES=MappingProxyType({route.id:route for route in _ENTRIES})
 if len(ROUTES)!=len(_ENTRIES):
     raise ValueError("duplicate generation route")
